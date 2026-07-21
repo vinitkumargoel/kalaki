@@ -708,18 +708,13 @@ final class ProfilesStoreTests: XCTestCase {
 @MainActor
 final class SettingsStoreTests: XCTestCase {
 
-    private var suiteName = ""
+    /// In-memory rather than a named suite: a `UserDefaults(suiteName:)` per test run leaves a
+    /// plist behind in `~/Library/Preferences` even after `removePersistentDomain`.
     private var defaults = UserDefaults.standard
 
     override func setUp() {
         super.setUp()
-        suiteName = "app.mango.settings.unittests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName) ?? .standard
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        defaults = InMemoryDefaults()
     }
 
     func testDefaultsMatchThePRD() {
