@@ -91,14 +91,18 @@ Key types (signatures are the contract; bodies are the implementer's business):
 enum Theme { /* static Color/Font/metric tokens named after PRD §3.1 */ }
 @MainActor final class ToastCenter: ObservableObject {
     static let shared: ToastCenter
+    // All three take the same optional inline action.
     func success(_ msg: String, action: (label: String, run: () -> Void)? = nil)
-    func warning(_ msg: String); func error(_ msg: String)   // error = sticky
+    func warning(_ msg: String, action: (label: String, run: () -> Void)? = nil)
+    func error(_ msg: String,   action: (label: String, run: () -> Void)? = nil)  // error = sticky
 }
 @MainActor final class ConfirmCenter: ObservableObject {
     static let shared: ConfirmCenter
     /// Returns true if confirmed. typeToConfirm: user must type this string.
     /// prodWeight: PROD banner + 1.5 s enable delay (STATE-4).
+    /// countText: mono line showing the exact live match count (CRUD-4/5, STATE-4).
     func destructive(title: String, message: String, confirmLabel: String,
+                     countText: String? = nil,
                      typeToConfirm: String? = nil, prodWeight: Bool = false) async -> Bool
     func unsavedChanges(itemName: String) async -> UnsavedChoice   // .save .discard .cancel
 }
@@ -117,7 +121,11 @@ enum KeychainVault { static func setSecret(_ s: String, for key: String) throws
 struct MongoURI {   // string ⇄ form bridge, multi-host aware
     init(parsing: String) throws
     var scheme, username, password, defaultDatabase: String?; var isSRV: Bool
-    var hosts: [(host: String, port: Int?)]; var options: [String: String]  // ordered
+    var hosts: [(host: String, port: Int?)]
+    /// Order-preserving, case-insensitive option map (MongoDB option keys are case-insensitive
+    /// and CONN-4's round-trip requirement means a Dictionary is not usable). Keeps the
+    /// dictionary subscript and dictionary-literal init; `.dictionary` yields a real `[String: String]`.
+    var options: OrderedOptions
     var redactedString: String { get }; var string: String { get }
 }
 @MainActor final class SettingsStore: ObservableObject { static let shared: SettingsStore
@@ -125,7 +133,10 @@ struct MongoURI {   // string ⇄ form bridge, multi-host aware
 
 // T03 — service (NO SwiftUI imports anywhere under Mongo/)
 actor MongoSession {
-    init(profile: ConnectionProfile, secret: String?)
+    // `ConnectionProfile` conforms to `MongoConnectionDescribing`, so the call site is unchanged;
+    // the generic lets `Mongo/` stay independent of `Models/`.
+    init(profile: some MongoConnectionDescribing, secret: String?)
+    init(target: MongoTarget, secret: String? = nil)
     var state: SessionState { get }   // observed via AsyncStream<SessionState>
     func connect() async throws; func disconnect() async
     func listDatabases() async throws -> [DatabaseInfo]              // name, sizeOnDisk

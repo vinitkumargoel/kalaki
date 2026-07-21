@@ -43,12 +43,15 @@ const COUPON = [null, null, null, null, 'WELCOME10', 'FREESHIP', 'BLACKFRIDAY', 
 const START_MS = new Date('2023-01-01T00:00:00Z').getTime();
 const END_MS = new Date('2025-12-31T00:00:00Z').getTime();
 
-function person() {
+// `unique` must be a per-document integer when the email feeds a unique index —
+// random suffixes collide well before 88k customers (birthday problem).
+function person(unique) {
   const first = pick(FIRST), last = pick(LAST);
   const [city, country] = pick(CITY);
+  const suffix = unique === undefined ? int(1, 9999) : unique;
   return {
     name: `${first} ${last}`,
-    email: `${first.toLowerCase()}.${last.toLowerCase()}${int(1, 9999)}@example.com`,
+    email: `${first.toLowerCase()}.${last.toLowerCase()}${suffix}@example.com`,
     tier: pick(TIER),
     address: {
       line1: `${int(1, 999)} ${pick(['Maple', 'Cedar', 'Rua Augusta', 'Kaiser', 'MG Road', 'Sakura'])} St`,
@@ -85,7 +88,7 @@ const shop = db.getSiblingDB('shop');
 
 print(`==> shop.customers (${N_CUSTOMERS.toLocaleString()})`);
 bulk(shop.customers, N_CUSTOMERS, 5000, function (i) {
-  const p = person();
+  const p = person(i);
   return {
     _id: new ObjectId(),
     name: p.name,

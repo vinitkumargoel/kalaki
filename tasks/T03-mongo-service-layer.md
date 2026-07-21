@@ -1,6 +1,6 @@
 # T03 — Mongo service layer & BSON bridge
 
-Wave: 0 · Status: TODO · Owner: —
+Wave: 0 · Status: DONE · Owner: T03
 Depends on: T02 for `ConnectionProfile` type only (stub a minimal copy if starting first; reconcile before merge) · Parallel with: T01, T02
 PRD: CONN-5/7/8, NAV-5 (data), QRY-3/4, CRUD-*, DBOV data, AGG/SCHEMA/IDX/VALID/EXPLAIN/MON data, NFR-1/3/4
 Owns: `Sources/Mango/Mongo/`
@@ -30,3 +30,29 @@ Everything that talks to MongoDB, plus the BSON value bridge every view renders 
 - `--selftest` passes fully against local Docker `mongo:8`, and each step actually round-trips server data (verify with `mongosh` spot checks).
 - Read-only profile: every mutating method throws `readOnlyProfile` (test).
 - `swift test` green. No SwiftUI anywhere under `Mongo/`.
+
+## Completion note (T03)
+
+Shipped under `Sources/MangoKit/Mongo/` (path moved from `Sources/Mango/Mongo/` by T00's layout): `MongoSession` actor,
+`SessionHub`, `MangoError` + `MongoErrorClassifier`, `MongoTypes`, `MongoReachabilityProbe`, `MongoURIRewriter`,
+`ConnectionProfileBridge`, and `BSONBridge/` (relaxed parser, extended-JSON writer, `MangoDecimal128`, raw-BSON sentinel).
+Decimal128 is decoded twice-over — a raw-BSON byte sentinel on the primary path and `Mirror` + `byteSwapped` recovery of the
+driver stub as fallback — and verified against 12 BID vectors plus live `playground.mixed_types` and `shop.orders.total`.
+CONN-5 classification is driven by all six real failures (refused, unroutable, bad DNS, auth-required-no-creds, wrong
+password, reader write) using an admin authorization probe on success and a single-connection handshake refinement on failure.
+Verified: `swift build` clean/warning-free, `swift test --filter Mongo` 93 passed / 0 failures, `MongoSelfTests` 34/34 PASS,
+`swift run Mango --selftest all` 4/4 PASS, snapshot render 1 written / 0 failed. Scratch DB `mango_test_t03_selftest` is
+dropped after every run. Registration for the integrator: add `MongoSelfTests.cases` (area `"mongo"`) to `Registry.selfTests`.
+
+### Wave-0 integration note (integrator)
+
+- `MongoSelfTests.cases` wired into `Support/Registry.swift`; `--selftest mongo` runs all 34 live
+  cases green, including the two Decimal128 checks over real `shop.orders` totals.
+- No duplicate `ConnectionProfile: MongoConnectionDescribing` materialised — `Mongo/ConnectionProfileBridge.swift`
+  is the only conformance and stays.
+- Event-loop leak fixed: every `MongoCluster` now runs on one process-wide
+  `MongoSession.eventLoopGroup` via `MongoSession.makeCluster`. `MongoCluster.disconnect()` never
+  shut its private group down, so connect / Test Connection / each reconnect attempt stranded a
+  thread. The `refineConnectFailure` probe still allocates one (the public
+  `MongoConnection.connect(settings:)` takes no group) — documented at the call site.
+- `tasks/README.md` §Shared contracts updated to the real `MongoSession` initialisers.

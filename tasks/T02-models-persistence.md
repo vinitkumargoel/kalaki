@@ -1,6 +1,6 @@
 # T02 — Models, persistence, Keychain, URI bridge, settings store
 
-Wave: 0 · Status: TODO · Owner: —
+Wave: 0 · Status: DONE · Owner: T02
 Depends on: nothing · Parallel with: T01, T03
 PRD: CONN-1, CONN-6, CONN-9, QRY-6 (stores), IMPEX-4/5, SET-* (store only), NFR-4
 Owns: `Sources/Mango/Models/`
@@ -27,3 +27,35 @@ All non-server state: connection profiles + secure secrets, the URI⇄form bridg
 ## Acceptance
 
 - `swift test` green with the suite above. Store files appear under Application Support with correct contents; export file contains no secret material (grep-verified in a test).
+
+## Completion note (T02)
+
+Shipped in `Sources/MangoKit/Models/`: `ConnectionProfile` (+ environment / colour-tag / auth /
+TLS / SSH / advanced types), round-trippable `MongoURI` with ordered options and positioned parse
+errors, `KeychainVault` (real `SecItem`), `SecretsStore` (Keychain with a session-only fallback when
+the user denies access), `ProfilesStore` (atomic JSON, corrupt-file quarantine, groups, Mango +
+Compass import/export), `HistoryStore` (history, retention, saved queries), `SettingsStore`
+(every SET-1…SET-8 item, UserDefaults-backed, `resetAll()`), plus `ModelsSelfTests`,
+`ModelsSnapshots`, `ModelsSmokeSteps`.
+PRD IDs: CONN-1, CONN-6, CONN-9, QRY-6, IMPEX-4, IMPEX-5, SET-1…SET-8 (store only), NFR-4.
+Verified: `swift build` clean · 59 tests green (`ModelsTests.swift`) · 9 live self-tests green
+against `mongodb://127.0.0.1:27017`, `…:27018-20/?replicaSet=rs0` and the auth server · 7 snapshots
+written to `.artifacts/snapshots/models-*.png`.
+Integrator: add `+ ModelsSelfTests.cases`, `+ ModelsSnapshots.cases`, `+ ModelsSmokeSteps.cases`
+to `Support/Registry.swift` — until then `swift run Mango --selftest models` reports no matching
+area (the same cases run in-process via `ModelsSelfTestSuiteTests`).
+Handoffs: `MongoURI.options` is an order-preserving `OrderedOptions` (dictionary subscript, same
+call sites) rather than `[String: String]`; T26/integrator should mirror
+`SettingsStore.accentColor / rowDensity / uiTextSize` into `ThemeSettings` (raw values match
+`AccentOption` / `RowDensity` / `UITextSize` 1:1); `ProfilesStore.lastError` /
+`HistoryStore.lastError` / `SecretsStore.lastWarning` are published for the UI to surface as
+STATE-3 toasts (Models deliberately does not import `ToastCenter`).
+
+### Wave-0 integration note (integrator)
+
+- `ModelsSelfTests/Snapshots/SmokeSteps.cases` wired into `Support/Registry.swift`
+  (`--selftest models` = 9 cases, 7 model snapshots).
+- SET-2 → `Theme` bridging shipped as `UI/AppearanceBridge.swift`; `HistoryStore.applyRetention()`
+  is now called at launch as well as from Settings.
+- `tasks/README.md` §Shared contracts updated: `MongoURI.options` is documented as `OrderedOptions`,
+  matching the implementation and CONN-4's order-preservation requirement.

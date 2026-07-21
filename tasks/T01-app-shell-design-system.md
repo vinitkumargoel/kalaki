@@ -1,6 +1,6 @@
 # T01 — App shell & design system
 
-Wave: 0 · Status: TODO · Owner: —
+Wave: 0 · Status: DONE · Owner: T01
 Depends on: nothing · Parallel with: T02, T03
 PRD: §3.1 tokens, SHELL-5 (menu skeleton), STATE-4, STATE-5, KEY, NFR-2/5
 Owns: `Sources/Mango/App/`, `Sources/Mango/UI/`
@@ -30,3 +30,24 @@ Replace the scaffold `main.swift` with the real app entry, and build the design 
 - `swift run Mango` opens a hidden-title-bar window with the menu bar and dock icon.
 - Component Gallery demonstrates: all badges, buttons, dots, skeleton, empty state, error banner, 3 toast kinds, destructive confirm (plain / type-to-confirm / prodWeight), unsaved-changes dialog.
 - Zero inline hex outside `Theme.swift`. Warning-clean build.
+
+## Completion note (T01)
+
+Shipped `Sources/MangoKit/App/` (MangoApp four scenes hidden-title-bar, AppDelegate launch/dock/menu surgery, AppActions handler registry, MenuCommands SHELL-5 menu bar, Shortcuts = the single KEY registry, AppIcon, MangoWindow, WindowChrome) and `Sources/MangoKit/UI/` (Theme with every PRD §3.1 token incl. amber warning tone and all six BSON colours, Components: badges, buttons, fields, KeyHint, MonoText, StatusDot, Skeleton, EmptyState, Banners, ToastCenter, ConfirmCenter with all four destructive variants, Component Gallery). PRD IDs: §3.1 tokens, SHELL-5, STATE-1…STATE-10, KEY (all 24 bindings), NFR-2/NFR-5.
+
+Verified: `swift build` warning-clean over all 28 owned files · `swift test --filter AppShell` 36/36 · `swift run Mango --selftest shell` 17/17 (live `mongodb://127.0.0.1:27017`) · 34 shell snapshots rendered · `MANGO_SMOKE=1 swift run Mango` → SMOKE OK.
+
+Bug found and fixed by the smoke harness: Save / Close Tab / Close Window were declared in `CommandGroup(replacing: .saveItem)`, a document-app placement that never materialises here — the items and their ⌘S / ⌘W / ⌘⇧W bindings were silently absent from the menu bar. They now live in the `.newItem` group.
+
+Registration symbols for the integrator: `AppShellSelfTests.cases`, `AppShellSnapshots.cases`, `AppShellSmokeSteps.cases` (Registry.swift left untouched).
+
+### Wave-0 integration note (integrator)
+
+- `AppShellSelfTests/Snapshots/SmokeSteps.cases` are now wired into `Support/Registry.swift`;
+  `--selftest shell` runs 17 cases and the 35 shell snapshots render.
+- `ThemeSettings.dataFontSize` default corrected 11.5 → 12 to agree with
+  `SettingsStore.Defaults.dataFontSize` and PRD §3.1 ("12px mono data").
+- New `UI/AppearanceBridge.swift` mirrors SET-2 (accent, UI text size, row density, data font +
+  size) from `SettingsStore` into `ThemeSettings` at launch and on every change; started from
+  `AppDelegate.applicationDidFinishLaunching`. T26 needs no extra wiring for those five items.
+- `Theme.color(for: ConnectionColorTag)` added so views never call `Color(mangoHex:)` directly.
