@@ -1,0 +1,9 @@
+.build/
+.build-*/
+.swiftpm/
+.claude/worktrees/
+*.xcodeproj
+.DS_Store
+dist/
+Mango.app/
+*.log

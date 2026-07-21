@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas"><style>
+body{margin:0;background:#f0eee9;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#0e6b4e}a:hover{color:#0a523c}
+.dv-turn{padding:40px 44px 32px;border-bottom:1px solid rgba(0,0,0,.08);scroll-margin-top:16px}
+.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 20px}
+.dv-tid{font:600 10px ui-monospace,Menlo,monospace;padding:3px 7px;background:#1a1a1a;color:#fff;border-radius:4px;text-decoration:none}
+.dv-tname{font:600 13px/1.2 -apple-system,sans-serif;color:#1a1a1a}
+.dv-opts{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:9px;scroll-margin-top:16px}
+.dv-oid{font:600 10.5px ui-monospace,Menlo,monospace;padding:3px 7px;background:rgba(0,0,0,.08);color:#1a1a1a;border-radius:5px;text-decoration:none}
+.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 11px/1.3 -apple-system,sans-serif;color:rgba(0,0,0,.55)}
+.dv-card{max-width:100%;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.07);overflow:hidden}
+.dv-opt:target .dv-oid{background:#0e6b4e;color:#fff}
+.dv-next{margin:22px 0 0;font:12px/1.5 -apple-system,sans-serif;color:rgba(0,0,0,.5)}
+</style></helmet>
+
+<section class="dv-turn" id="t2">
+<div class="dv-thd"><a class="dv-tid" href="#t2">2</a><span class="dv-tname">Entry path + database overview — welcome, connection manager, edit sheet, test states (shell from <a class="dv-oid" href="#1a">1a</a>, swappable)</span></div>
+<div class="dv-opts">
+
+<!-- 2a welcome recents -->
+<div class="dv-opt" id="2a">
+<div class="dv-olabel"><a class="dv-oid" href="#2a">2a</a>Welcome — recent connections</div>
+<div class="dv-card" data-screen-label="2a Welcome recents" style="width:680px;height:470px">
+<div style="display:flex;height:100%;font-size:12px;color:#1d1d1f">
+  <div style="width:236px;flex:none;background:linear-gradient(170deg,#eef4f1,#e2ece7);border-right:1px solid #dbe4df;display:flex;flex-direction:column;padding:14px 20px 18px">
+    <div style="display:flex;gap:8px"><div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div><div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div><div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div></div>
+    <div style="margin-top:auto">
+      <div style="width:52px;height:52px;border-radius:13px;background:#0e6b4e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700">M</div>
+      <div style="font-size:21px;font-weight:700;margin-top:14px;letter-spacing:-.02em">Mango</div>
+      <div style="color:#5f7269;margin-top:3px;line-height:1.45">Fast, native MongoDB<br>for the Mac.</div>
+      <div style="color:#8ba095;font-size:10.5px;margin-top:14px">Version 1.0 (214)</div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;padding:16px 20px">
+    <div style="font:600 9.5px -apple-system,sans-serif;color:#98989d;letter-spacing:.05em;padding:2px 0 6px">RECENT</div>
+    <div style="display:flex;flex-direction:column;gap:2px">
+      <div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;background:rgba(14,107,78,.10)">
+        <span style="width:9px;height:9px;border-radius:50%;background:#e0b13d;flex:none"></span>
+        <div style="min-width:0"><div style="font-weight:600">acme-staging</div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">mongodb+srv://db-stg.acme.io</div></div>
+        <span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span>
+        <span style="margin-left:auto;display:flex;align-items:center;gap:5px;background:#0e6b4e;color:#fff;border-radius:6px;padding:3px 10px;font-weight:600;font-size:11px">Connect <span style="font:9.5px ui-monospace,Menlo,monospace;opacity:.75">↩</span></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px">
+        <span style="width:9px;height:9px;border-radius:50%;background:#c0603a;flex:none"></span>
+        <div style="min-width:0"><div style="font-weight:600">acme-prod</div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93">mongodb+srv://db.acme.io</div></div>
+        <span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#9a3412;color:#fff">PROD</span>
+        <span style="font:600 8.5px -apple-system,sans-serif;padding:1px 4px;border-radius:3px;border:1px solid #c9c7c3;color:#8e8e93">RO</span>
+        <span style="margin-left:auto;color:#98989d;font-size:10.5px">2 d ago</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px">
+        <span style="width:9px;height:9px;border-radius:50%;background:#7a9bbf;flex:none"></span>
+        <div style="min-width:0"><div style="font-weight:600">local-dev</div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93">mongodb://localhost:27017</div></div>
+        <span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#e4e7ec;color:#55606e">DEV</span>
+        <span style="margin-left:auto;color:#98989d;font-size:10.5px">5 d ago</span>
+      </div>
+    </div>
+    <div style="margin-top:auto;border-top:1px solid #eceae7;padding-top:12px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px;color:#0e6b4e;font-weight:600">＋ New Connection<span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘N</span></div>
+      <div style="display:flex;align-items:center;gap:8px;color:#3a3a3c">All connections…<span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘⇧O</span></div>
+      <div style="color:#98989d;font-size:10.5px">Passwords and keys are stored in the macOS Keychain.</div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- 2b welcome empty -->
+<div class="dv-opt" id="2b">
+<div class="dv-olabel"><a class="dv-oid" href="#2b">2b</a>Welcome — no connections yet</div>
+<div class="dv-card" data-screen-label="2b Welcome empty" style="width:680px;height:470px">
+<div style="display:flex;height:100%;font-size:12px;color:#1d1d1f">
+  <div style="width:236px;flex:none;background:linear-gradient(170deg,#eef4f1,#e2ece7);border-right:1px solid #dbe4df;display:flex;flex-direction:column;padding:14px 20px 18px">
+    <div style="display:flex;gap:8px"><div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div><div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div><div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div></div>
+    <div style="margin-top:auto">
+      <div style="width:52px;height:52px;border-radius:13px;background:#0e6b4e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700">M</div>
+      <div style="font-size:21px;font-weight:700;margin-top:14px;letter-spacing:-.02em">Mango</div>
+      <div style="color:#5f7269;margin-top:3px;line-height:1.45">Fast, native MongoDB<br>for the Mac.</div>
+      <div style="color:#8ba095;font-size:10.5px;margin-top:14px">Version 1.0 (214)</div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center">
+    <div style="width:56px;height:56px;border-radius:50%;border:1.5px dashed #c9c7c3;display:flex;align-items:center;justify-content:center;color:#c9c7c3;font-size:22px">＋</div>
+    <div style="font-size:14px;font-weight:600;margin-top:14px">No connections yet</div>
+    <div style="color:#8e8e93;margin-top:4px;max-width:280px;line-height:1.5">Add a server by URI or form. Passwords and keys never leave the macOS Keychain.</div>
+    <div style="display:flex;align-items:center;gap:6px;background:#0e6b4e;color:#fff;border-radius:7px;padding:6px 14px;font-weight:600;margin-top:16px">Add Connection<span style="font:10px ui-monospace,Menlo,monospace;opacity:.75">⌘N</span></div>
+    <div style="color:#3a3a3c;margin-top:10px;border:1px solid #d8d6d2;border-radius:7px;padding:5px 12px;background:#fff">Paste connection string</div>
+    <div style="color:#8e8e93;font-size:11px;margin-top:14px">or <span style="color:#0e6b4e;font-weight:600">Import…</span> from Compass, Studio 3T, or a Mango export</div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- 2c connection manager -->
+<div class="dv-opt" id="2c">
+<div class="dv-olabel"><a class="dv-oid" href="#2c">2c</a>Connection manager — groups, search, env labels, favorites</div>
+<div class="dv-card" data-screen-label="2c Connection manager" style="width:880px;height:580px">
+<div style="display:flex;flex-direction:column;height:100%;font-size:12px;color:#1d1d1f">
+  <div style="height:46px;flex:none;background:#f1f0ee;border-bottom:1px solid #e0ded9;display:flex;align-items:center;padding:0 16px;gap:12px">
+    <div style="display:flex;gap:8px"><div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div><div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div><div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div></div>
+    <span style="font-weight:600;font-size:13px">Connections</span>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+      <div style="display:flex;align-items:center;gap:6px;border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 10px;color:#8e8e93;width:190px">⌕ Search<span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘F</span></div>
+      <div style="display:flex;align-items:center;gap:6px;background:#0e6b4e;color:#fff;border-radius:6px;padding:4px 12px;font-weight:600">＋ New<span style="font:10px ui-monospace,Menlo,monospace;opacity:.75">⌘N</span></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;min-height:0">
+    <div style="width:176px;flex:none;background:#f4f3f1;border-right:1px solid #e6e4e1;padding:10px 6px;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;height:26px;padding:0 10px;border-radius:6px;background:rgba(14,107,78,.12);color:#0a523c;font-weight:600">All<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#0e6b4e">6</span></div>
+      <div style="display:flex;align-items:center;height:26px;padding:0 10px;border-radius:6px;color:#3a3a3c">★ Favorites<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">2</span></div>
+      <div style="font:600 9.5px -apple-system,sans-serif;color:#98989d;letter-spacing:.05em;padding:12px 10px 4px">GROUPS</div>
+      <div style="display:flex;align-items:center;height:26px;padding:0 10px;border-radius:6px;color:#3a3a3c">▸ Acme<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">4</span></div>
+      <div style="display:flex;align-items:center;height:26px;padding:0 10px;border-radius:6px;color:#3a3a3c">▸ Personal<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">2</span></div>
+      <div style="margin-top:auto;padding:8px 10px;color:#6e6e73;font-size:11px;border-top:1px solid #e6e4e1">Import / Export…</div>
+    </div>
+    <div style="flex:1;overflow:hidden;padding:8px 10px;display:flex;flex-direction:column;gap:2px">
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:rgba(14,107,78,.09);border:1px solid rgba(14,107,78,.22)">
+        <span style="width:3px;height:30px;border-radius:2px;background:#e0b13d;flex:none"></span><span style="color:#e0a70f">★</span>
+        <div style="min-width:0"><div style="display:flex;align-items:center;gap:7px;font-weight:600">acme-staging<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span><span style="width:7px;height:7px;border-radius:50%;background:#28c840"></span><span style="color:#28870f;font-size:10.5px;font-weight:400">connected</span></div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93">mongodb+srv://db-stg.acme.io · rs0 · SCRAM</div></div>
+        <div style="margin-left:auto;display:flex;gap:6px;align-items:center"><span style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:3px 10px;color:#3a3a3c">Edit</span><span style="background:#0e6b4e;color:#fff;border-radius:6px;padding:3px 10px;font-weight:600">Open ↩</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px">
+        <span style="width:3px;height:30px;border-radius:2px;background:#c0603a;flex:none"></span><span style="color:#e0a70f">★</span>
+        <div style="min-width:0"><div style="display:flex;align-items:center;gap:7px;font-weight:600">acme-prod<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#9a3412;color:#fff">PROD</span><span style="font:600 8.5px -apple-system,sans-serif;padding:1px 4px;border-radius:3px;border:1px solid #c9c7c3;color:#8e8e93">READ-ONLY</span></div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93">mongodb+srv://db.acme.io · rs0 · X.509</div></div>
+        <span style="margin-left:auto;color:#98989d;font-size:10.5px">2 d ago</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px">
+        <span style="width:3px;height:30px;border-radius:2px;background:#8fb573;flex:none"></span><span style="color:#d8d6d2">☆</span>
+        <div style="min-width:0"><div style="display:flex;align-items:center;gap:7px;font-weight:600">acme-dev<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#e4e7ec;color:#55606e">DEV</span></div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93">mongodb://db-dev.acme.io:27017 · SSH tunnel</div></div>
+        <span style="margin-left:auto;color:#98989d;font-size:10.5px">6 h ago</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px">
+        <span style="width:3px;height:30px;border-radius:2px;background:#9b8bc4;flex:none"></span><span style="color:#d8d6d2">☆</span>
+        <div style="min-width:0"><div style="display:flex;align-items:center;gap:7px;font-weight:600">acme-analytics<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span></div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93">mongodb+srv://analytics-stg.acme.io · LDAP</div></div>
+        <span style="margin-left:auto;color:#98989d;font-size:10.5px">3 w ago</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px">
+        <span style="width:3px;height:30px;border-radius:2px;background:#7a9bbf;flex:none"></span><span style="color:#d8d6d2">☆</span>
+        <div style="min-width:0"><div style="display:flex;align-items:center;gap:7px;font-weight:600">local-dev<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#e4e7ec;color:#55606e">DEV</span></div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93">mongodb://localhost:27017 · no auth</div></div>
+        <span style="margin-left:auto;color:#98989d;font-size:10.5px">5 d ago</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px">
+        <span style="width:3px;height:30px;border-radius:2px;background:#c9c7c3;flex:none"></span><span style="color:#d8d6d2">☆</span>
+        <div style="min-width:0"><div style="display:flex;align-items:center;gap:7px;font-weight:600">side-project<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#e4e7ec;color:#55606e">DEV</span></div><div style="font:10.5px ui-monospace,Menlo,monospace;color:#8e8e93">mongodb+srv://cluster0.hx2f1.mongodb.net</div></div>
+        <span style="margin-left:auto;color:#98989d;font-size:10.5px">2 mo ago</span>
+      </div>
+    </div>
+  </div>
+  <div style="height:26px;flex:none;background:#f7f6f5;border-top:1px solid #e6e4e1;display:flex;align-items:center;padding:0 12px;font-size:10.5px;color:#98989d">Passwords and private keys are stored in the macOS Keychain — never in the export file.</div>
+</div>
+</div>
+</div>
+
+<!-- 2d edit connection sheet -->
+<div class="dv-opt" id="2d">
+<div class="dv-olabel"><a class="dv-oid" href="#2d">2d</a>New / edit connection — macOS sheet, string ⇄ form sync, test success shown</div>
+<div class="dv-card" data-screen-label="2d Edit connection sheet" style="width:720px;background:#dcdad6;padding:26px 30px">
+<div style="background:#f6f5f3;border-radius:11px;box-shadow:0 16px 40px rgba(0,0,0,.28);border:1px solid rgba(0,0,0,.1);font-size:12px;color:#1d1d1f;overflow:hidden">
+  <div style="padding:14px 18px 0;display:flex;align-items:center;gap:10px">
+    <span style="font-weight:700;font-size:13.5px">Edit Connection</span>
+    <span style="width:9px;height:9px;border-radius:50%;background:#e0b13d"></span>
+    <span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span>
+    <span style="margin-left:auto;color:#98989d;font-size:10.5px">⌘W to cancel</span>
+  </div>
+  <div style="padding:12px 18px 0">
+    <div style="font:600 10px -apple-system,sans-serif;color:#8e8e93;letter-spacing:.04em;margin-bottom:5px">CONNECTION STRING <span style="font-weight:400;text-transform:none;color:#a5a5aa">— stays in sync with the form below</span></div>
+    <div style="border:1px solid #d8d6d2;border-radius:7px;background:#fff;padding:7px 10px;font:11.5px ui-monospace,Menlo,monospace;color:#3a3a3c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">mongodb+srv://<span style="color:#6d4fc4">app_rw</span>:<span style="color:#98989d">••••••••</span>@db-stg.acme.io/?replicaSet=<span style="color:#9a4d0e">rs0</span>&amp;readPreference=<span style="color:#9a4d0e">secondaryPreferred</span></div>
+  </div>
+  <div style="padding:14px 18px 0;display:flex;gap:2px;border-bottom:1px solid #e6e4e1">
+    <span style="padding:6px 12px;color:#6e6e73">General</span>
+    <span style="padding:6px 12px;font-weight:600;color:#0a523c;border-bottom:2px solid #0e6b4e">Authentication</span>
+    <span style="padding:6px 12px;color:#6e6e73">TLS/SSL</span>
+    <span style="padding:6px 12px;color:#6e6e73">SSH Tunnel</span>
+    <span style="padding:6px 12px;color:#6e6e73">Advanced</span>
+  </div>
+  <div style="padding:16px 18px;display:grid;grid-template-columns:130px 1fr;gap:12px 14px;align-items:center">
+    <div style="text-align:right;color:#6e6e73">Method</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #d8d6d2;border-radius:6px;background:#fff;padding:5px 10px;width:280px">Username / Password (SCRAM)<span style="color:#98989d;font-size:9px">⌃⌄</span></div>
+    <div style="text-align:right;color:#6e6e73">Username</div>
+    <div style="border:1px solid #d8d6d2;border-radius:6px;background:#fff;padding:5px 10px;width:280px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px">app_rw</div>
+    <div style="text-align:right;color:#6e6e73">Password</div>
+    <div><div style="border:1px solid #d8d6d2;border-radius:6px;background:#fff;padding:5px 10px;width:280px;color:#3a3a3c">••••••••••••</div><div style="color:#98989d;font-size:10.5px;margin-top:4px">Stored in the macOS Keychain</div></div>
+    <div style="text-align:right;color:#6e6e73">Auth database</div>
+    <div style="border:1px solid #d8d6d2;border-radius:6px;background:#fff;padding:5px 10px;width:280px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#98989d">admin</div>
+    <div style="text-align:right;color:#6e6e73">Mechanism</div>
+    <div style="display:flex;gap:12px;color:#3a3a3c"><span><span style="color:#0e6b4e">◉</span> Default</span><span style="color:#6e6e73">○ SCRAM-SHA-1</span><span style="color:#6e6e73">○ SCRAM-SHA-256</span></div>
+  </div>
+  <div style="margin:0 18px;border-top:1px solid #e6e4e1;padding:12px 0;display:flex;align-items:center;gap:10px">
+    <div style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:5px 12px;color:#3a3a3c;font-weight:600">Test Connection</div>
+    <div style="display:flex;align-items:center;gap:7px;background:#e8f2ec;border:1px solid #bcd8c9;border-radius:6px;padding:4px 10px;color:#17603f;font-size:11.5px"><span style="font-weight:700">✓</span>MongoDB 8.0.4 · replica set rs0 (3 members) · 42 ms</div>
+  </div>
+  <div style="background:#eceae7;padding:11px 18px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #e0ded9">
+    <div style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:5px 14px;color:#3a3a3c">Cancel</div>
+    <div style="display:flex;align-items:center;gap:6px;background:#0e6b4e;color:#fff;border-radius:6px;padding:5px 14px;font-weight:600">Save<span style="font:10px ui-monospace,Menlo,monospace;opacity:.75">⌘S</span></div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- 2e test states -->
+<div class="dv-opt" id="2e">
+<div class="dv-olabel"><a class="dv-oid" href="#2e">2e</a>Test-connection feedback — idle / testing / success / failure</div>
+<div class="dv-card" data-screen-label="2e Test states" style="width:460px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;font-size:12px;color:#1d1d1f">
+  <div style="display:flex;align-items:center;gap:10px"><span style="width:52px;font:600 9.5px -apple-system,sans-serif;color:#98989d">IDLE</span><div style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:5px 12px;font-weight:600;color:#3a3a3c">Test Connection</div></div>
+  <div style="display:flex;align-items:center;gap:10px"><span style="width:52px;font:600 9.5px -apple-system,sans-serif;color:#98989d">TESTING</span><div style="display:flex;align-items:center;gap:7px;background:#f1f0ee;border:1px solid #e0ded9;border-radius:6px;padding:4px 10px;color:#6e6e73;font-size:11.5px"><span style="display:inline-block;width:10px;height:10px;border:1.5px solid #c1bfbb;border-top-color:#6e6e73;border-radius:50%"></span>Resolving SRV… db-stg.acme.io<span style="color:#0e6b4e;font-weight:600;margin-left:4px">Cancel</span></div></div>
+  <div style="display:flex;align-items:center;gap:10px"><span style="width:52px;font:600 9.5px -apple-system,sans-serif;color:#98989d">SUCCESS</span><div style="display:flex;align-items:center;gap:7px;background:#e8f2ec;border:1px solid #bcd8c9;border-radius:6px;padding:4px 10px;color:#17603f;font-size:11.5px"><span style="font-weight:700">✓</span>MongoDB 8.0.4 · rs0 (3 members) · 42 ms</div></div>
+  <div style="display:flex;align-items:flex-start;gap:10px"><span style="width:52px;font:600 9.5px -apple-system,sans-serif;color:#98989d;padding-top:6px">FAILURE</span><div style="flex:1;background:#faf0e8;border:1px solid #eccdb2;border-radius:6px;padding:6px 10px;color:#8a3d10;font-size:11.5px;line-height:1.5"><span style="font-weight:700">✕ Authentication failed</span> for user "app_rw" (SCRAM-SHA-256).<br><span style="color:#a56a42">Server reached in 38 ms — credentials or auth database are wrong.</span> <span style="font-weight:600">Details ⌄</span></div></div>
+  <div style="color:#98989d;font-size:10.5px;line-height:1.5;border-top:1px solid #eceae7;padding-top:8px">Failures read differently by cause: auth ≠ network unreachable ≠ timeout. Error tones use burnt orange — red stays reserved for destructive actions.</div>
+</div>
+</div>
+
+<!-- 2f database overview -->
+<div class="dv-opt" id="2f">
+<div class="dv-olabel"><a class="dv-oid" href="#2f">2f</a>Database overview — sortable collection stats, db totals (shown in the <a class="dv-oid" href="#1a">1a</a> shell)</div>
+<div class="dv-card" data-screen-label="2f Database overview" style="width:1240px;height:640px">
+<div style="display:flex;height:100%;font-size:12px;color:#1d1d1f">
+  <div style="width:232px;flex:none;background:#edecea;border-right:1px solid #dedcd8;display:flex;flex-direction:column">
+    <div style="height:48px;flex:none;display:flex;align-items:center;padding:0 16px;gap:8px">
+      <div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div><div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div><div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div>
+    </div>
+    <div style="flex:1;overflow:hidden;padding:0 6px">
+      <div style="display:flex;align-items:center;gap:6px;height:26px;padding:0 6px;font-weight:600"><span style="color:#98989d;font-size:9px">▾</span><span style="width:8px;height:8px;border-radius:50%;background:#28c840;flex:none"></span>acme-staging<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span></div>
+      <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 20px;font-weight:600;background:rgba(14,107,78,.12);border-radius:5px;color:#0a523c"><span style="color:#0e6b4e;font-size:9px">▾</span><span style="color:#0e6b4e">▤</span>shop</div>
+      <div style="padding-left:34px;color:#3a3a3c">
+        <div style="height:24px;display:flex;align-items:center">carts</div>
+        <div style="height:24px;display:flex;align-items:center">customers</div>
+        <div style="height:24px;display:flex;align-items:center">inventory</div>
+        <div style="height:24px;display:flex;align-items:center">orders</div>
+        <div style="height:24px;display:flex;align-items:center">products</div>
+        <div style="height:24px;display:flex;align-items:center">reviews</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 20px;color:#3a3a3c"><span style="color:#98989d;font-size:9px">▸</span><span style="color:#8e8e93">▤</span>analytics</div>
+      <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 20px;color:#3a3a3c"><span style="color:#98989d;font-size:9px">▸</span><span style="color:#8e8e93">▤</span>logs</div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div style="height:48px;flex:none;background:#f7f6f5;border-bottom:1px solid #e6e4e1;display:flex;align-items:center;padding:0 14px;gap:10px">
+      <span style="font-weight:600">shop</span>
+      <span style="color:#8e8e93;font:11px ui-monospace,Menlo,monospace">6 collections · 1 view · 1.57M docs · 1.24 GB data · 216 MB indexes</span>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <div style="display:flex;align-items:center;gap:5px;background:#0e6b4e;color:#fff;border-radius:6px;padding:4px 10px;font-weight:600;font-size:11.5px">＋ New Collection<span style="font:10px ui-monospace,Menlo,monospace;opacity:.75">⌘⇧N</span></div>
+        <div style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 8px;color:#3a3a3c">⟳</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;height:24px;flex:none;padding:0 14px;font-size:10.5px;color:#98989d;border-bottom:1px solid #f2f1ef">Stats refreshed 4 min ago — <span style="color:#0e6b4e;font-weight:600">refresh</span></div>
+    <div style="flex:1;min-height:0;display:flex;flex-direction:column">
+      <div style="display:grid;grid-template-columns:1fr 120px 110px 100px 100px 80px 100px 90px;align-items:center;height:28px;flex:none;border-bottom:1px solid #e6e4e1;background:#fafaf8;font-size:11px;font-weight:600;color:#6e6e73;padding:0 14px">
+        <div style="color:#1d1d1f">name ▲</div>
+        <div style="text-align:right">documents</div>
+        <div style="text-align:right">avg. doc</div>
+        <div style="text-align:right">data</div>
+        <div style="text-align:right">storage</div>
+        <div style="text-align:right">indexes</div>
+        <div style="text-align:right">index size</div>
+        <div></div>
+      </div>
+      <sc-for list="{{ colls }}" as="c" hint-placeholder-count="7">
+      <div style="display:grid;grid-template-columns:1fr 120px 110px 100px 100px 80px 100px 90px;align-items:center;height:32px;border-bottom:1px solid #f2f1ef;padding:0 14px;background:{{ c.bg }}">
+        <div style="display:flex;align-items:center;gap:7px;font-weight:600;font-size:12px">{{ c.name }}<span style="display:{{ c.isView }};font:600 8.5px -apple-system,sans-serif;padding:1px 4px;border-radius:3px;border:1px solid #c9c7c3;color:#8e8e93">VIEW</span></div>
+        <div style="text-align:right;font:11.5px ui-monospace,Menlo,monospace;color:#3a3a3c">{{ c.docs }}</div>
+        <div style="text-align:right;font:11.5px ui-monospace,Menlo,monospace;color:#8e8e93">{{ c.avg }}</div>
+        <div style="text-align:right;font:11.5px ui-monospace,Menlo,monospace;color:#3a3a3c">{{ c.data }}</div>
+        <div style="text-align:right;font:11.5px ui-monospace,Menlo,monospace;color:#8e8e93">{{ c.storage }}</div>
+        <div style="text-align:right;font:11.5px ui-monospace,Menlo,monospace;color:#3a3a3c">{{ c.idx }}</div>
+        <div style="text-align:right;font:11.5px ui-monospace,Menlo,monospace;color:#8e8e93">{{ c.idxSize }}</div>
+        <div style="display:flex;justify-content:flex-end;gap:6px;opacity:{{ c.hoverOp }}"><span style="border:1px solid #d8d6d2;background:#fff;border-radius:5px;padding:2px 9px;font-size:11px;color:#3a3a3c">Open</span><span style="border:1px solid #d8d6d2;background:#fff;border-radius:5px;padding:2px 7px;font-size:11px;color:#3a3a3c">⋯</span></div>
+      </div>
+      </sc-for>
+      <div style="flex:1;background:#fdfdfc"></div>
+    </div>
+    <div style="height:26px;flex:none;background:#f7f6f5;border-top:1px solid #e6e4e1;display:flex;align-items:center;padding:0 12px;gap:8px;font-size:11px;color:#6e6e73">
+      <span style="width:7px;height:7px;border-radius:50%;background:#28c840"></span>Connected · acme-staging
+      <span style="font:600 9px -apple-system,sans-serif;padding:1px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span>
+      <span style="margin-left:auto;font-family:ui-monospace,Menlo,monospace;font-size:10.5px">products row shown hovered — actions appear on hover</span>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+</div>
+<p class="dv-next">Try next: "riff on <a class="dv-oid" href="#2d">2d</a> with the SSH tab open" · "show the failure variants for network + timeout like <a class="dv-oid" href="#2e">2e</a>" · "pick a workspace layout from turn 1 and prototype it"</p>
+</section>
+
+<section class="dv-turn" id="t1">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">Mango — main workspace, three layout hypotheses</span></div>
+
+<div style="width:760px;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:16px 20px;margin:0 0 24px;font:12px/1.55 -apple-system,sans-serif;color:#3a3a3c">
+<div style="font-weight:600;margin-bottom:6px;color:#1a1a1a">System decisions (shared by all options)</div>
+<div style="display:flex;gap:24px">
+<ul style="margin:0;padding-left:16px;flex:1">
+<li><b>Mango</b>, light-only, accent evergreen <span style="color:#0e6b4e;font-weight:600">#0E6B4E</span></li>
+<li>SF-native stack for UI; mono for every data value</li>
+<li>28px rows, 12px mono — TablePlus density</li>
+<li>Red reserved for destructive; env badge always visible</li>
+<li>ObjectIds &amp; long values middle-truncate, never wrap</li>
+</ul>
+<div style="flex:none">
+<div style="font-weight:600;margin-bottom:6px;color:#1a1a1a">BSON type colors — one system everywhere</div>
+<div style="display:grid;grid-template-columns:auto auto;gap:3px 18px;font:11px ui-monospace,Menlo,monospace">
+<span style="color:#6d4fc4">■ objectId</span><span style="color:#9a4d0e">■ string</span>
+<span style="color:#1a5fb4">■ number / decimal</span><span style="color:#0d7377">■ date</span>
+<span style="color:#b0508a">■ boolean</span><span style="color:#98989d">■ null / undefined</span>
+</div></div></div></div>
+
+<div class="dv-opts">
+
+<!-- ============ 1a ============ -->
+<div class="dv-opt" id="1a">
+<div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>Three-pane classic — persistent tree, tabs, expanded query bar</div>
+<div class="dv-card" data-screen-label="1a Three-pane classic" style="width:1240px;height:760px">
+<div style="display:flex;height:100%;font-size:12px;color:#1d1d1f">
+  <!-- sidebar -->
+  <div style="width:232px;flex:none;background:#edecea;border-right:1px solid #dedcd8;display:flex;flex-direction:column">
+    <div style="height:48px;flex:none;display:flex;align-items:center;padding:0 16px;gap:8px">
+      <div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div><div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div><div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div>
+    </div>
+    <div style="padding:0 10px 8px;flex:none">
+      <div style="display:flex;align-items:center;gap:6px;background:#e2e0dd;border-radius:6px;padding:4px 8px;color:#8e8e93">⌕<span style="font-size:11.5px">Filter databases…</span><span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘⇧F</span></div>
+    </div>
+    <div style="flex:1;overflow:hidden;padding:0 6px">
+      <div style="display:flex;align-items:center;gap:6px;height:26px;padding:0 6px;font-weight:600;font-size:12px"><span style="color:#98989d;font-size:9px">▾</span><span style="width:8px;height:8px;border-radius:50%;background:#28c840;flex:none"></span>acme-staging<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span></div>
+      <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 20px;font-weight:600"><span style="color:#98989d;font-size:9px">▾</span><span style="color:#8e8e93">▤</span>shop</div>
+      <div style="padding-left:34px">
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px 0 6px;border-radius:5px;color:#3a3a3c">carts<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">12.4k</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px 0 6px;border-radius:5px;color:#3a3a3c">customers<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">88.2k</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px 0 6px;border-radius:5px;color:#3a3a3c">inventory<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">4.1k</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px 0 6px;border-radius:5px;background:rgba(14,107,78,.12);color:#0a523c;font-weight:600">orders<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#0e6b4e">1.2M</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px 0 6px;border-radius:5px;color:#3a3a3c">products<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">9.3k</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px 0 6px;border-radius:5px;color:#3a3a3c">reviews<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">210k</span></div>
+        <div style="display:flex;align-items:center;gap:5px;height:24px;padding:0 8px 0 6px;border-radius:5px;color:#3a3a3c">daily_revenue<span style="font:600 8.5px -apple-system,sans-serif;padding:1px 4px;border-radius:3px;border:1px solid #c9c7c3;color:#8e8e93">VIEW</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 20px;color:#3a3a3c"><span style="color:#98989d;font-size:9px">▸</span><span style="color:#8e8e93">▤</span>analytics</div>
+      <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 20px;color:#3a3a3c"><span style="color:#98989d;font-size:9px">▸</span><span style="color:#8e8e93">▤</span>logs</div>
+      <div style="height:8px"></div>
+      <div style="display:flex;align-items:center;gap:6px;height:26px;padding:0 6px;font-weight:600;color:#3a3a3c"><span style="color:#98989d;font-size:9px">▸</span><span style="width:8px;height:8px;border-radius:50%;background:#c9c7c3;flex:none"></span>acme-prod<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#9a3412;color:#fff">PROD</span><span style="font:600 8.5px -apple-system,sans-serif;padding:1px 4px;border-radius:3px;border:1px solid #c9c7c3;color:#8e8e93">RO</span></div>
+      <div style="display:flex;align-items:center;gap:6px;height:26px;padding:0 6px;font-weight:600;color:#3a3a3c"><span style="color:#98989d;font-size:9px">▸</span><span style="width:8px;height:8px;border-radius:50%;background:#c9c7c3;flex:none"></span>local-dev<span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#e4e7ec;color:#55606e">DEV</span></div>
+    </div>
+    <div style="flex:none;border-top:1px solid #dedcd8;padding:8px 12px;display:flex;align-items:center;gap:6px;color:#6e6e73;font-size:11.5px">＋ New Connection<span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘N</span></div>
+  </div>
+  <!-- main -->
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div style="height:48px;flex:none;background:#f7f6f5;border-bottom:1px solid #e6e4e1;display:flex;align-items:center;padding:0 14px;gap:10px">
+      <span style="color:#6e6e73">shop</span><span style="color:#c1bfbb">›</span><span style="font-weight:600">orders</span>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <div style="display:flex;align-items:center;gap:5px;border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 10px;font-size:11.5px;color:#3a3a3c">＋ Insert<span style="font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘I</span></div>
+        <div style="display:flex;align-items:center;gap:5px;border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 10px;font-size:11.5px;color:#3a3a3c">Export</div>
+        <div style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 8px;color:#3a3a3c">⟳</div>
+      </div>
+    </div>
+    <div style="height:34px;flex:none;background:#f1f0ee;border-bottom:1px solid #e6e4e1;display:flex;align-items:stretch;padding:0 8px;gap:2px">
+      <div style="display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;border:1px solid #e6e4e1;border-bottom:none;border-radius:7px 7px 0 0;margin-top:5px;font-weight:600;font-size:11.5px">orders<span style="color:#a5a5aa;font-weight:400">×</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:0 12px;margin-top:5px;color:#6e6e73;font-size:11.5px">products<span style="color:#c1bfbb">×</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:0 12px;margin-top:5px;color:#6e6e73;font-size:11.5px">customers<span style="color:#c1bfbb">×</span></div>
+      <div style="display:flex;align-items:center;padding:0 10px;margin-top:5px;color:#98989d">＋</div>
+    </div>
+    <div style="flex:none;padding:9px 12px;border-bottom:1px solid #eceae7;display:flex;gap:8px;align-items:center">
+      <span style="font:600 10px -apple-system,sans-serif;color:#8e8e93;letter-spacing:.04em">FILTER</span>
+      <div style="flex:1;border:1px solid #d8d6d2;border-radius:6px;padding:5px 10px;font:12px ui-monospace,Menlo,monospace;background:#fff"><span style="color:#6e6e73">{</span> status: <span style="color:#9a4d0e">"pending"</span>, total: <span style="color:#6e6e73">{</span> <span style="color:#6d4fc4">$gt</span>: <span style="color:#1a5fb4">100</span> <span style="color:#6e6e73">}</span> <span style="color:#6e6e73">}</span></div>
+      <div style="display:flex;align-items:center;gap:4px;color:#6e6e73;font-size:11.5px;padding:4px 6px">Options<span style="font-size:9px">⌄</span></div>
+      <div style="display:flex;align-items:center;gap:6px;background:#0e6b4e;color:#fff;border-radius:6px;padding:5px 12px;font-weight:600;font-size:11.5px">Run<span style="font:10px ui-monospace,Menlo,monospace;opacity:.75">⌘↩</span></div>
+    </div>
+    <div style="height:32px;flex:none;display:flex;align-items:center;padding:0 12px;gap:10px;border-bottom:1px solid #eceae7">
+      <div style="display:flex;background:#e9e8e6;border-radius:7px;padding:2px;font-size:11px;font-weight:600">
+        <span style="padding:3px 12px;background:#fff;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,.12)">Table</span><span style="padding:3px 12px;color:#6e6e73">JSON</span><span style="padding:3px 12px;color:#6e6e73">Tree</span>
+      </div>
+      <span style="font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘1–3</span>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:12px;color:#6e6e73;font-size:11.5px">
+        <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px">1–50 of ~1,248,003 · 24 ms</span>
+        <span style="color:#c1bfbb">‹</span><span style="color:#3a3a3c">›</span>
+      </div>
+    </div>
+    <div style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column">
+      <div style="display:grid;grid-template-columns:34px 150px 96px 90px 56px 170px 150px 60px 1fr;align-items:center;height:26px;flex:none;border-bottom:1px solid #e6e4e1;background:#fafaf8;font-size:11px;font-weight:600;color:#6e6e73">
+        <div></div>
+        <div style="display:flex;gap:5px;align-items:baseline">_id<span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">oid</span></div>
+        <div style="display:flex;gap:5px;align-items:baseline">status<span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">str</span></div>
+        <div style="text-align:right;padding-right:14px">total <span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">dec</span></div>
+        <div style="display:flex;gap:5px;align-items:baseline">items<span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">[ ]</span></div>
+        <div style="display:flex;gap:5px;align-items:baseline">customer<span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">{ }</span></div>
+        <div style="display:flex;gap:5px;align-items:baseline">placedAt<span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">date</span></div>
+        <div style="display:flex;gap:5px;align-items:baseline">paid<span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">bool</span></div>
+        <div style="display:flex;gap:5px;align-items:baseline">coupon<span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">str</span></div>
+      </div>
+      <sc-for list="{{ orders }}" as="r" hint-placeholder-count="8">
+      <div style="display:grid;grid-template-columns:34px 150px 96px 90px 56px 170px 150px 60px 1fr;align-items:center;height:28px;border-bottom:1px solid #f2f1ef;font:11.5px ui-monospace,Menlo,monospace;background:{{ r.bg }}">
+        <div style="color:#c1bfbb;text-align:right;padding-right:10px;font-size:10px">{{ r.n }}</div>
+        <div style="color:#6d4fc4;overflow:hidden;white-space:nowrap;padding-right:10px">{{ r.id }}</div>
+        <div style="color:#9a4d0e">{{ r.status }}</div>
+        <div style="color:#1a5fb4;text-align:right;padding-right:14px">{{ r.total }}</div>
+        <div style="color:#8e8e93">[{{ r.items }}]</div>
+        <div style="display:flex;gap:6px;align-items:center;overflow:hidden;padding-right:10px"><span style="font-size:9.5px;color:#8e8e93;background:#f1f0ee;border:1px solid #e6e4e1;border-radius:4px;padding:0 4px;flex:none">{…}</span><span style="color:#3a3a3c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{ r.cust }}</span></div>
+        <div style="color:#0d7377">{{ r.date }}</div>
+        <div style="color:#b0508a">{{ r.paid }}</div>
+        <div style="color:{{ r.cc }};font-style:{{ r.ci }}">{{ r.coupon }}</div>
+      </div>
+      </sc-for>
+      <div style="flex:1;background:#fdfdfc"></div>
+    </div>
+    <div style="height:26px;flex:none;background:#f7f6f5;border-top:1px solid #e6e4e1;display:flex;align-items:center;padding:0 12px;gap:8px;font-size:11px;color:#6e6e73">
+      <span style="width:7px;height:7px;border-radius:50%;background:#28c840"></span>Connected · acme-staging
+      <span style="font:600 9px -apple-system,sans-serif;padding:1px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span>
+      <span style="margin-left:auto;font-family:ui-monospace,Menlo,monospace;font-size:10.5px">orders · 1.2M docs · 6 indexes · 812 MB</span>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- ============ 1b ============ -->
+<div class="dv-opt" id="1b">
+<div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>Rail + inspector — connections as a rail, selected document always visible</div>
+<div class="dv-card" data-screen-label="1b Rail + inspector" style="width:1240px;height:760px">
+<div style="display:flex;flex-direction:column;height:100%;font-size:12px;color:#1d1d1f">
+  <div style="height:44px;flex:none;background:#f1f0ee;border-bottom:1px solid #e0ded9;display:flex;align-items:center;padding:0 16px;gap:10px">
+    <div style="display:flex;gap:8px;margin-right:8px"><div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div><div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div><div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div></div>
+    <span style="color:#6e6e73">acme-staging</span><span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#fff3d6;color:#8a6116;border:1px solid #e8d5a0">STG</span><span style="color:#c1bfbb">›</span><span style="color:#6e6e73">shop</span><span style="color:#c1bfbb">›</span><span style="font-weight:600">orders</span>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+      <div style="display:flex;align-items:center;gap:6px;border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 10px;color:#8e8e93;font-size:11.5px">⌕ Anything<span style="font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘K</span></div>
+      <div style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 8px;color:#3a3a3c">⟳</div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;min-height:0">
+    <div style="width:56px;flex:none;background:#e9e7e4;border-right:1px solid #dedcd8;display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:10px">
+      <div style="position:relative;width:34px;height:34px;border-radius:9px;background:#0e6b4e;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #0e6b4e">AS<span style="position:absolute;right:-3px;bottom:-3px;width:10px;height:10px;border-radius:50%;background:#febc2e;border:2px solid #e9e7e4"></span></div>
+      <div style="position:relative;width:34px;height:34px;border-radius:9px;background:#fff;color:#6e6e73;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:1px solid #d8d6d2">AP<span style="position:absolute;right:-3px;bottom:-3px;width:10px;height:10px;border-radius:50%;background:#9a3412;border:2px solid #e9e7e4"></span></div>
+      <div style="width:34px;height:34px;border-radius:9px;background:#fff;color:#6e6e73;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:1px solid #d8d6d2">LD</div>
+      <div style="margin-top:auto;color:#8e8e93;font-size:16px">＋</div>
+      <div style="color:#8e8e93;font-size:14px">⚙</div>
+    </div>
+    <div style="width:208px;flex:none;background:#f4f3f1;border-right:1px solid #e6e4e1;display:flex;flex-direction:column">
+      <div style="padding:10px 12px 6px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px">▤ shop<span style="color:#98989d;font-size:9px">⌄</span></div>
+      <div style="padding:0 10px 8px"><div style="display:flex;align-items:center;gap:6px;background:#e9e7e4;border-radius:6px;padding:4px 8px;color:#8e8e93;font-size:11.5px">⌕ Go to collection<span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘P</span></div></div>
+      <div style="padding:0 6px;flex:1;overflow:hidden">
+        <div style="font:600 9.5px -apple-system,sans-serif;color:#98989d;letter-spacing:.05em;padding:4px 8px">COLLECTIONS</div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px;border-radius:5px;color:#3a3a3c">carts<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">12.4k</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px;border-radius:5px;color:#3a3a3c">customers<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">88.2k</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px;border-radius:5px;color:#3a3a3c">inventory<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">4.1k</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px;border-radius:5px;background:rgba(14,107,78,.12);color:#0a523c;font-weight:600">orders<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#0e6b4e">1.2M</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px;border-radius:5px;color:#3a3a3c">products<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">9.3k</span></div>
+        <div style="display:flex;align-items:center;height:24px;padding:0 8px;border-radius:5px;color:#3a3a3c">reviews<span style="margin-left:auto;font:10.5px ui-monospace,Menlo,monospace;color:#98989d">210k</span></div>
+        <div style="font:600 9.5px -apple-system,sans-serif;color:#98989d;letter-spacing:.05em;padding:10px 8px 4px">VIEWS</div>
+        <div style="display:flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:5px;color:#3a3a3c">daily_revenue<span style="font:600 8.5px -apple-system,sans-serif;padding:1px 4px;border-radius:3px;border:1px solid #c9c7c3;color:#8e8e93">VIEW</span></div>
+      </div>
+    </div>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <div style="height:32px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid #eceae7">
+        <div style="display:flex;align-items:center;gap:7px;background:#eef4f1;border:1px solid rgba(14,107,78,.25);border-radius:6px;padding:3px 10px;font-weight:600;font-size:11.5px;color:#0a523c">orders<span style="color:#7ba394;font-weight:400">×</span></div>
+        <div style="display:flex;align-items:center;gap:7px;padding:3px 10px;font-size:11.5px;color:#6e6e73">products<span style="color:#c1bfbb">×</span></div>
+        <div style="color:#98989d;padding:0 4px">＋</div>
+        <div style="margin-left:auto;display:flex;background:#e9e8e6;border-radius:7px;padding:2px;font-size:11px;font-weight:600"><span style="padding:2px 10px;background:#fff;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,.12)">Table</span><span style="padding:2px 10px;color:#6e6e73">JSON</span><span style="padding:2px 10px;color:#6e6e73">Tree</span></div>
+      </div>
+      <div style="flex:none;padding:8px 10px;border-bottom:1px solid #eceae7;display:flex;gap:8px;align-items:center">
+        <div style="flex:1;display:flex;align-items:center;gap:8px;border:1px solid #d8d6d2;border-radius:15px;padding:4px 12px;font:11.5px ui-monospace,Menlo,monospace;background:#fff"><span style="color:#98989d">⌕</span><span style="color:#6e6e73">{</span> status: <span style="color:#9a4d0e">"pending"</span> <span style="color:#6e6e73">}</span><span style="margin-left:auto;color:#98989d;font:11px -apple-system,sans-serif">sort placedAt ↓ · limit 50 ⌄</span></div>
+        <div style="display:flex;align-items:center;gap:6px;background:#0e6b4e;color:#fff;border-radius:15px;padding:4px 12px;font-weight:600;font-size:11.5px">Run<span style="font:10px ui-monospace,Menlo,monospace;opacity:.75">⌘↩</span></div>
+      </div>
+      <div style="flex:1;min-height:0;display:flex;flex-direction:column">
+        <div style="display:grid;grid-template-columns:30px 140px 92px 84px 150px 1fr;align-items:center;height:26px;flex:none;border-bottom:1px solid #e6e4e1;background:#fafaf8;font-size:11px;font-weight:600;color:#6e6e73">
+          <div></div>
+          <div style="display:flex;gap:5px;align-items:baseline">_id<span style="font:9.5px ui-monospace,Menlo,monospace;color:#b3b3b8;font-weight:400">oid</span></div>
+          <div>status</div>
+          <div style="text-align:right;padding-right:12px">total</div>
+          <div>placedAt</div>
+          <div>paid</div>
+        </div>
+        <sc-for list="{{ orders }}" as="r" hint-placeholder-count="8">
+        <div style="display:grid;grid-template-columns:30px 140px 92px 84px 150px 1fr;align-items:center;height:28px;border-bottom:1px solid #f2f1ef;font:11.5px ui-monospace,Menlo,monospace;background:{{ r.bg }}">
+          <div style="color:#c1bfbb;text-align:right;padding-right:8px;font-size:10px">{{ r.n }}</div>
+          <div style="color:#6d4fc4;overflow:hidden;white-space:nowrap;padding-right:8px">{{ r.id }}</div>
+          <div style="color:#9a4d0e">{{ r.status }}</div>
+          <div style="color:#1a5fb4;text-align:right;padding-right:12px">{{ r.total }}</div>
+          <div style="color:#0d7377">{{ r.date }}</div>
+          <div style="color:#b0508a">{{ r.paid }}</div>
+        </div>
+        </sc-for>
+        <div style="flex:1;background:#fdfdfc"></div>
+      </div>
+      <div style="height:26px;flex:none;background:#f7f6f5;border-top:1px solid #e6e4e1;display:flex;align-items:center;padding:0 10px;gap:8px;font-size:11px;color:#6e6e73">
+        <span style="width:7px;height:7px;border-radius:50%;background:#28c840"></span>Connected<span style="margin-left:auto;font-family:ui-monospace,Menlo,monospace;font-size:10.5px">1–50 of ~1,248,003 · 24 ms</span>
+      </div>
+    </div>
+    <div style="width:300px;flex:none;border-left:1px solid #e6e4e1;background:#fcfcfb;display:flex;flex-direction:column">
+      <div style="height:32px;flex:none;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid #eceae7;font-weight:600;font-size:11.5px">Document<span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘⌥I</span></div>
+      <div style="flex:1;overflow:hidden;padding:10px 12px;font:11.5px ui-monospace,Menlo,monospace;line-height:22px">
+        <div><span style="color:#98989d;font-size:9px">▾ </span><span style="color:#6e6e73">document</span></div>
+        <div style="padding-left:14px">_id: <span style="color:#6d4fc4">ObjectId("68a1e9b8…5c77de")</span></div>
+        <div style="padding-left:14px">status: <span style="color:#9a4d0e">"pending"</span></div>
+        <div style="padding-left:14px">total: <span style="color:#1a5fb4">312.40</span> <span style="color:#b3b3b8;font-size:9.5px">dec128</span></div>
+        <div style="padding-left:14px"><span style="color:#98989d;font-size:9px">▾ </span>customer <span style="color:#98989d">{4}</span></div>
+        <div style="padding-left:28px">name: <span style="color:#9a4d0e">"P. Gutiérrez"</span></div>
+        <div style="padding-left:28px">email: <span style="color:#9a4d0e">"p.gutierrez@arvel.io"</span></div>
+        <div style="padding-left:28px">tier: <span style="color:#9a4d0e">"vip"</span></div>
+        <div style="padding-left:28px"><span style="color:#98989d;font-size:9px">▸ </span>address <span style="color:#98989d">{5}</span></div>
+        <div style="padding-left:14px"><span style="color:#98989d;font-size:9px">▾ </span>items <span style="color:#98989d">[4]</span></div>
+        <div style="padding-left:28px"><span style="color:#98989d;font-size:9px">▸ </span>0 <span style="color:#98989d">{sku, qty, price}</span></div>
+        <div style="padding-left:28px"><span style="color:#98989d;font-size:9px">▸ </span>1 <span style="color:#98989d">{sku, qty, price}</span></div>
+        <div style="padding-left:14px">placedAt: <span style="color:#0d7377">2026-07-19T12:58:02.114Z</span></div>
+        <div style="padding-left:14px">paid: <span style="color:#b0508a">false</span></div>
+        <div style="padding-left:14px">coupon: <span style="color:#9a4d0e">"VIP-10"</span></div>
+      </div>
+      <div style="flex:none;border-top:1px solid #eceae7;padding:8px 12px;display:flex;gap:6px;font-size:11.5px">
+        <div style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:3px 10px;color:#3a3a3c">Edit <span style="font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘E</span></div>
+        <div style="border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:3px 10px;color:#3a3a3c">Clone</div>
+        <div style="margin-left:auto;border:1px solid #ecc8c3;background:#fff;border-radius:6px;padding:3px 10px;color:#c92c1e">Delete</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- ============ 1c ============ -->
+<div class="dv-opt" id="1c">
+<div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>Zero-chrome — breadcrumb nav, tabs in the footer, everything through ⌘K (shown open)</div>
+<div class="dv-card" data-screen-label="1c Zero-chrome + palette" style="width:1240px;height:760px;position:relative">
+<div style="display:flex;flex-direction:column;height:100%;font-size:12px;color:#1d1d1f">
+  <div style="height:46px;flex:none;background:#f7f6f5;border-bottom:1px solid #e6e4e1;display:flex;align-items:center;padding:0 16px;gap:12px">
+    <div style="display:flex;gap:8px;margin-right:4px"><div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div><div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div><div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div></div>
+    <div style="display:flex;align-items:center;gap:8px;border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 10px">
+      <span style="width:8px;height:8px;border-radius:50%;background:#28c840"></span><span style="font-weight:600">local-dev</span><span style="font:600 9px -apple-system,sans-serif;padding:2px 5px;border-radius:4px;background:#e4e7ec;color:#55606e">DEV</span>
+      <span style="color:#c1bfbb">/</span><span>shop</span><span style="color:#c1bfbb">/</span><span style="font-weight:600">orders</span><span style="color:#98989d;font-size:9px">⌄</span>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:10px;align-items:center">
+      <div style="display:flex;background:#e9e8e6;border-radius:7px;padding:2px;font-size:11px;font-weight:600"><span style="padding:3px 12px;background:#fff;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,.12)">Table</span><span style="padding:3px 12px;color:#6e6e73">JSON</span><span style="padding:3px 12px;color:#6e6e73">Tree</span></div>
+      <div style="display:flex;align-items:center;gap:6px;border:1px solid #d8d6d2;background:#fff;border-radius:6px;padding:4px 10px;color:#8e8e93;font-size:11.5px">⌘K</div>
+    </div>
+  </div>
+  <div style="flex:none;padding:8px 16px;border-bottom:1px solid #eceae7;display:flex;gap:8px;align-items:center">
+    <div style="flex:1;border:1px solid #d8d6d2;border-radius:6px;padding:5px 10px;font:12px ui-monospace,Menlo,monospace;background:#fff"><span style="color:#6e6e73">{</span> status: <span style="color:#9a4d0e">"pending"</span>, total: <span style="color:#6e6e73">{</span> <span style="color:#6d4fc4">$gt</span>: <span style="color:#1a5fb4">100</span> <span style="color:#6e6e73">}</span> <span style="color:#6e6e73">}</span></div>
+    <div style="display:flex;align-items:center;gap:6px;background:#0e6b4e;color:#fff;border-radius:6px;padding:5px 12px;font-weight:600;font-size:11.5px">Run<span style="font:10px ui-monospace,Menlo,monospace;opacity:.75">⌘↩</span></div>
+  </div>
+  <div style="flex:1;min-height:0;display:flex;flex-direction:column">
+    <div style="display:grid;grid-template-columns:40px 170px 100px 96px 64px 190px 170px 70px 1fr;align-items:center;height:26px;flex:none;border-bottom:1px solid #e6e4e1;background:#fafaf8;font-size:11px;font-weight:600;color:#6e6e73">
+      <div></div><div>_id</div><div>status</div><div style="text-align:right;padding-right:14px">total</div><div>items</div><div>customer</div><div>placedAt</div><div>paid</div><div>coupon</div>
+    </div>
+    <sc-for list="{{ orders }}" as="r" hint-placeholder-count="8">
+    <div style="display:grid;grid-template-columns:40px 170px 100px 96px 64px 190px 170px 70px 1fr;align-items:center;height:28px;border-bottom:1px solid #f2f1ef;font:11.5px ui-monospace,Menlo,monospace">
+      <div style="color:#c1bfbb;text-align:right;padding-right:12px;font-size:10px">{{ r.n }}</div>
+      <div style="color:#6d4fc4;overflow:hidden;white-space:nowrap;padding-right:10px">{{ r.id }}</div>
+      <div style="color:#9a4d0e">{{ r.status }}</div>
+      <div style="color:#1a5fb4;text-align:right;padding-right:14px">{{ r.total }}</div>
+      <div style="color:#8e8e93">[{{ r.items }}]</div>
+      <div style="display:flex;gap:6px;align-items:center;overflow:hidden;padding-right:10px"><span style="font-size:9.5px;color:#8e8e93;background:#f1f0ee;border:1px solid #e6e4e1;border-radius:4px;padding:0 4px;flex:none">{…}</span><span style="color:#3a3a3c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{ r.cust }}</span></div>
+      <div style="color:#0d7377">{{ r.date }}</div>
+      <div style="color:#b0508a">{{ r.paid }}</div>
+      <div style="color:{{ r.cc }};font-style:{{ r.ci }}">{{ r.coupon }}</div>
+    </div>
+    </sc-for>
+    <div style="flex:1;background:#fdfdfc"></div>
+  </div>
+  <div style="height:30px;flex:none;background:#f1f0ee;border-top:1px solid #e0ded9;display:flex;align-items:center;padding:0 10px;gap:6px;font-size:11px;color:#6e6e73">
+    <div style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #d8d6d2;border-radius:5px;padding:2px 9px;font-weight:600;color:#1d1d1f">orders</div>
+    <div style="padding:2px 9px">products</div>
+    <div style="padding:2px 9px">agg: revenue</div>
+    <div style="padding:0 4px;color:#98989d">＋</div>
+    <span style="margin-left:auto;display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:50%;background:#28c840"></span>local-dev<span style="font-family:ui-monospace,Menlo,monospace;font-size:10.5px">· 1–50 of ~1,248,003 · 24 ms</span></span>
+  </div>
+</div>
+<div style="position:absolute;inset:0;background:rgba(24,24,22,.22);display:flex;justify-content:center;align-items:flex-start;padding-top:110px">
+  <div style="width:560px;background:#fbfaf9;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.3);border:1px solid rgba(0,0,0,.1);overflow:hidden">
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #eceae7;font-size:14px"><span style="color:#98989d">⌕</span><span>ord<span style="border-left:1.5px solid #0e6b4e;margin-left:1px"></span></span><span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">esc</span></div>
+    <div style="padding:6px 6px 4px">
+      <div style="font:600 9.5px -apple-system,sans-serif;color:#98989d;letter-spacing:.05em;padding:4px 12px">COLLECTIONS</div>
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:7px;background:rgba(14,107,78,.12);font-size:12.5px"><span style="color:#0e6b4e">▦</span><span style="font-weight:600;color:#0a523c">shop.<b>ord</b>ers</span><span style="color:#8e8e93;font-size:11px">1.2M docs</span><span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#0e6b4e">↩</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:12.5px;color:#3a3a3c"><span style="color:#98989d">▦</span>shop.<b>ord</b>er_events<span style="color:#8e8e93;font-size:11px">3.4M docs</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:12.5px;color:#3a3a3c"><span style="color:#98989d">▦</span>analytics.<b>ord</b>ers_daily<span style="font:600 8.5px -apple-system,sans-serif;padding:1px 4px;border-radius:3px;border:1px solid #c9c7c3;color:#8e8e93">VIEW</span></div>
+      <div style="font:600 9.5px -apple-system,sans-serif;color:#98989d;letter-spacing:.05em;padding:8px 12px 4px">COMMANDS</div>
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:12.5px;color:#3a3a3c"><span style="color:#98989d">›</span>Open <b>ord</b>ers in new tab<span style="margin-left:auto;font:10px ui-monospace,Menlo,monospace;color:#a5a5aa">⌘T</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:12.5px;color:#3a3a3c"><span style="color:#98989d">›</span>Export <b>ord</b>ers…</div>
+    </div>
+    <div style="border-top:1px solid #eceae7;padding:7px 16px;display:flex;gap:14px;font-size:10.5px;color:#98989d"><span>↑↓ navigate</span><span>↩ open</span><span>⌘↩ open in new tab</span></div>
+  </div>
+</div>
+</div>
+</div>
+
+</div>
+<p class="dv-next">Try next: "commit to <a class="dv-oid" href="#1a">1a</a> but add the inspector from <a class="dv-oid" href="#1b">1b</a>" · "show <a class="dv-oid" href="#1b">1b</a> with the query bar expanded" · "make the winner a clickable prototype"</p>
+</section>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const NUL = '#98989d', STR = '#9a4d0e';
+    const raw = [
+      [1,'68a1f0c2…3b9e4d1a','fulfilled','249.90',3,'A. Sørensen','2026-07-19 14:02:11','true','SUMMER26'],
+      [2,'68a1ee07…c2418b90','pending','1,180.00',12,'M. Okafor','2026-07-19 13:47:53','false',null],
+      [3,'68a1ed11…77f0a2c4','shipped','64.05',1,'J. Tanaka','2026-07-19 13:12:30','true',null],
+      [4,'68a1e9b8…105c77de','pending','312.40',4,'P. Gutiérrez','2026-07-19 12:58:02','false','VIP-10'],
+      [5,'68a1e77a…8d21c3f9','refunded','89.99',2,'L. Novak','2026-07-19 12:31:44','true',null],
+      [6,'68a1e558…f4b09a12','fulfilled','1,420.65',9,'R. Mehta','2026-07-19 11:59:37','true','B2B-NET30'],
+      [7,'68a1e21c…6a83d5e0','shipped','27.50',1,'S. Kim','2026-07-19 11:20:15','true',null],
+      [8,'68a1df90…b7c4e816','pending','530.20',6,'T. Ericsson','2026-07-19 10:44:58','false',null],
+      [9,'68a1dd45…92e1f7ab','cancelled','210.00',2,'C. Duarte','2026-07-19 10:02:26','false',null],
+      [10,'68a1db02…4f7a8c33','fulfilled','76.30',2,'N. Haddad','2026-07-19 09:38:49','true','SUMMER26'],
+      [11,'68a1d8ce…d90b12e7','fulfilled','999.00',1,'E. Volkov','2026-07-19 09:05:12','true',null],
+      [12,'68a1d69a…31c5da48','shipped','158.75',5,'I. Bakke','2026-07-19 08:41:07','true',null]
+    ];
+    const orders = raw.map(a => ({
+      n: a[0], id: a[1], status: '"' + a[2] + '"', total: a[3], items: a[4], cust: a[5],
+      date: a[6], paid: a[7],
+      coupon: a[8] === null ? 'null' : '"' + a[8] + '"',
+      cc: a[8] === null ? NUL : STR,
+      ci: a[8] === null ? 'italic' : 'normal',
+      bg: a[0] === 4 ? 'rgba(14,107,78,.09)' : 'transparent'
+    }));
+    const collsRaw = [
+      ['carts',0,'12,412','1.1 KB','13.4 MB','6.2 MB','2','1.8 MB'],
+      ['customers',0,'88,204','2.4 KB','211 MB','96 MB','5','38 MB'],
+      ['inventory',0,'4,102','0.9 KB','3.7 MB','1.9 MB','3','1.1 MB'],
+      ['orders',0,'1,248,003','1.6 KB','812 MB','402 MB','6','148 MB'],
+      ['products',1,'9,311','3.2 KB','29.8 MB','14.1 MB','4','5.2 MB'],
+      ['reviews',0,'210,556','0.8 KB','168 MB','81 MB','3','22 MB'],
+      ['daily_revenue',2,'—','—','—','—','—','—']
+    ];
+    const colls = collsRaw.map(a => ({
+      name: a[0], docs: a[2], avg: a[3], data: a[4], storage: a[5], idx: a[6], idxSize: a[7],
+      isView: a[1] === 2 ? 'inline-block' : 'none',
+      hoverOp: a[1] === 1 ? '1' : '0',
+      bg: a[1] === 1 ? '#f7f6f4' : 'transparent'
+    }));
+    return { orders, colls };
+  }
+}
+</script>
+</body>
+</html>
