@@ -71,7 +71,7 @@ struct ConnectionEditSheet: View {
             Circle()
                 .fill(Theme.color(for: model.form.colorTag))
                 .frame(width: 9, height: 9)
-                .accessibilityLabel("Colour \(model.form.colorTag.title)")
+                .accessibilityLabel("Color \(model.form.colorTag.title)")
 
             if let badge = EnvBadge(rawEnvironment: model.form.environment.rawValue) {
                 badge

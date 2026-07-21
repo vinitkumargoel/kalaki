@@ -46,8 +46,17 @@ struct SavePipelinePrompt: View {
             HStack(spacing: Theme.spacing8) {
                 Spacer()
                 SecondaryButton("Cancel") { dismiss() }
-                AccentButton("Save", command: .save, action: commit)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .keyboardShortcut(.cancelAction)
+                AccentButton(
+                    "Save",
+                    command: .save,
+                    help: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? "Type a name before saving this pipeline"
+                        : "Save this pipeline as “\(name)”",
+                    action: commit
+                )
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(Theme.spacing20)
@@ -114,8 +123,17 @@ struct CreateViewPrompt: View {
             HStack(spacing: Theme.spacing8) {
                 Spacer()
                 SecondaryButton("Cancel") { dismiss() }
-                AccentButton("Create view", action: commit)
-                    .disabled(!isNameValid)
+                    .keyboardShortcut(.cancelAction)
+                // Title-cased to match the CTX menu item ("Create View…") that opens this sheet;
+                // the app's primary buttons are Title Case, its quiet ones sentence case.
+                AccentButton(
+                    "Create View",
+                    help: isNameValid
+                        ? "Create the server-side view “\(name)”"
+                        : "Type a valid collection name for the view first",
+                    action: commit
+                )
+                .disabled(!isNameValid)
             }
         }
         .padding(Theme.spacing20)

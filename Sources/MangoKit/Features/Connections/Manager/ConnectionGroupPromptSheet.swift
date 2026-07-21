@@ -88,7 +88,7 @@ struct ConnectionGroupPromptSheet: View {
     private var subtitle: String {
         guard let profileID = model.groupPrompt?.profileID,
               let profile = model.store.profile(id: profileID) else {
-            return "Groups organise the connection list. You can move connections in and out at any time."
+            return "Groups organize the connection list. You can move connections in and out at any time."
         }
         return "“\(profile.name)” moves into the new group."
     }

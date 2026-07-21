@@ -45,6 +45,7 @@ struct DocumentTreeRowView: View {
         .contextMenu { JSONTreeMenuContent(items: menuItems) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+        .accessibilityAddTraits(isSelected || isFocused ? [.isButton, .isSelected] : .isButton)
     }
 
     // MARK: - Pieces

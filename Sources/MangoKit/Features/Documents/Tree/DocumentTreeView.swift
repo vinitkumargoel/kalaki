@@ -182,6 +182,14 @@ struct DocumentTreeView: View {
             guard let node = tree.focusedRow?.node else { return .ignored }
             tree.toggle(node)
             return .handled
+        // ⌫ (KEY). Bound here, not on the menu item: a modifier-free menu key equivalent is
+        // matched ahead of the responder chain and would delete documents mid-typing.
+        case .delete:
+            guard canMutate,
+                  let provider = DocumentActionsRegistry.provider,
+                  let document = focusedDocument else { return .ignored }
+            provider.deleteDocuments(DocumentActionRequest(model: model, documents: [document]))
+            return .handled
         default:
             return .ignored
         }

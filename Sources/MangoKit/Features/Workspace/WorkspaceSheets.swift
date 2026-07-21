@@ -39,6 +39,9 @@ struct WorkspaceSheetFrame<Content: View>: View {
     let subtitle: String?
     let confirmTitle: String
     let confirmEnabled: Bool
+    /// Tooltip on the primary button. Callers that can say something specific should; the
+    /// default is still truthful, so a disabled button is never silent about why (NFR-2).
+    var confirmHelp: String?
     let confirm: () -> Void
     let cancel: () -> Void
     @ViewBuilder let content: () -> Content
@@ -70,9 +73,16 @@ struct WorkspaceSheetFrame<Content: View>: View {
                 Spacer()
                 SecondaryButton("Cancel", action: cancel)
                     .keyboardShortcut(.cancelAction)
-                AccentButton(confirmTitle, action: confirm)
-                    .disabled(!confirmEnabled)
-                    .keyboardShortcut(.defaultAction)
+                AccentButton(
+                    confirmTitle,
+                    help: confirmHelp
+                        ?? (confirmEnabled
+                            ? "\(confirmTitle) — ↩"
+                            : "Fill in the fields above before continuing"),
+                    action: confirm
+                )
+                .disabled(!confirmEnabled)
+                .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, Theme.spacing20)
             .padding(.vertical, Theme.spacing12)

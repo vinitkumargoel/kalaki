@@ -543,6 +543,11 @@ enum DocumentsSelfTests {
                 try await waitForLoad(model)
 
                 try expect(model.isEmptyResult, "STATE-1 empty result")
+                try expectEqual(
+                    model.emptyResultKind,
+                    .noMatches,
+                    "a filtered zero-row page is the 'no matches' state, not 'collection is empty'"
+                )
                 try expect(!model.canGoNextPage, "› is disabled with nothing to page to")
                 try await wait("the zero count") { model.count != nil }
                 try expectEqual(model.count?.value ?? -1, 0, "the count agrees nothing matched")
@@ -552,6 +557,40 @@ enum DocumentsSelfTests {
                 model.clearFilter()
                 try await waitForLoad(model)
                 try expect(!model.isEmptyResult, "Clear filter brings the documents back")
+            },
+
+            /// STATE-1 keeps three zero-row states apart; before this case only "no matches" was
+            /// ever driven live. `playground.empty_collection` really holds nothing, so this is
+            /// the empty-collection branch, and walking `skip` past the end is the third.
+            SelfTestCase.mainActor(area: area, name: "empty-collection-and-past-last-page-states") {
+                let harness = try makeHarness(database: "playground", collection: "empty_collection")
+                defer { Task { await harness.tearDown() } }
+                let model = harness.model
+                model.start()
+                try await waitForLoad(model)
+
+                try expect(model.isEmptyResult, "an empty collection lands on a zero-row page")
+                try expectEqual(model.emptyResultKind, .emptyCollection, "STATE-1 empty collection")
+                try expect(model.isUnfiltered, "no filter was applied")
+                try await wait("the zero count") { model.count != nil }
+                try expectEqual(model.count?.value ?? -1, 0, "the server agrees it is empty")
+
+                // Third branch: a real collection, paged past its end.
+                let paged = try makeHarness()
+                defer { Task { await paged.tearDown() } }
+                paged.model.draft.limitText = "25"
+                paged.model.start()
+                try await waitForLoad(paged.model)
+                paged.model.draft.skipText = "99000000"
+                paged.model.run(resetSkip: false, recordHistory: false)
+                try await waitForLoad(paged.model)
+                try expect(paged.model.isEmptyResult, "skipping past the end returns no rows")
+                try expectEqual(paged.model.emptyResultKind, .pastLastPage, "STATE-1 past last page")
+
+                paged.model.goToFirstPage()
+                try await waitForLoad(paged.model)
+                try expectEqual(paged.model.pageSkip, 0, "the First page CTA returns to skip 0")
+                try expect(!paged.model.isEmptyResult, "documents come back on the first page")
             },
 
             SelfTestCase.mainActor(area: area, name: "header-sort-applies-server-side") {

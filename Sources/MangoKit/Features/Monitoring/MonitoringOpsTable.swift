@@ -96,8 +96,9 @@ struct MonitoringOpRowView: View {
         .contentShape(Rectangle())
         .help(row.detail(now: now))
         .contextMenu {
-            Button("Kill Operation…", action: kill)
+            Button("Kill Operation…", role: .destructive, action: kill)
                 .disabled(killBlockedReason != nil)
+                .help(killBlockedReason ?? "Kill operation \(row.opid), with a confirmation")
             Divider()
             Button("Copy Namespace", action: copyNamespace)
             Button("Copy Operation Details", action: copySummary)

@@ -527,7 +527,48 @@ enum MongoSelfTests {
                     try await assertBlocked("setIndexHidden") { try await session.setIndexHidden(db: scratch, coll: "c", name: "a_1", hidden: true) }
                     try await assertBlocked("collMod") { try await session.collMod(db: scratch, coll: "c", validation: ValidationSpec()) }
                     try await assertBlocked("killOp") { try await session.killOp(1) }
-                    try expectEqual(blocked, 17, "mutating methods blocked by CONN-8")
+                    try await assertBlocked("runWritePipeline") {
+                        _ = try await session.runWritePipeline(
+                            db: scratch,
+                            coll: "c",
+                            pipeline: [["$out": "d"]],
+                            destination: (database: scratch, collection: "d")
+                        )
+                    }
+                    try await assertBlocked("createView") {
+                        try await session.createView(db: scratch, name: "v", viewOn: "c", pipeline: [])
+                    }
+                    // A write pipeline handed to the *read* entry points must be refused locally
+                    // rather than travelling to the server (CONN-8 defence in depth).
+                    try await assertBlocked("aggregate($out)") {
+                        _ = try await session.aggregate(
+                            db: scratch,
+                            coll: "c",
+                            pipeline: [["$limit": 1], ["$out": "d"]]
+                        )
+                    }
+                    try await assertBlocked("aggregate($merge)") {
+                        _ = try await session.aggregate(
+                            db: scratch,
+                            coll: "c",
+                            pipeline: [["$merge": ["into": "d"] as Document]]
+                        )
+                    }
+                    try await assertBlocked("explainAggregate($out)") {
+                        _ = try await session.explainAggregate(
+                            db: scratch,
+                            coll: "c",
+                            pipeline: [["$out": "d"]]
+                        )
+                    }
+                    try expectEqual(blocked, 22, "mutating methods blocked by CONN-8")
+
+                    // A read pipeline is still allowed on a read-only profile.
+                    _ = try await session.aggregate(
+                        db: DevServers.Seeded.playground,
+                        coll: "empty_collection",
+                        pipeline: [["$match": [:] as Document]]
+                    )
 
                     // Reads must still work on a read-only profile.
                     let databases = try await session.listDatabases()

@@ -313,6 +313,7 @@ struct ExportSheet: View {
                 }
                 Spacer()
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
+                    .keyboardShortcut(.cancelAction)
                 AccentButton(
                     "Export…",
                     prominent: true,
@@ -341,6 +342,7 @@ struct ExportSheet: View {
             HStack(spacing: Theme.spacing8) {
                 Spacer()
                 SecondaryButton("Close", shortcutText: "esc", action: close)
+                    .keyboardShortcut(.cancelAction)
             }
         }
     }

@@ -129,6 +129,9 @@ struct SchemaFieldRow: View {
         .contextMenu { menu }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(node.accessibilityText)
+        // NFR-2: selecting a field is what opens its detail panel, so the row is a control and
+        // VoiceOver must announce the selected one.
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     // MARK: Pieces

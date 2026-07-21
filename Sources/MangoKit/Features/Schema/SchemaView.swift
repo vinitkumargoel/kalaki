@@ -74,7 +74,7 @@ struct SchemaView: View {
                 .foregroundColor(Theme.textSecondary)
 
             if model.isRunning {
-                SecondaryButton("Cancel", help: "Stop sampling and analysing") { model.cancel() }
+                SecondaryButton("Cancel", help: "Stop sampling and analyzing") { model.cancel() }
             } else {
                 AccentButton(
                     "Analyze",
@@ -185,7 +185,7 @@ struct SchemaView: View {
         case .idle:
             EmptyStateView(
                 icon: "chart.bar.doc.horizontal",
-                title: "Schema not analysed yet",
+                title: "Schema not analyzed yet",
                 // The typed text only reads well once it parses — "samples lots documents" does
                 // not. An unusable field falls back to the number Analyze would actually use.
                 message: "Mango samples \(ShortCount.exact(Int64(model.sampleSize ?? SchemaAnalysisModel.defaultSampleSize))) documents with $sample and infers the field tree from what it finds.",
@@ -246,8 +246,25 @@ struct SchemaView: View {
                     .overlay(alignment: .top) { VStack(spacing: 0) { treeRows } }
                     .clipped()
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) { treeRows }
+                // NFR-2: the outline takes focus so ↑/↓ move the selection and ←/→ fold it —
+                // without this the field detail panel is mouse-only.
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) { treeRows }
+                    }
+                    .focusable()
+                    .focusEffectDisabled()
+                    .onMoveCommand { direction in
+                        switch direction {
+                        case .up: model.moveSelection(by: -1)
+                        case .down: model.moveSelection(by: 1)
+                        case .left: model.moveDisclosure(expanding: false)
+                        case .right: model.moveDisclosure(expanding: true)
+                        @unknown default: break
+                        }
+                        if let path = model.selectedPath { proxy.scrollTo(path) }
+                    }
+                    .accessibilityLabel("Schema fields")
                 }
             }
         }
@@ -289,6 +306,9 @@ struct SchemaView: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 8.5))
                             .foregroundColor(Theme.warningDot)
+                            // Decorative: the count beside it already says the same thing, so
+                            // VoiceOver must not read a second, wordless element (NFR-2).
+                            .accessibilityHidden(true)
                         Text("\(result.mixedTypeFieldCount) mixed-type field\(result.mixedTypeFieldCount == 1 ? "" : "s")")
                             .font(Theme.caption)
                             .foregroundColor(Theme.warningText)

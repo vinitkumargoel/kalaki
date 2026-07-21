@@ -83,19 +83,19 @@ struct QueryHistoryPopover: View {
 
     @ViewBuilder
     private var rows: some View {
-        if !model.savedQueries.isEmpty {
-            sectionLabel("Saved")
+        sectionLabel("Saved")
+        if model.savedQueries.isEmpty {
+            // STATE-1 "no saved queries": the section used to vanish entirely, which left no way
+            // to learn that the pin button on a history row is how queries get saved.
+            emptyNote("No saved queries for \(model.namespaceText). Pin a history row to name and keep it.")
+        } else {
             ForEach(model.savedQueries) { saved in
                 savedRow(saved)
             }
         }
         sectionLabel("History")
         if model.collectionHistory.isEmpty {
-            Text("No queries have been run against \(model.namespaceText) yet.")
-                .font(Theme.footnote)
-                .foregroundColor(Theme.textSecondarySoft)
-                .padding(.horizontal, Theme.spacing12)
-                .padding(.vertical, Theme.spacing10)
+            emptyNote("No queries have been run against \(model.namespaceText) yet.")
         } else {
             ForEach(model.collectionHistory) { entry in
                 historyRow(entry)
@@ -117,6 +117,16 @@ struct QueryHistoryPopover: View {
         }
         .padding(.horizontal, Theme.spacing12)
         .padding(.vertical, Theme.spacing10)
+    }
+
+    private func emptyNote(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.footnote)
+            .foregroundColor(Theme.textSecondarySoft)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.spacing12)
+            .padding(.vertical, Theme.spacing10)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func sectionLabel(_ text: String) -> some View {

@@ -104,6 +104,9 @@ struct OverviewRow: View {
         .contextMenu { OverviewRowMenu(model: model, info: info) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel)
+        // NFR-2: the row is actionable (↩ / double-click opens it) and carries the outline's
+        // selection, so VoiceOver has to announce both.
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     // MARK: Cells

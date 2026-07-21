@@ -42,6 +42,9 @@ struct PaletteCardView: View {
 
     @FocusState private var queryFocused: Bool
 
+    /// NFR-2: ↑/↓ jump the result list to the selected row instead of gliding to it.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: 0) {
             searchRow
@@ -129,7 +132,9 @@ struct PaletteCardView: View {
                 .frame(maxHeight: PaletteTheme.resultsMaxHeight)
                 .onChange(of: model.selectedID) {
                     guard let id = model.selectedID else { return }
-                    withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id, anchor: .center) }
+                    withAnimation(Theme.motion(.easeOut(duration: 0.12), reduced: reduceMotion)) {
+                        proxy.scrollTo(id, anchor: .center)
+                    }
                 }
             }
         }

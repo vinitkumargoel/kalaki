@@ -145,6 +145,7 @@ struct AggregationStagePicker: View {
                 .foregroundColor(Theme.textSecondary)
             Spacer()
             SecondaryButton("Cancel") { dismiss() }
+                .keyboardShortcut(.cancelAction)
         }
         .padding(Theme.spacing16)
         .background(Theme.sheetFooterBackground)

@@ -200,26 +200,25 @@ final class MangoSettingsWindow: NSObject, NSWindowDelegate {
         MangoLogging.apply(.shared)
         MangoCrashReporter.apply(.shared)
         AppActions.shared.register(.settings) { MangoSettingsWindow.shared.present() }
+        // Help ▸ Keyboard Shortcuts is the SET-7 reference, so it opens the pane that renders
+        // the KEY table rather than an unrelated window.
+        AppActions.shared.register(.shortcutReference) {
+            MangoSettingsWindow.shared.present(pane: .shortcuts)
+        }
     }
 
-    /// Opens (or focuses) the Settings window.
+    /// Opens (or focuses) the Settings window on `pane`.
     func present(pane: SettingsPaneID = .general) {
         if let window {
+            // Re-seed the root so a second visit lands on the pane that was asked for; a live
+            // `@State` selection would otherwise keep whatever the user last clicked.
+            window.contentView = makeContentView(pane: pane)
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
 
-        let hosting = NSHostingView(
-            rootView: MangoSettingsView(
-                settings: .shared,
-                history: .shared,
-                profiles: .shared,
-                selection: pane
-            )
-                .toastHost()
-                .confirmHost()
-        )
+        let hosting = makeContentView(pane: pane)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: Self.contentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -236,6 +235,20 @@ final class MangoSettingsWindow: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         self.window = window
+    }
+
+    /// The hosted settings root, opened on `pane`.
+    private func makeContentView(pane: SettingsPaneID) -> NSView {
+        NSHostingView(
+            rootView: MangoSettingsView(
+                settings: .shared,
+                history: .shared,
+                profiles: .shared,
+                selection: pane
+            )
+                .toastHost()
+                .confirmHost()
+        )
     }
 
     /// `true` while the window is on screen — the smoke step asserts on it.

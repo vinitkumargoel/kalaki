@@ -318,13 +318,13 @@ struct EditColorTagPicker: View {
                     Button { selection = tag } label: { dot }
                         .buttonStyle(.plain)
                         .help(tag.title)
-                        .accessibilityLabel("Colour \(tag.title)")
+                        .accessibilityLabel("Color \(tag.title)")
                         .accessibilityAddTraits(tag == selection ? [.isSelected] : [])
                 }
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Colour tag")
+        .accessibilityLabel("Color tag")
     }
 }
 

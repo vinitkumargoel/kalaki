@@ -39,7 +39,7 @@ struct WorkspaceContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.contentBackground)
         .sheet(item: $model.sheet) { sheet in sheetView(sheet) }
-        .modifier(WorkspaceCommands(model: model, openWindow: openWindow))
+        .modifier(WorkspaceCommands(model: model))
         .onAppear { if !staticRendering { model.restoreLayout() } }
         .onDisappear { if !staticRendering { model.windowWillClose() } }
     }
@@ -144,7 +144,13 @@ struct WorkspaceContentView: View {
 private struct WorkspaceCommands: ViewModifier {
 
     @ObservedObject var model: WorkspaceModel
-    let openWindow: OpenWindowAction
+
+    /// This window's identity in the shared ``AppActions`` registry, so a second workspace
+    /// window closing cannot take ⌘W away from the one still open.
+    @State private var owner = AppActions.Owner()
+
+    /// NFR-2: ⌘0 slides the sidebar; under Reduce Motion it simply appears.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -153,7 +159,9 @@ private struct WorkspaceCommands: ViewModifier {
             .appAction(.previousTab, enabled: model.tabs.count > 1) { model.previousTab() }
             .appAction(.refresh) { model.refreshCurrent() }
             .appAction(.toggleSidebar) {
-                withAnimation(.easeOut(duration: 0.15)) { model.sidebarHidden.toggle() }
+                withAnimation(Theme.motion(.easeOut(duration: 0.15), reduced: reduceMotion)) {
+                    model.sidebarHidden.toggle()
+                }
                 model.persistLayout()
             }
             .appAction(.filterSidebar, enabled: !model.sidebarHidden) {
@@ -178,7 +186,7 @@ private struct WorkspaceCommands: ViewModifier {
 
     /// ⌘W closes the focused tab, falling back to the window when no tab is open (PRD KEY).
     private func registerCloseTab() {
-        AppActions.shared.register(.closeTab) {
+        AppActions.shared.register(.closeTab, owner: owner) {
             if let id = model.activeTabID {
                 model.closeTab(id: id)
             } else {
@@ -187,13 +195,10 @@ private struct WorkspaceCommands: ViewModifier {
         }
     }
 
-    /// Hands ⌘W back to the shell's window-close default when this window goes away.
+    /// Hands ⌘W back to the shell's window-close default when this window goes away. Only this
+    /// window's claim is lifted — the shell default underneath it stays.
     private func restoreCloseTab() {
-        let openWindow = openWindow
-        DispatchQueue.main.async {
-            AppActions.shared.unregister(.closeTab)
-            AppActions.shared.registerShellDefaults(openWindow: openWindow)
-        }
+        AppActions.shared.unregister(.closeTab, owner: owner)
     }
 
     private var databaseKey: DatabaseKey? {

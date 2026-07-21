@@ -270,6 +270,7 @@ struct AggregationToolbar: View {
             Image(systemName: "ellipsis.circle")
                 .font(Theme.control)
                 .foregroundColor(Theme.textPrimarySoft)
+                .accessibilityLabel("Pipeline actions")
         } else {
             liveActionsMenu
         }
@@ -435,7 +436,7 @@ struct AggregationBuilderPane: View {
 
     private var emptyStageHint: some View {
         Text("A pipeline is a list of stages. Add $match to narrow the documents, $group to "
-             + "summarise them, $sort to order the result.")
+             + "summarize them, $sort to order the result.")
             .font(Theme.footnote)
             .foregroundColor(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)

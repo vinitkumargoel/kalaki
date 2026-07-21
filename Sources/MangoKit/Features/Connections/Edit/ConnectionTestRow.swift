@@ -8,6 +8,7 @@ import SwiftUI
 struct ConnectionTestSpinner: View {
 
     @Environment(\.connectionEditorStaticRendering) private var isStatic
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isSpinning = false
 
     var body: some View {
@@ -21,11 +22,15 @@ struct ConnectionTestSpinner: View {
                 .rotationEffect(.degrees(isSpinning ? 360 : 0))
         }
         .frame(width: 10, height: 10)
+        // NFR-2: Reduce Motion turns the perpetual rotation off; the arc still reads as
+        // "working" next to the live phase text, so no state is lost.
+        .animation(
+            reduceMotion ? nil : .linear(duration: 0.9).repeatForever(autoreverses: false),
+            value: isSpinning
+        )
         .onAppear {
             guard !isStatic else { return }
-            withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) {
-                isSpinning = true
-            }
+            isSpinning = true
         }
         .accessibilityHidden(true)
     }

@@ -48,7 +48,7 @@ private struct GeneralTab: View {
                 )
             }
 
-            FormRow(label: "Colour") {
+            FormRow(label: "Color") {
                 EditColorTagPicker(selection: model.binding(\.colorTag))
             }
 
@@ -65,7 +65,7 @@ private struct GeneralTab: View {
                 VStack(alignment: .leading, spacing: Theme.spacing8) {
                     EditCheckbox(
                         isOn: model.binding(\.isFavorite),
-                        title: "Favourite",
+                        title: "Favorite",
                         help: "Pins this connection to ★ Favorites in the manager"
                     )
                     EditCheckbox(

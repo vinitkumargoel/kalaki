@@ -16,7 +16,7 @@ struct AppearanceSettingsPane: View {
     var body: some View {
         SettingsPage(
             title: "Appearance",
-            subtitle: "Accent colour, text sizes and data-grid density. Changes apply immediately."
+            subtitle: "Accent color, text sizes and data-grid density. Changes apply immediately."
         ) {
             accentGroup
             textGroup
@@ -27,7 +27,7 @@ struct AppearanceSettingsPane: View {
     // MARK: Accent
 
     private var accentGroup: some View {
-        SettingsGroup(title: "Accent colour") {
+        SettingsGroup(title: "Accent color") {
             SettingsRow(
                 label: "Accent",
                 caption: "\(currentAccent.label) tints buttons, selection, badges and focus rings "
@@ -129,7 +129,7 @@ struct AppearanceSettingsPane: View {
                         format: { "\($0) pt" },
                         accessibilityName: "Data font size"
                     )
-                    Text("507f1f77bcf86cd799439011 · 1 248 003 · 24 ms")
+                    Text("507f1f77bcf86cd799439011 · 1,248,003 · 24 ms")
                         .font(Theme.dataFont())
                         .foregroundColor(Theme.textPrimarySoft)
                         .lineLimit(1)
@@ -230,7 +230,7 @@ struct AppearanceSettingsPane: View {
 struct DensityPreviewGrid: View {
 
     private static let rows: [(String, String, String)] = [
-        ("507f1f77bcf86cd799439011", "\"shipped\"", "1 248.75"),
+        ("507f1f77bcf86cd799439011", "\"shipped\"", "1,248.75"),
         ("507f1f77bcf86cd799439012", "\"pending\"", "84.10"),
         ("507f1f77bcf86cd799439013", "\"cancelled\"", "0.00"),
     ]

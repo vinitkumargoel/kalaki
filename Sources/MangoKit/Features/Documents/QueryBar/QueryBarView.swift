@@ -12,6 +12,9 @@ struct QueryBarView: View {
     @State private var savePromptPresented = false
     @State private var saveName = ""
 
+    /// NFR-2: the Options panel appears without sliding under Reduce Motion.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             barRow
@@ -74,7 +77,9 @@ struct QueryBarView: View {
 
     private var optionsDisclosure: some View {
         Button {
-            withAnimation(.easeOut(duration: 0.12)) { model.optionsExpanded.toggle() }
+            withAnimation(Theme.motion(.easeOut(duration: 0.12), reduced: reduceMotion)) {
+                model.optionsExpanded.toggle()
+            }
         } label: {
             HStack(spacing: Theme.spacing4) {
                 Text("Options")
@@ -169,8 +174,11 @@ struct QueryBarContextMenu: View {
     var body: some View {
         Button("Copy as mongosh Command") { model.copyMongoshCommand() }
 
+        let filterIsSeed = model.draft.filterText
+            .trimmingCharacters(in: .whitespacesAndNewlines) == QueryDraft.seededFilter
         Button("Clear Filter") { model.clearFilter() }
-            .disabled(model.draft.filterText.trimmingCharacters(in: .whitespacesAndNewlines) == QueryDraft.seededFilter)
+            .disabled(filterIsSeed)
+            .help(filterIsSeed ? "The filter is already empty" : "Reset the filter to { }")
 
         Menu("History") {
             if model.recentHistory.isEmpty {
@@ -231,8 +239,17 @@ struct SaveQueryPrompt: View {
             HStack(spacing: Theme.spacing8) {
                 Spacer()
                 SecondaryButton("Cancel") { dismiss() }
-                AccentButton("Save", command: .save, action: commit)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .keyboardShortcut(.cancelAction)
+                AccentButton(
+                    "Save",
+                    command: .save,
+                    help: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? "Type a name before saving this query"
+                        : "Save this query as “\(name)”",
+                    action: commit
+                )
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(Theme.spacing20)

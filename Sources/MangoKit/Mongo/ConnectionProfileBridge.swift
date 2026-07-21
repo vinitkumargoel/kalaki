@@ -23,7 +23,24 @@ extension ConnectionProfile: MongoConnectionDescribing {
             connectTimeoutMS: advanced.connectTimeoutMS ?? 10_000,
             socketTimeoutMS: advanced.socketTimeoutMS ?? 30_000,
             applicationName: advanced.appName ?? "Mango",
+            // Matches `SettingsStore.Defaults.maxReconnectAttempts`; call sites that can reach the
+            // main actor should prefer `mongoTarget(applying:)` so the user's setting wins.
             maximumReconnectAttempts: 5
         )
+    }
+
+    /// The same target with the user's auto-reconnect preference applied (CONN-7 / STATE-6).
+    ///
+    /// `mongoTarget` has to stay non-isolated — the service layer builds targets off the main
+    /// actor — so the Settings values are folded in here, at the main-actor call sites that open
+    /// sessions. Without this the Settings › Connections toggle and stepper wrote to disk and
+    /// changed nothing: every session reconnected five times regardless.
+    @MainActor
+    func mongoTarget(applying settings: SettingsStore) -> MongoTarget {
+        var target = mongoTarget
+        target.maximumReconnectAttempts = settings.autoReconnectEnabled
+            ? max(0, settings.maxReconnectAttempts)
+            : 0
+        return target
     }
 }

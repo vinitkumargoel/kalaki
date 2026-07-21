@@ -555,4 +555,64 @@ final class WorkspaceTests: XCTestCase {
             )
         }
     }
+
+    // MARK: - SHELL-4 · landing inside the connection you just opened
+
+    /// Regression: `WorkspaceLaunch.open` publishes the connection through
+    /// `SessionHub.activeConnectionID`, but nothing in the workspace read it — so connecting from
+    /// the welcome window or the connection manager opened a workspace on an empty tree with
+    /// nothing selected, which reads to the user as "it didn't navigate inside".
+    func testActiveConnectionSetBeforeTheWindowExistsIsFocusedOnOpen() async throws {
+        let seed = WorkspaceSelfTests.profile(name: "dev")
+        let harness = makeHarness([seed])
+        defer { discard(harness) }
+        let profile = try XCTUnwrap(harness.profiles.profiles.first)
+
+        // The welcome window sets this *before* the workspace window (and its model) exists.
+        harness.hub.activeConnectionID = profile.id
+        let model = WorkspaceModel(
+            hub: harness.hub,
+            profiles: harness.profiles,
+            toasts: harness.toasts,
+            confirms: harness.confirms,
+            layoutStore: nil
+        )
+        defer { model.sidebar.cancelAll() }
+
+        XCTAssertEqual(
+            model.sidebar.selection?.connectionID,
+            profile.id,
+            "a workspace opened for an active connection must select it"
+        )
+        XCTAssertTrue(
+            model.sidebar.isExpanded(connection: profile.id),
+            "…and expand it, so the window lands inside the connection"
+        )
+    }
+
+    /// The other direction: a workspace window that is already open must follow when the manager
+    /// or the palette opens a different connection.
+    func testAlreadyOpenWorkspaceFollowsTheActiveConnection() async throws {
+        let harness = makeHarness([
+            WorkspaceSelfTests.profile(name: "first"),
+            WorkspaceSelfTests.profile(name: "second"),
+        ])
+        defer { discard(harness) }
+        let second = try XCTUnwrap(harness.profiles.profiles.first { $0.name == "second" })
+
+        XCTAssertNil(harness.model.sidebar.selection, "nothing selected before a connection opens")
+
+        // Exactly what WorkspaceLaunch.open does for an existing window.
+        WorkspaceLaunch.open(connectionID: second.id, hub: harness.hub)
+
+        // The observer hops through RunLoop.main, so let it drain.
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        XCTAssertEqual(
+            harness.model.sidebar.selection?.connectionID,
+            second.id,
+            "an open workspace must follow the connection the user just opened"
+        )
+        XCTAssertTrue(harness.model.sidebar.isExpanded(connection: second.id))
+    }
 }

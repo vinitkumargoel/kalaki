@@ -260,7 +260,7 @@ final class IndexesModel: ObservableObject, TabActions {
                 title: "Drop index \(index.name)?",
                 message: "Queries that rely on this index will fall back to a collection scan until it is "
                     + "rebuilt, and rebuilding it on \(namespace) re-reads every document.",
-                confirmLabel: "Drop Index",
+                confirmLabel: ConfirmRequest.dropLabel(index.name),
                 countText: "\(IndexPresentation.keySpec(index)) · \(IndexPresentation.usageCount(index))",
                 typeToConfirm: profile.environment == .prod ? index.name : nil,
                 prodWeight: profile.environment == .prod
@@ -342,8 +342,9 @@ final class IndexesModel: ObservableObject, TabActions {
 
     // MARK: - Shared mutation plumbing
 
-    /// Runs a mutation with the row marked busy, turning any failure into a STATE-3 banner plus a
-    /// sticky toast — never a swallowed error.
+    /// Runs a mutation with the row marked busy, turning any failure into the STATE-3 banner at
+    /// the top of this tab — never a swallowed error, and never reported twice. The tab is on
+    /// screen for the whole mutation, so an additional sticky toast only duplicated the banner.
     private func perform(
         on name: String,
         failureLabel: String,
@@ -359,10 +360,8 @@ final class IndexesModel: ObservableObject, TabActions {
         } catch let error as MangoError {
             guard error != .cancelled else { return }
             mutationError = failureLabel + " " + error.localizedDescription
-            toasts.error(mutationError ?? failureLabel)
         } catch {
             mutationError = failureLabel + " " + error.localizedDescription
-            toasts.error(mutationError ?? failureLabel)
         }
     }
 

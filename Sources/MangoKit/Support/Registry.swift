@@ -19,6 +19,7 @@ enum Registry {
     static var selfTests: [SelfTestCase] {
         HarnessSelfTests.cases
             + AppShellSelfTests.cases
+            + AccessibilitySelfTests.cases
             + ModelsSelfTests.cases
             + MongoSelfTests.cases
             + WelcomeSelfTests.cases
@@ -40,6 +41,8 @@ enum Registry {
             + ExplainSelfTests.cases
             + ImportExportSelfTests.cases
             + IntegrationSelfTests.cases
+            + InteractionAuditSelfTests.cases
+            + StateAuditSelfTests.cases
     }
 
     /// Everything `swift run Mango --snapshot <dir>` renders.
@@ -65,6 +68,7 @@ enum Registry {
             + ValidationSnapshots.cases
             + ExplainSnapshots.cases
             + ImportExportSnapshots.cases
+            + ContextMenuSnapshots.cases
     }
 
     /// Everything `MANGO_SMOKE=1 swift run Mango` checks against the booted app.

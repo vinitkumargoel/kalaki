@@ -388,7 +388,7 @@ enum IndexesSnapshots {
                             message: "Queries that rely on this index will fall back to a collection scan "
                                 + "until it is rebuilt, and rebuilding it on shop.orders re-reads every "
                                 + "document.",
-                            confirmLabel: "Drop Index",
+                            confirmLabel: "Drop “unused_shipping_coupon”",
                             countText: dropCountText(fullSet[7])
                         ) { _ in },
                         resolve: { _ in }
@@ -405,7 +405,7 @@ enum IndexesSnapshots {
                             message: "Queries that rely on this index will fall back to a collection scan "
                                 + "until it is rebuilt, and rebuilding it on shop.orders re-reads every "
                                 + "document.",
-                            confirmLabel: "Drop Index",
+                            confirmLabel: "Drop “status_1_placedAt_-1”",
                             countText: dropCountText(fullSet[6]),
                             typeToConfirm: "status_1_placedAt_-1",
                             prodWeight: true

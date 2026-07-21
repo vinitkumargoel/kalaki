@@ -153,6 +153,46 @@ enum DocumentsSnapshots {
                     .environment(\.documentsStaticRendering, true)
             },
 
+            // STATE-1 distinguishes three zero-row states. `documents-empty-result` above is the
+            // filtered "no matches" one; these two are the other branches of
+            // `DocumentsModel.emptyResultKind`, which had no picture before.
+            SnapshotCase(name: "documents-empty-collection", size: areaSize) {
+                let model = DocumentsPreviewFixtures.model(filter: "{ }")
+                model.installPreviewState(
+                    page: QueryPage(docs: [], executionMS: 4, page: PageSpec(skip: 0, limit: 50)),
+                    count: CountResult(value: 0, isEstimate: false, strategy: .exact, elapsedMS: 2),
+                    phase: .loaded,
+                    stats: DocumentsPreviewFixtures.stats()
+                )
+                return DocumentResultsArea(model: model)
+                    .environment(\.documentsStaticRendering, true)
+            },
+
+            SnapshotCase(name: "documents-empty-collection-read-only", size: areaSize) {
+                let model = DocumentsPreviewFixtures.model(filter: "{ }", readOnly: true)
+                model.installPreviewState(
+                    page: QueryPage(docs: [], executionMS: 4, page: PageSpec(skip: 0, limit: 50)),
+                    count: CountResult(value: 0, isEstimate: false, strategy: .exact, elapsedMS: 2),
+                    phase: .loaded,
+                    stats: DocumentsPreviewFixtures.stats()
+                )
+                return DocumentResultsArea(model: model)
+                    .environment(\.documentsStaticRendering, true)
+            },
+
+            SnapshotCase(name: "documents-past-last-page", size: areaSize) {
+                let model = DocumentsPreviewFixtures.model(filter: "{ }")
+                model.draft.skipText = "900000"
+                model.installPreviewState(
+                    page: QueryPage(docs: [], executionMS: 37, page: PageSpec(skip: 900_000, limit: 25)),
+                    count: CountResult(value: 1_248_003, isEstimate: true, strategy: .capped, elapsedMS: 58),
+                    phase: .loaded,
+                    stats: DocumentsPreviewFixtures.stats()
+                )
+                return DocumentResultsArea(model: model)
+                    .environment(\.documentsStaticRendering, true)
+            },
+
             SnapshotCase(name: "documents-error-banner", size: areaSize) {
                 let model = DocumentsPreviewFixtures.model(filter: "{ total: { $gt: 100 } }")
                 model.installPreviewState(

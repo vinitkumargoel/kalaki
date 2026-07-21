@@ -451,10 +451,20 @@ struct CreateIndexSheet: View {
                     .fixedSize()
             }
             Spacer()
-            SecondaryButton("Cancel", action: dismiss)
+            SecondaryButton(
+                "Cancel",
+                help: model.isSubmitting
+                    ? "The index is already being built on the server"
+                    : "Close without creating an index"
+            ) { dismiss() }
                 .keyboardShortcut(.cancelAction)
                 .disabled(model.isSubmitting)
-            AccentButton("Create Index") {
+            AccentButton(
+                "Create Index",
+                help: model.isSubmitting
+                    ? "Creating the index…"
+                    : (model.validationError ?? "Build this index on the server")
+            ) {
                 Task {
                     if await model.submit(create) { dismiss() }
                 }

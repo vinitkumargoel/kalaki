@@ -10,6 +10,8 @@ struct DocumentJSONView: View {
     @ObservedObject var model: DocumentsModel
     @StateObject private var json: DocumentJSONModel
     @Environment(\.documentsStaticRendering) private var staticRendering
+    /// NFR-2: ⌘G jumps straight to the next find match instead of gliding to it.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: DocumentsModel) {
         self.model = model
@@ -96,14 +98,53 @@ struct DocumentJSONView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Theme.contentBackground)
+            // NFR-2: without this the only way to select a block is a click, which would leave
+            // ⌘E / ⌫ / ⌘⌥C and the CTX-2 menu unreachable in a keyboard-only session.
+            .focusable()
+            .focusEffectDisabled()
+            .onMoveCommand { direction in
+                switch direction {
+                case .up: moveSelection(by: -1)
+                case .down: moveSelection(by: 1)
+                default: break
+                }
+            }
+            .onKeyPress(.space) {
+                guard let key = model.selection.first else { return .ignored }
+                json.toggleCollapse(key)
+                return .handled
+            }
+            // ⌫ (KEY). Bound to the focused block list rather than to the menu item, because a
+            // modifier-free menu key equivalent pre-empts the responder chain and would fire
+            // while the caret is in the filter editor or the find bar.
+            .onKeyPress(.delete) {
+                guard canMutate else { return .ignored }
+                postSelection { $0.deleteDocuments($1) }
+                return .handled
+            }
             .onChange(of: json.find.currentMatch) { scrollToCurrentMatch(proxy) }
             .onChange(of: model.selection) { scrollToSelection(proxy) }
         }
     }
 
+    /// ↑/↓ walk the page of blocks. With nothing selected, ↓ starts at the first block and ↑ at
+    /// the last, matching the connection manager and the overview table.
+    private func moveSelection(by delta: Int) {
+        guard !json.blocks.isEmpty else { return }
+        guard
+            let current = model.selection.first,
+            let index = json.blocks.firstIndex(where: { $0.key == current })
+        else {
+            model.selection = Set([(delta < 0 ? json.blocks.last : json.blocks.first)?.key].compactMap { $0 })
+            return
+        }
+        let next = min(max(index + delta, 0), json.blocks.count - 1)
+        model.selection = [json.blocks[next].key]
+    }
+
     private func scrollToCurrentMatch(_ proxy: ScrollViewProxy) {
         guard let match = json.find.currentMatch else { return }
-        withAnimation(.easeOut(duration: 0.12)) {
+        withAnimation(Theme.motion(.easeOut(duration: 0.12), reduced: reduceMotion)) {
             proxy.scrollTo(DocumentJSONScrollID(key: match.key, lineID: match.lineID), anchor: .center)
         }
     }

@@ -459,8 +459,8 @@ enum ValidationSelfTests {
                         "the raw server text must be kept for the Details disclosure"
                     )
                     try expect(
-                        harness.toasts.toasts.contains { $0.tone == .error },
-                        "a failed collMod must raise a sticky error toast"
+                        harness.toasts.toasts.allSatisfy { $0.tone != .error },
+                        "STATE-5: the banner is the single surface — no duplicate error toast"
                     )
                     let stored = try await session.validation(db: scratchDatabase, coll: collection)
                     try expect(

@@ -71,6 +71,13 @@ struct DocumentsTableView: View {
             table.select(row: row, extend: false, toggle: true)
             return .handled
         }
+        // ⌫ (KEY) lives here rather than on the menu item: a modifier-free menu key equivalent
+        // pre-empts the responder chain and would fire while the user is typing.
+        .onKeyPress(.delete) {
+            guard table.canMutate, !table.actionTargets.isEmpty else { return .ignored }
+            table.deleteDocuments(table.actionTargets)
+            return .handled
+        }
         .appAction(.copyDocument, enabled: !table.actionTargets.isEmpty) {
             table.copyDocuments(table.actionTargets)
         }
@@ -255,15 +262,21 @@ struct TableHeaderCell: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: TableMetrics.headerNameTypeGap) {
             if TableColumnWidths.isNumeric(column.typeHint) { Spacer(minLength: 0) }
+            // Field names truncate at the tail and win the layout fight against the type hint:
+            // PRD §3.1 reserves middle truncation for ObjectIds and long *values*, and a
+            // middle-truncated header reads as gibberish ("items" → "i…s") in a narrow column.
             Text(column.field)
                 .font(Theme.ui(11, .semibold))
                 .foregroundColor(Theme.textSecondary)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .truncationMode(.tail)
+                .layoutPriority(2)
             Text(column.typeHint)
                 .font(Theme.mono(TableMetrics.typeHintSize))
                 .foregroundColor(Theme.textQuaternary)
                 .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(1)
             if let direction {
                 Text(direction > 0 ? "▲" : "▼")
                     .font(Theme.mono(TableMetrics.typeHintSize))

@@ -432,6 +432,7 @@ struct ImportWizardSheet: View {
                 }
                 Spacer()
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
+                    .keyboardShortcut(.cancelAction)
                 if model.canGoBack {
                     SecondaryButton("Back", help: "Go back a step") { model.back() }
                 }
@@ -449,6 +450,7 @@ struct ImportWizardSheet: View {
                 }
                 Spacer()
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
+                    .keyboardShortcut(.cancelAction)
                 SecondaryButton("Back", help: "Go back a step") { model.back() }
                 AccentButton(
                     "Import",

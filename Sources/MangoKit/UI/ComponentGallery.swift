@@ -71,7 +71,7 @@ struct ColorSwatch: View {
                 .font(Theme.monoTiny)
                 .foregroundColor(Theme.textTertiary)
         }
-        .accessibilityLabel("Colour token \(name)")
+        .accessibilityLabel("Color token \(name)")
     }
 }
 
@@ -82,7 +82,7 @@ struct GalleryTokensSection: View {
     private let columns = [GridItem(.adaptive(minimum: 100), spacing: Theme.spacing10)]
 
     var body: some View {
-        GallerySection(title: "Colour tokens", note: "PRD §3.1 — the only place hex lives is Theme.swift") {
+        GallerySection(title: "Color tokens", note: "PRD §3.1 — the only place hex lives is Theme.swift") {
             LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.spacing10) {
                 ColorSwatch(name: "accent", color: Theme.accent)
                 ColorSwatch(name: "accentDark", color: Theme.accentDark)
@@ -109,7 +109,7 @@ struct GalleryTokensSection: View {
 
             Divider().overlay(Theme.borderHairline)
 
-            Text("BSON type colours")
+            Text("BSON type colors")
                 .font(Theme.bodyStrong)
                 .foregroundColor(Theme.textPrimary)
 

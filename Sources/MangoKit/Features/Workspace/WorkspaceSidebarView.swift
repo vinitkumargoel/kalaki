@@ -51,6 +51,7 @@ struct WorkspaceSidebarView: View {
     @ObservedObject var sidebar: WorkspaceSidebarModel
 
     @FocusState private var filterFocused: Bool
+    @FocusState private var treeFocused: Bool
     /// Static rendering is used by the snapshot harness: `ImageRenderer` cannot rasterise an
     /// AppKit-backed text editor.
     var staticRendering = false
@@ -113,6 +114,51 @@ struct WorkspaceSidebarView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .scrollContentBackground(.hidden)
+            // NFR-2: the tree is walkable without a mouse — ↑/↓ move, →/← open and close,
+            // ↩ activates the selected row exactly as a click on it would.
+            .focusable()
+            .focused($treeFocused)
+            .onMoveCommand { direction in handleMove(direction) }
+            .onKeyPress(.return) {
+                guard treeFocused else { return .ignored }
+                return activateSelection() ? .handled : .ignored
+            }
+            .accessibilityLabel("Connection tree")
+            .accessibilityHint("Up and down arrows move between rows, right and left open and close them")
+        }
+    }
+
+    // MARK: Keyboard (NFR-2)
+
+    private func handleMove(_ direction: MoveCommandDirection) {
+        switch direction {
+        case .up: sidebar.move(.up, profiles: model.profiles)
+        case .down: sidebar.move(.down, profiles: model.profiles)
+        case .left: sidebar.move(.left, profiles: model.profiles)
+        case .right: sidebar.move(.right, profiles: model.profiles)
+        @unknown default: break
+        }
+    }
+
+    /// ↩ on the selection. Returns `false` when there is nothing to open, so the key falls through.
+    private func activateSelection() -> Bool {
+        switch sidebar.selection {
+        case .connection(let id):
+            guard let profile = model.profile(id) else { return false }
+            sidebar.toggle(connection: profile)
+            return true
+        case .database(let key):
+            sidebar.toggle(database: key)
+            model.openTab(kind: .overview, target: TabTarget(connectionID: key.connectionID, database: key.database))
+            return true
+        case .collection(let key, let name):
+            model.openTab(
+                kind: .documents,
+                target: TabTarget(connectionID: key.connectionID, database: key.database, collection: name)
+            )
+            return true
+        case nil:
+            return false
         }
     }
 
@@ -161,7 +207,15 @@ struct WorkspaceSidebarView: View {
                     sidebar.loadDatabases(profile: profile, force: true)
                 }
             } else if node.databases.isEmpty, node.phase == .loaded {
-                emptyRow("No databases on this server")
+                // STATE-1 "connected but zero databases": explanation plus the one way out.
+                emptyRow(
+                    "No databases on this server",
+                    cta: "Create Database…",
+                    disabledReason: profile.isReadOnly ? ConnectionContextMenu.readOnlyHelp : nil,
+                    help: "Create a database and its first collection on \(profile.name)"
+                ) {
+                    model.sheet = .createDatabase(connectionID: profile.id)
+                }
             } else {
                 let databases = sidebar.visibleDatabases(for: profile.id)
                 if databases.isEmpty {
@@ -261,7 +315,20 @@ struct WorkspaceSidebarView: View {
             } else {
                 let collections = sidebar.visibleCollections(for: key)
                 if collections.isEmpty, database.phase == .loaded {
-                    emptyRow(sidebar.filterText.isEmpty ? "No collections" : "No match in \(database.name)")
+                    if sidebar.filterText.isEmpty {
+                        // STATE-1 "empty database": the sidebar carries the same CTA as the
+                        // overview screen (DBOV-6), so the tree is never a dead end.
+                        emptyRow(
+                            "No collections",
+                            cta: "New Collection…",
+                            disabledReason: profile.isReadOnly ? ConnectionContextMenu.readOnlyHelp : nil,
+                            help: "Create a collection in \(database.name)"
+                        ) {
+                            model.sheet = .newCollection(key: key)
+                        }
+                    } else {
+                        emptyRow("No match in \(database.name)")
+                    }
                 }
                 ForEach(collections) { info in
                     collectionRow(profile: profile, key: key, info: info)
@@ -442,6 +509,30 @@ struct WorkspaceSidebarView: View {
             .padding(.leading, collectionIndent)
             .frame(height: Theme.sidebarRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// STATE-1 empty row with a primary CTA. `disabledReason` non-nil disables the button and
+    /// becomes its tooltip, so a read-only connection shows a truthful reason instead of a
+    /// control that silently does nothing.
+    private func emptyRow(
+        _ text: String,
+        cta: String,
+        disabledReason: String?,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Theme.spacing4) {
+            Text(text)
+                .font(Theme.caption)
+                .foregroundColor(Theme.textTertiary)
+            Button(cta, action: action)
+                .buttonStyle(.mangoQuiet)
+                .disabled(disabledReason != nil)
+                .help(disabledReason ?? help)
+        }
+        .padding(.leading, collectionIndent)
+        .padding(.vertical, Theme.spacing6)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func rowBackground(selected: Bool) -> some View {

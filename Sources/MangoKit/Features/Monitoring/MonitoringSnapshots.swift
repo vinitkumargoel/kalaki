@@ -333,7 +333,7 @@ enum MonitoringSnapshots {
                             title: "Kill operation 141142?",
                             message: "The client running this operation receives an interrupt error and "
                                 + "loses any results it had not yet read. This cannot be undone.",
-                            confirmLabel: "Kill Operation",
+                            confirmLabel: "Kill 141142",
                             countText: "opid 141142 · query shop.orders · running 2 m 08 s"
                         ) { _ in },
                         resolve: { _ in }
@@ -349,7 +349,7 @@ enum MonitoringSnapshots {
                             title: "Kill operation 141142?",
                             message: "The client running this operation receives an interrupt error and "
                                 + "loses any results it had not yet read. This cannot be undone.",
-                            confirmLabel: "Kill Operation",
+                            confirmLabel: "Kill 141142",
                             countText: "opid 141142 · query shop.orders · running 2 m 08 s",
                             prodWeight: true
                         ) { _ in },

@@ -388,10 +388,12 @@ final class ValidationModel: ObservableObject, TabActions {
         return text
     }
 
+    /// STATE-3/5: the failure lands on the editor's own banner and nowhere else. The editor is
+    /// on screen whenever a save can fail, so also firing a sticky toast reported one failure
+    /// twice and left the user two things to dismiss.
     private func surfaceSaveFailure(_ error: MangoError) {
         saveError = "Could not apply the validation rules. " + error.localizedDescription
         saveErrorDetail = ExplainModel.rawDetail(of: error)
-        toasts.error(saveError ?? "Could not apply the validation rules.")
         syncChrome()
     }
 

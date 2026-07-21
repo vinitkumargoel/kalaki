@@ -107,16 +107,27 @@ final class WorkspaceSidebarModel: ObservableObject {
 
     private let hub: SessionHub
     private let profiles: ProfilesStore
+    /// Read when a session is opened, so the auto-reconnect preference reaches the driver.
+    private let settings: SettingsStore
     private var loadTasks: [String: Task<Void, Never>] = [:]
 
-    init(hub: SessionHub, profiles: ProfilesStore) {
+    /// `settings` has no default value on purpose: a default argument is evaluated in a
+    /// nonisolated context, and `SettingsStore.shared` is main-actor isolated (an error under the
+    /// Swift 6 language mode). Callers pass `.shared` from their own main-actor context instead.
+    init(hub: SessionHub, profiles: ProfilesStore, settings: SettingsStore) {
         self.hub = hub
         self.profiles = profiles
+        self.settings = settings
     }
 
-    /// App default: the shared hub and profile store.
+    /// The shared settings store with an otherwise explicit wiring.
+    convenience init(hub: SessionHub, profiles: ProfilesStore) {
+        self.init(hub: hub, profiles: profiles, settings: .shared)
+    }
+
+    /// App default: the shared hub, profile store and settings.
     convenience init() {
-        self.init(hub: .shared, profiles: .shared)
+        self.init(hub: .shared, profiles: .shared, settings: .shared)
     }
 
     deinit {
@@ -195,7 +206,9 @@ final class WorkspaceSidebarModel: ObservableObject {
             return session
         }
         let secret = SecretsStore.shared.secret(profileID: profile.id)
-        return try await hub.connect(profile.mongoTarget, secret: secret)
+        // `mongoTarget(applying:)` folds in the Settings › Connections auto-reconnect preference
+        // (CONN-7 / STATE-6) — the plain `mongoTarget` ignores it.
+        return try await hub.connect(profile.mongoTarget(applying: settings), secret: secret)
     }
 
     private func applyDatabases(_ infos: [DatabaseInfo], to id: UUID) {
@@ -372,6 +385,117 @@ final class WorkspaceSidebarModel: ObservableObject {
 
     /// Esc clears the filter (NAV-2).
     func clearFilter() { filterText = "" }
+
+    // MARK: - Keyboard navigation (NFR-2)
+
+    /// One arrow key in the tree.
+    enum Move { case up, down, left, right }
+
+    /// The tree flattened to the rows the user can land on, in the order they are drawn.
+    ///
+    /// The view builds its rows from exactly these calls (`visibleDatabases`,
+    /// `isEffectivelyExpanded`, `visibleCollections`), so the keyboard walks the same list the
+    /// eye does — skeleton, error and empty rows are not selectable and are correctly absent.
+    func visibleRows(profiles: [ConnectionProfile]) -> [SidebarSelection] {
+        var rows: [SidebarSelection] = []
+        for profile in profiles {
+            rows.append(.connection(profile.id))
+            guard isExpanded(connection: profile.id) else { continue }
+            for database in visibleDatabases(for: profile.id) {
+                let key = DatabaseKey(connectionID: profile.id, database: database.name)
+                rows.append(.database(key))
+                guard isEffectivelyExpanded(database: key) else { continue }
+                for info in visibleCollections(for: key) {
+                    rows.append(.collection(key, info.name))
+                }
+            }
+        }
+        return rows
+    }
+
+    /// Moves the selection for an arrow key. Returns `true` when the key was consumed, so the
+    /// view can let an unhandled key fall through.
+    ///
+    /// ↑/↓ walk the flattened rows; → opens a closed node (loading its children on demand) or
+    /// steps into the first child; ← closes an open node or steps out to its parent.
+    @discardableResult
+    func move(_ direction: Move, profiles: [ConnectionProfile]) -> Bool {
+        let rows = visibleRows(profiles: profiles)
+        guard !rows.isEmpty else { return false }
+        guard let current = selection, let index = rows.firstIndex(of: current) else {
+            // Nothing (or something no longer drawn) is selected: land on the first row.
+            selection = rows.first
+            return true
+        }
+
+        switch direction {
+        case .up:
+            guard index > 0 else { return false }
+            selection = rows[index - 1]
+        case .down:
+            guard index + 1 < rows.count else { return false }
+            selection = rows[index + 1]
+        case .right:
+            return expandOrDescend(current, profiles: profiles, rows: rows, index: index)
+        case .left:
+            return collapseOrAscend(current, rows: rows, index: index)
+        }
+        return true
+    }
+
+    private func expandOrDescend(
+        _ current: SidebarSelection,
+        profiles: [ConnectionProfile],
+        rows: [SidebarSelection],
+        index: Int
+    ) -> Bool {
+        switch current {
+        case .connection(let id):
+            guard let profile = profiles.first(where: { $0.id == id }) else { return false }
+            if !isExpanded(connection: id) {
+                expand(profile: profile)
+                return true
+            }
+        case .database(let key):
+            if !isEffectivelyExpanded(database: key) {
+                expand(database: key)
+                return true
+            }
+        case .collection:
+            return false
+        }
+        // Already open: step onto the first child, if it is drawn.
+        guard index + 1 < rows.count, depth(of: rows[index + 1]) > depth(of: current) else { return false }
+        selection = rows[index + 1]
+        return true
+    }
+
+    private func collapseOrAscend(_ current: SidebarSelection, rows: [SidebarSelection], index: Int) -> Bool {
+        switch current {
+        case .connection(let id):
+            guard isExpanded(connection: id) else { return false }
+            expandedConnections.remove(id)
+            return true
+        case .database(let key):
+            if isEffectivelyExpanded(database: key), expandedDatabases.contains(key) {
+                expandedDatabases.remove(key)
+                return true
+            }
+            selection = .connection(key.connectionID)
+            return true
+        case .collection(let key, _):
+            selection = .database(key)
+            return true
+        }
+    }
+
+    private func depth(of selection: SidebarSelection) -> Int {
+        switch selection {
+        case .connection: return 0
+        case .database: return 1
+        case .collection: return 2
+        }
+    }
 
     // MARK: - Mutation helpers
 

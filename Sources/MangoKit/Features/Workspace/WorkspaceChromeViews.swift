@@ -102,6 +102,9 @@ struct WorkspaceTabStrip: View {
     /// same tabs out in a plain row.
     var staticRendering = false
 
+    /// NFR-2: the strip snaps to the active tab instead of gliding under Reduce Motion.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Group {
             if staticRendering {
@@ -113,7 +116,9 @@ struct WorkspaceTabStrip: View {
                     }
                     .onChange(of: model.activeTabID) {
                         guard let id = model.activeTabID else { return }
-                        withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id, anchor: .center) }
+                        withAnimation(Theme.motion(.easeOut(duration: 0.15), reduced: reduceMotion)) {
+                            proxy.scrollTo(id, anchor: .center)
+                        }
                     }
                 }
             }
@@ -260,6 +265,13 @@ struct WorkspaceStatusBar: View {
                     .controlSize(.mini)
                     .accessibilityLabel("Working")
             }
+            // STATE-8: work that outstays 10 s gets a way out, named so it is obvious what stops.
+            if let overdue = model.longRunningActivity {
+                Button("Cancel") { model.cancelLongRunningActivity() }
+                    .buttonStyle(.mangoQuiet)
+                    .help("Stop “\(overdue)”, which has been running for more than 10 seconds")
+                    .accessibilityLabel("Cancel \(overdue)")
+            }
             if let progress = model.progressText {
                 Text(progress)
                     .font(Theme.monoSmall)
@@ -306,6 +318,10 @@ struct WorkspaceTabContentHost: View {
                             .opacity(tab.id == model.activeTabID ? 1 : 0)
                             .allowsHitTesting(tab.id == model.activeTabID)
                             .accessibilityHidden(tab.id != model.activeTabID)
+                            // A background tab stays materialised so its query, page and scroll
+                            // survive (SHELL-2) — but it must not answer ⌘↩, ⌘E, ⌘1–3 or ⌫ for
+                            // the tab the user is looking at.
+                            .environment(\.appActionScopeActive, tab.id == model.activeTabID)
                     }
                 }
             }

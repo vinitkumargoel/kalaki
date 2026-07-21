@@ -403,7 +403,8 @@ final class DocumentDeleteCopyTests: XCTestCase {
     }
 
     func testTypeToConfirmOnlyAboveTenThousand() {
-        XCTAssertNil(BulkDeleteModel.typeToConfirm(collection: "orders", count: nil))
+        // An uncountable match set is treated as the dangerous case: type the name.
+        XCTAssertEqual(BulkDeleteModel.typeToConfirm(collection: "orders", count: nil), "orders")
         XCTAssertNil(BulkDeleteModel.typeToConfirm(collection: "orders", count: 0))
         XCTAssertNil(BulkDeleteModel.typeToConfirm(collection: "orders", count: 10_000))
         XCTAssertEqual(BulkDeleteModel.typeToConfirm(collection: "orders", count: 10_001), "orders")

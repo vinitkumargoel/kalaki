@@ -270,7 +270,7 @@ enum OverviewSnapshots {
                             title: "Drop collection “orders”?",
                             message: "Every document and index in this collection is permanently deleted "
                                 + "from acme-staging. This cannot be undone.",
-                            confirmLabel: "Drop Collection",
+                            confirmLabel: "Drop “orders”",
                             countText: "1,248,003 documents will be deleted",
                             typeToConfirm: "orders"
                         ) { _ in },
@@ -288,7 +288,7 @@ enum OverviewSnapshots {
                             title: "Drop collection “inventory”?",
                             message: "Every document and index in this collection is permanently deleted "
                                 + "from acme-staging. This cannot be undone.",
-                            confirmLabel: "Drop Collection",
+                            confirmLabel: "Drop “inventory”",
                             countText: "4,100 documents will be deleted"
                         ) { _ in },
                         resolve: { _ in }
@@ -305,7 +305,7 @@ enum OverviewSnapshots {
                             title: "Drop collection “orders”?",
                             message: "Every document and index in this collection is permanently deleted "
                                 + "from acme-prod. This cannot be undone.",
-                            confirmLabel: "Drop Collection",
+                            confirmLabel: "Drop “orders”",
                             countText: "1,248,003 documents will be deleted",
                             typeToConfirm: "orders",
                             prodWeight: true
@@ -323,7 +323,7 @@ enum OverviewSnapshots {
                             title: "Delete every document in “carts”?",
                             message: "The collection and its indexes stay; every document in it is "
                                 + "permanently deleted from acme-staging.",
-                            confirmLabel: "Delete Documents",
+                            confirmLabel: "Delete 12,400 Documents",
                             countText: "12,400 documents will be deleted"
                         ) { _ in },
                         resolve: { _ in }
@@ -339,7 +339,7 @@ enum OverviewSnapshots {
                             title: "Drop view “daily_revenue”?",
                             message: "The view definition is deleted from acme-staging. The underlying "
                                 + "collection is untouched.",
-                            confirmLabel: "Drop View"
+                            confirmLabel: "Drop “daily_revenue”"
                         ) { _ in },
                         resolve: { _ in }
                     )

@@ -39,6 +39,11 @@ struct DocumentJSONBlockView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Document \(block.ordinal), \(block.summary)")
+        // NFR-2: selecting a block is what enables ⌘E / ⌫ / the CTX-2 menu, so VoiceOver must
+        // say whether this one is the selected block.
+        .accessibilityAddTraits(
+            model.selection.contains(block.key) ? [.isButton, .isSelected] : .isButton
+        )
     }
 
     // MARK: - Header
@@ -129,7 +134,7 @@ struct DocumentJSONBlockView: View {
                 ) {
                     json.showFullDocument(block)
                 }
-                Text("Showing the first \(rendered.characterCount.formatted()) characters")
+                Text("Showing the first \(GroupedCount.text(rendered.characterCount)) characters")
                     .font(Theme.caption)
                     .foregroundColor(Theme.textTertiary)
                 Spacer(minLength: 0)

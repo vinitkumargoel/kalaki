@@ -262,7 +262,13 @@ enum Shortcuts {
         // Documents
         Shortcut(.insertDocument, group: .documents, key: "i"),
         Shortcut(.editSelection, group: .documents, key: "e"),
-        Shortcut(.deleteSelection, group: .documents, key: "\u{7F}", modifiers: []),
+        // Not menu-bound. AppKit matches a modifier-free menu key equivalent in
+        // `NSMenu.performKeyEquivalent(with:)`, which runs *before* the key event reaches the
+        // first responder — so a menu-bound bare ⌫ deletes documents while the caret is in the
+        // filter editor, a connection name field or the JSON editor. The results views bind it
+        // themselves through the responder chain instead (`.onKeyPress(.delete)`), so it only
+        // fires when the grid, the JSON list or the tree actually holds focus.
+        Shortcut(.deleteSelection, group: .documents, key: "\u{7F}", modifiers: [], menuBound: false),
         Shortcut(.newCollection, group: .documents, key: "n", modifiers: [.command, .shift]),
 
         // Editing

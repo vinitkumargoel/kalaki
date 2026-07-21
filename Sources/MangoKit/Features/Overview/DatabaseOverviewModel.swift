@@ -306,6 +306,32 @@ final class DatabaseOverviewModel: ObservableObject, TabActions {
         coordinator?.openTab(kind: kind, target: target(for: info), inNewTab: false)
     }
 
+    /// NFR-2: ↑/↓ selection for the collection table, so a keyboard-only session can reach every
+    /// row (and therefore CTX-9 and ↩ open) without a mouse. Selecting nothing starts at the top
+    /// when moving down and at the bottom when moving up, mirroring the connection manager.
+    func moveSelection(by delta: Int) {
+        guard !collections.isEmpty else { return }
+        guard
+            let current = selectedCollection,
+            let index = collections.firstIndex(where: { $0.name == current })
+        else {
+            selectedCollection = (delta < 0 ? collections.last : collections.first)?.name
+            return
+        }
+        let next = min(max(index + delta, 0), collections.count - 1)
+        selectedCollection = collections[next].name
+    }
+
+    /// NFR-2: ↩ on the focused table opens the selected collection, the keyboard twin of a
+    /// double-click.
+    func openSelected() {
+        guard
+            let name = selectedCollection,
+            let info = collections.first(where: { $0.name == name })
+        else { return }
+        open(info)
+    }
+
     func target(for info: CollectionInfo) -> TabTarget {
         TabTarget(connectionID: profile.id, database: database, collection: info.name)
     }
@@ -338,7 +364,10 @@ final class DatabaseOverviewModel: ObservableObject, TabActions {
             } catch let error as MangoError {
                 if case .cancelled = error { return }
                 self?.toasts.error("\(description) failed — \(error.errorDescription ?? error.headline)")
+            } catch is CancellationError {
+                // The user cancelled — STATE-5 must not report that as a failure.
             } catch {
+                if Task.isCancelled { return }
                 self?.toasts.error("\(description) failed — \(error.localizedDescription)")
             }
         }
@@ -407,7 +436,10 @@ final class DatabaseOverviewModel: ObservableObject, TabActions {
                 self.toasts.error(
                     "Cloning \(self.database).\(source) failed — \(error.errorDescription ?? error.headline)"
                 )
+            } catch is CancellationError {
+                // Cancelling a clone is a designed outcome, not an error (STATE-5).
             } catch {
+                if Task.isCancelled { return }
                 self.toasts.error(
                     "Cloning \(self.database).\(source) failed — \(error.localizedDescription)"
                 )
@@ -443,7 +475,9 @@ final class DatabaseOverviewModel: ObservableObject, TabActions {
                 title: "Delete every document in “\(name)”?",
                 message: "The collection and its indexes stay; every document in it is permanently "
                     + "deleted from \(self.profile.name).",
-                confirmLabel: "Delete Documents",
+                confirmLabel: count.value == 1
+                    ? "Delete 1 Document"
+                    : "Delete \(Self.countText(count)) Documents",
                 countText: "\(Self.countText(count)) document\(count.value == 1 ? "" : "s") will be deleted",
                 prodWeight: self.profile.environment.needsExtraConfirmationWeight
             )
@@ -490,7 +524,7 @@ final class DatabaseOverviewModel: ObservableObject, TabActions {
                         + "collection is untouched."
                     : "Every document and index in this collection is permanently deleted from "
                         + "\(self.profile.name). This cannot be undone.",
-                confirmLabel: isView ? "Drop View" : "Drop Collection",
+                confirmLabel: ConfirmRequest.dropLabel(name),
                 countText: count.map { "\(Self.countText($0)) document\($0.value == 1 ? "" : "s") will be deleted" },
                 typeToConfirm: requiresTyping ? name : nil,
                 prodWeight: self.profile.environment.needsExtraConfirmationWeight

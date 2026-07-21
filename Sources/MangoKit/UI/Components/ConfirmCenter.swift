@@ -78,6 +78,24 @@ final class ConfirmRequest: Identifiable, Equatable {
     var isResolved: Bool { resolve == nil }
 
     static func == (lhs: ConfirmRequest, rhs: ConfirmRequest) -> Bool { lhs.id == rhs.id }
+
+    /// STATE-4 wants a confirm button that names the object it destroys — `Drop “orders”`, not a
+    /// generic `Drop Collection`. Long identifiers are middle-truncated so the button cannot grow
+    /// past the dialog; the untruncated name is always still visible in the title and message.
+    static func dropLabel(_ name: String) -> String {
+        "Drop “\(truncatedObjectName(name))”"
+    }
+
+    /// Keeps a button label readable: names longer than 22 characters keep their head and tail
+    /// around an ellipsis (index names such as `customer_id_1_created_at_-1_status_1` are common).
+    /// 22 is the widest that still leaves room for `Cancel` and the PROD countdown on the 520 pt
+    /// dialog; the full name is always in the title, message and type-to-confirm field anyway.
+    static func truncatedObjectName(_ name: String, limit: Int = 22) -> String {
+        guard name.count > limit else { return name }
+        let head = max(1, (limit - 1) * 2 / 3)
+        let tail = max(1, limit - 1 - head)
+        return String(name.prefix(head)) + "…" + String(name.suffix(tail))
+    }
 }
 
 // MARK: - Center
@@ -371,17 +389,27 @@ private struct ConfirmHost: ViewModifier {
     @ObservedObject private var center = ConfirmCenter.shared
 
     func body(content: Content) -> some View {
+        // Deliberately `isPresented`, not `sheet(item:)`. With `item:`, resolving a dialog that
+        // has another one queued behind it changes the item's identity while the sheet is on
+        // screen; SwiftUI dismisses and re-presents, and the dismissal writes `nil` back through
+        // the binding — which would silently cancel the queued dialog the user has not seen yet.
+        // Holding the sheet open across the swap keeps the queue honest.
         content.sheet(
-            item: Binding(
-                get: { center.current },
-                set: { if $0 == nil { center.cancelCurrent() } }
+            isPresented: Binding(
+                get: { center.current != nil },
+                set: { if !$0 { center.cancelCurrent() } }
             )
-        ) { request in
-            ConfirmDialogView(
-                request: request,
-                resolve: { center.resolve($0) },
-                prodDelaySeconds: center.prodDelaySeconds
-            )
+        ) {
+            if let request = center.current {
+                ConfirmDialogView(
+                    request: request,
+                    resolve: { center.resolve($0) },
+                    prodDelaySeconds: center.prodDelaySeconds
+                )
+                // A fresh identity per request, so the typed confirmation text and the served
+                // PROD beat of the dialog just answered can never carry over into the next one.
+                .id(request.id)
+            }
         }
     }
 }

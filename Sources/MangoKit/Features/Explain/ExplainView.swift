@@ -578,6 +578,7 @@ private struct ExplainRawJSONView: View {
                     HStack(spacing: Theme.spacing4) {
                         Image(systemName: model.rawExpanded ? "chevron.down" : "chevron.right")
                             .font(Theme.monoTiny)
+                            .accessibilityHidden(true)
                         Text("Raw explain output")
                     }
                 }

@@ -377,7 +377,7 @@ final class ConnectionManagerTests: XCTestCase {
         let cancelled = Task { await model.remove(prod) }
         await waitFor("confirmation dialog") { fixture.confirms.current != nil }
         XCTAssertEqual(fixture.confirms.current?.prodWeight, true, "STATE-4 PROD weight missing")
-        XCTAssertEqual(fixture.confirms.current?.confirmLabel, "Remove Connection")
+        XCTAssertEqual(fixture.confirms.current?.confirmLabel, "Remove “acme-prod”")
         XCTAssertTrue(fixture.confirms.current?.title.contains("acme-prod") == true)
         XCTAssertTrue(fixture.confirms.current?.message.contains("Keychain") == true)
         fixture.confirms.resolve(.cancel)

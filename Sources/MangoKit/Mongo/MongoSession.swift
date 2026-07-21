@@ -299,6 +299,30 @@ public actor MongoSession {
         if target.isReadOnly { throw MangoError.readOnlyProfile }
     }
 
+    /// The two aggregation stages that write to a collection.
+    ///
+    /// Kept here rather than read from `AggregationOperator` so the ``Mongo`` layer stays
+    /// independent of the feature layer: the service must be able to refuse a write pipeline even
+    /// if it is handed one by something other than the aggregation builder.
+    static let writeStageNames: Set<String> = ["$out", "$merge"]
+
+    /// CONN-8, defence in depth: a pipeline is a mutation as soon as any stage is `$out` or
+    /// `$merge`, whichever entry point it arrives through. Without this, a read-only profile
+    /// could hand a write pipeline to ``aggregate(db:coll:pipeline:page:maxTimeMS:)`` and the only
+    /// thing standing between it and the server would be the trailing `$limit` that happens to
+    /// make MongoDB reject a non-final `$out`.
+    static func containsWriteStage(_ pipeline: [BSONDocument]) -> Bool {
+        pipeline.contains { stage in
+            stage.keys.contains { writeStageNames.contains($0) }
+        }
+    }
+
+    /// Throws ``MangoError/readOnlyProfile`` when a read-only profile is asked to run a pipeline
+    /// that writes.
+    private func requireWritableIfPipelineWrites(_ pipeline: [BSONDocument]) throws {
+        if Self.containsWriteStage(pipeline) { try requireWritable() }
+    }
+
     // MARK: - Cursors
 
     /// Pulls documents out of a `{cursor: {…}}` reply, issuing `getMore` until `limit` is
@@ -567,6 +591,8 @@ public actor MongoSession {
         page: PageSpec = PageSpec(),
         maxTimeMS: Int? = nil
     ) async throws -> QueryPage {
+        try requireWritableIfPipelineWrites(pipeline)
+
         var stages = pipeline
         if page.skip > 0 { stages.append(["$skip": page.skip]) }
         stages.append(["$limit": page.limit])
@@ -681,6 +707,8 @@ public actor MongoSession {
         coll: String,
         pipeline: [BSONDocument]
     ) async throws -> BSONDocument {
+        try requireWritableIfPipelineWrites(pipeline)
+
         let aggregate: BSONDocument = [
             "aggregate": coll,
             "pipeline": Document.array(pipeline),

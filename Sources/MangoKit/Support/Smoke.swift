@@ -63,11 +63,14 @@ public enum SmokeRunner {
     /// exits the process (0 = `SMOKE OK`, 1 = `SMOKE FAIL: …`). Never returns.
     @MainActor
     static func runAndExit(steps: [SmokeStep]) async -> Never {
+        var runningStep: String?
         do {
             try await waitForWindow()
 
             for step in steps {
+                runningStep = step.name
                 try await step.run()
+                runningStep = nil
                 print("SMOKE STEP OK \(step.name)")
                 fflush(stdout)
             }
@@ -76,12 +79,15 @@ public enum SmokeRunner {
             fflush(stdout)
             exit(0)
         } catch {
-            let reason: String
+            var reason: String
             if let failure = error as? SelfTestFailure {
                 reason = failure.message
             } else {
                 reason = String(describing: error)
             }
+            // Name the step that threw: without it a failure on an unreachable server reads as
+            // an unattributed driver string and says nothing about where to look.
+            if let runningStep { reason = "\(runningStep): \(reason)" }
             // stdout only — orchestrators capture merged output and a duplicate line reads
             // like two distinct failures.
             print("SMOKE FAIL: \(reason)")

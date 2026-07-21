@@ -461,6 +461,15 @@ enum Theme {
     static let sheetShadow = (color: Color.black.opacity(0.28), radius: CGFloat(20), y: CGFloat(16))
     /// Toast / popover shadow.
     static let floatingShadow = (color: Color.black.opacity(0.16), radius: CGFloat(12), y: CGFloat(4))
+
+    // MARK: - Motion (NFR-2)
+
+    /// Wraps a decorative animation so Reduce Motion collapses it to an instant change.
+    /// Read `@Environment(\.accessibilityReduceMotion)` at the call site and pass it in — every
+    /// `withAnimation` / `.animation` in the app must go through here or guard the flag itself.
+    static func motion(_ animation: Animation, reduced: Bool) -> Animation? {
+        reduced ? nil : animation
+    }
 }
 
 // MARK: - Tone

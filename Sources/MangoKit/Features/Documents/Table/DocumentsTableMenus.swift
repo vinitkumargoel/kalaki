@@ -16,10 +16,19 @@ struct TableHeaderMenu: View {
     var body: some View {
         Button("Sort Ascending") { table.setSort(column.field, direction: 1) }
             .disabled(table.sortDirection(for: column.field) == 1)
+            .help(table.sortDirection(for: column.field) == 1
+                  ? "Already sorted ascending by \(column.field)"
+                  : "Re-run the query sorted ascending by \(column.field)")
         Button("Sort Descending") { table.setSort(column.field, direction: -1) }
             .disabled(table.sortDirection(for: column.field) == -1)
+            .help(table.sortDirection(for: column.field) == -1
+                  ? "Already sorted descending by \(column.field)"
+                  : "Re-run the query sorted descending by \(column.field)")
         Button("Clear Sort") { table.setSort(column.field, direction: nil) }
             .disabled(!table.hasSort)
+            .help(table.hasSort
+                  ? "Re-run the query in natural order"
+                  : "These results are already in natural order")
 
         Divider()
 

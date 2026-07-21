@@ -58,6 +58,10 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
     /// Long-running work started by the shell itself (clone, drop, create…).
     @Published private(set) var busyOperations: Int = 0
 
+    /// The shell operation that has been running longest, once it crosses
+    /// ``longRunningThresholdSeconds`` — STATE-8's "long ops get a cancel affordance".
+    @Published private(set) var longRunningActivity: String?
+
     /// Determinate progress for a long shell operation, shown next to the status-bar spinner
     /// (STATE-2/STATE-8) — e.g. `Cloning shop.orders → orders_copy — 412k documents copied`.
     @Published private(set) var progressText: String?
@@ -65,6 +69,10 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
     private var cancellables: Set<AnyCancellable> = []
     private var previousStates: [UUID: SessionState] = [:]
     private var didRestore = false
+
+    /// In-flight shell operations, so one that overstays can be named and cancelled (STATE-8).
+    private var runningOperations: [UUID: (description: String, startedAt: Date, task: Task<Void, Never>)] = [:]
+    private var activityWatchTask: Task<Void, Never>?
 
     // MARK: Init
 
@@ -96,6 +104,7 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
         observeSessions()
         observeSidebar()
         observeProfiles()
+        observeActiveConnection()
     }
 
     // MARK: - Profiles
@@ -154,6 +163,30 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
         serverInfos = infos
     }
 
+    /// SHELL-4: the welcome window, the connection manager and the command palette all hand a
+    /// connection to the workspace the same way — by setting ``SessionHub/activeConnectionID``
+    /// just before the window is opened or focused. Without this observer the window opened on an
+    /// empty tree with nothing selected, so "Connect" appeared to do nothing.
+    private func observeActiveConnection() {
+        hub.$activeConnectionID
+            .receive(on: RunLoop.main)
+            .compactMap { $0 }
+            .sink { [weak self] id in self?.focusConnection(id) }
+            .store(in: &cancellables)
+        // `@Published` only fires on change, and the id is set *before* this window exists.
+        if let id = hub.activeConnectionID { focusConnection(id) }
+    }
+
+    /// Reveals a connection in this window: selects it and expands it, loading its databases
+    /// (connecting on demand) so the window lands inside the connection (NAV-1).
+    func focusConnection(_ id: UUID) {
+        guard let profile = profilesStore.profile(id: id) else { return }
+        sidebar.expand(profile: profile)
+        if sidebar.selection?.connectionID != id {
+            sidebar.selection = .connection(id)
+        }
+    }
+
     private func observeSidebar() {
         sidebar.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -186,22 +219,80 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
 
     var isBusy: Bool { busyOperations > 0 || sidebar.activeLoads > 0 }
 
+    /// How long a shell operation may run before the status bar offers to cancel it (STATE-8).
+    /// Per-instance so a self-test can watch the affordance appear without sleeping ten seconds.
+    var longRunningThresholdSeconds: Double = 10
+
     /// Wraps a shell-owned server call: counts it as activity and routes any failure to a
     /// STATE-3 surface instead of swallowing it.
     @discardableResult
     func run(_ description: String, _ body: @escaping () async throws -> Void) -> Task<Void, Never> {
         busyOperations += 1
-        return Task { [weak self] in
-            defer { self?.busyOperations = max(0, (self?.busyOperations ?? 1) - 1) }
+        let operationID = UUID()
+        let task = Task { [weak self] in
+            defer {
+                self?.busyOperations = max(0, (self?.busyOperations ?? 1) - 1)
+                self?.finishOperation(operationID)
+            }
             do {
                 try await body()
             } catch let error as MangoError {
                 if case .cancelled = error { return }
                 self?.toasts.error("\(description) failed — \(error.errorDescription ?? error.headline)")
+            } catch is CancellationError {
+                // The user asked for this — STATE-5 must not report it as a failure.
             } catch {
+                if Task.isCancelled { return }
                 self?.toasts.error("\(description) failed — \(error.localizedDescription)")
             }
         }
+        runningOperations[operationID] = (description, Date(), task)
+        startActivityWatch()
+        return task
+    }
+
+    private func finishOperation(_ id: UUID) {
+        runningOperations.removeValue(forKey: id)
+        if runningOperations.isEmpty {
+            activityWatchTask?.cancel()
+            activityWatchTask = nil
+            longRunningActivity = nil
+        } else {
+            refreshLongRunningActivity()
+        }
+    }
+
+    /// Polls once a second while shell work is in flight, so the Cancel affordance appears on
+    /// time without a timer running in an idle window.
+    private func startActivityWatch() {
+        guard activityWatchTask == nil else { return }
+        activityWatchTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self, !Task.isCancelled else { return }
+                if self.runningOperations.isEmpty { return }
+                self.refreshLongRunningActivity()
+            }
+        }
+    }
+
+    private func refreshLongRunningActivity() {
+        let now = Date()
+        let overdue = runningOperations.values
+            .filter { now.timeIntervalSince($0.startedAt) >= longRunningThresholdSeconds }
+            .sorted { $0.startedAt < $1.startedAt }
+        longRunningActivity = overdue.first?.description
+    }
+
+    /// STATE-8: cancels every shell operation that has outstayed the threshold.
+    func cancelLongRunningActivity() {
+        let now = Date()
+        for (id, operation) in runningOperations
+        where now.timeIntervalSince(operation.startedAt) >= longRunningThresholdSeconds {
+            operation.task.cancel()
+            runningOperations[id]?.task.cancel()
+        }
+        longRunningActivity = nil
     }
 
     // MARK: - Tabs (SHELL-2)
@@ -591,7 +682,7 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
                 title: "Remove “\(profile.name)”?",
                 message: "The saved connection and its Keychain secrets are deleted from this Mac. "
                     + "Nothing on the server is changed.",
-                confirmLabel: "Remove Connection",
+                confirmLabel: "Remove “\(ConfirmRequest.truncatedObjectName(profile.name))”",
                 prodWeight: profile.environment.needsExtraConfirmationWeight
             )
             guard confirmed else { return }
@@ -643,7 +734,7 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
                 title: "Drop database “\(key.database)”?",
                 message: "Every collection, document and index in this database is permanently deleted "
                     + "from \(profile.name). This cannot be undone.",
-                confirmLabel: "Drop Database",
+                confirmLabel: ConfirmRequest.dropLabel(key.database),
                 countText: collectionCount > 0
                     ? "\(collectionCount) collection\(collectionCount == 1 ? "" : "s") will be deleted"
                     : nil,
@@ -720,7 +811,9 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
                 title: "Delete every document in “\(collection)”?",
                 message: "The collection and its indexes stay; every document in it is permanently deleted "
                     + "from \(profile.name).",
-                confirmLabel: "Delete Documents",
+                confirmLabel: count.value == 1
+                    ? "Delete 1 Document"
+                    : "Delete \(count.displayText) Documents",
                 countText: "\(count.displayText) document\(count.value == 1 ? "" : "s") will be deleted",
                 prodWeight: profile.environment.needsExtraConfirmationWeight
             )
@@ -734,22 +827,39 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
 
     func dropCollection(key: DatabaseKey, collection: String, isView: Bool) {
         guard let profile = profile(key.connectionID) else { return }
-        let stats = sidebar.collection(key, collection)?.stats
+        let cachedCount = sidebar.collection(key, collection)?.stats?.documentCount
         run("Dropping \(key.database).\(collection)") { [weak self] in
             guard let self else { return }
+            let session = try await self.sidebar.connectedSession(for: profile)
             let noun = isView ? "view" : "collection"
+
+            // DBOV-5 / STATE-4: above the threshold the user types the collection name. The
+            // sidebar has to apply the same gate as the overview table — it is the same object,
+            // and the sidebar's cached stats can be stale or absent, so the count is taken live
+            // whenever the cache cannot answer.
+            var documentCount: Int64? = cachedCount
+            if !isView, documentCount == nil {
+                documentCount = try? await session.countDocuments(
+                    db: key.database,
+                    coll: collection,
+                    filter: nil,
+                    timeoutMS: 5_000
+                ).value
+            }
+            let requiresTyping = (documentCount ?? 0) > DatabaseOverviewModel.typeToConfirmThreshold
+
             let confirmed = await self.confirms.destructive(
                 title: "Drop \(noun) “\(collection)”?",
                 message: isView
                     ? "The view definition is deleted from \(profile.name). The underlying collection is untouched."
                     : "Every document and index in this collection is permanently deleted from \(profile.name). "
                         + "This cannot be undone.",
-                confirmLabel: isView ? "Drop View" : "Drop Collection",
-                countText: stats.map { "\(ShortCount.exact($0.documentCount)) documents will be deleted" },
+                confirmLabel: ConfirmRequest.dropLabel(collection),
+                countText: documentCount.map { "\(ShortCount.exact($0)) documents will be deleted" },
+                typeToConfirm: requiresTyping ? collection : nil,
                 prodWeight: profile.environment.needsExtraConfirmationWeight
             )
             guard confirmed else { return }
-            let session = try await self.sidebar.connectedSession(for: profile)
             try await session.dropCollection(db: key.database, coll: collection)
             for tab in self.tabs
             where tab.target.connectionID == key.connectionID
@@ -782,12 +892,16 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
     func installFixtureChrome(
         states: [UUID: SessionState],
         serverInfos: [UUID: ServerInfo] = [:],
-        progressText: String? = nil
+        progressText: String? = nil,
+        busyOperations: Int = 0,
+        longRunningActivity: String? = nil
     ) {
         let names = Dictionary(
             uniqueKeysWithValues: states.keys.compactMap { id in profile(id).map { (id, $0.name) } }
         )
         applyStates(states, names: names, serverInfos: serverInfos)
         self.progressText = progressText
+        self.busyOperations = busyOperations
+        self.longRunningActivity = longRunningActivity
     }
 }

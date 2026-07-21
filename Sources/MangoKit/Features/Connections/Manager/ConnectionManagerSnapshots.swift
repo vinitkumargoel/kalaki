@@ -255,7 +255,7 @@ enum ConnectionManagerSnapshotFixtures {
                 style: .destructive,
                 title: "Remove “\(name)”?",
                 message: profile.map { model.removalMessage(for: $0) } ?? "",
-                confirmLabel: "Remove Connection",
+                confirmLabel: "Remove “\(ConfirmRequest.truncatedObjectName(name))”",
                 countText: profile.map { model.summary(for: $0) },
                 prodWeight: production
             ) { _ in },

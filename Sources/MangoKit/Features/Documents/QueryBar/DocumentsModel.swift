@@ -524,6 +524,16 @@ final class DocumentsModel: ObservableObject, TabActions {
             } catch {
                 let mango = MongoErrorClassifier.classify(error)
                 guard mango != .cancelled else { return }
+                // CONN-8 counts `killOp` as a mutation, so a read-only profile refuses it. That
+                // is the designed behaviour, not a failure — say so plainly instead of implying
+                // something went wrong.
+                if mango == .readOnlyProfile {
+                    self?.toasts.warning(
+                        "Query cancelled in Mango. This connection is read-only, so the server "
+                            + "operation was left to finish on its own."
+                    )
+                    return
+                }
                 self?.toasts.warning(
                     "Query cancelled in Mango, but the server operation could not be stopped: "
                         + mango.localizedDescription
@@ -584,6 +594,46 @@ final class DocumentsModel: ObservableObject, TabActions {
     var documents: [BSONDocument] { page?.docs ?? [] }
 
     var isEmptyResult: Bool { phase == .loaded && documents.isEmpty }
+
+    /// Which of the three STATE-1 zero-row states the results area is in.
+    ///
+    /// The PRD keeps "empty collection" and "query returned 0" apart on purpose: they need
+    /// different copy and different CTAs, and offering **Clear filter** when there is no filter
+    /// to clear is a dead control.
+    enum EmptyResultKind: Equatable {
+        /// No filter, first page — the collection itself holds no documents (CTA Insert/Import).
+        case emptyCollection
+        /// The filter matched something, but `skip` walked past the last page (CTA First page).
+        case pastLastPage
+        /// A real filter matched nothing (CTA Clear filter).
+        case noMatches
+    }
+
+    /// `true` when the query that produced the current page narrowed nothing: an empty filter and
+    /// no `$`-anything. `limit` and `projection` cannot remove rows, so they are not consulted.
+    var isUnfiltered: Bool { (spec.filter ?? BSONDocument()).isEmpty }
+
+    var emptyResultKind: EmptyResultKind {
+        if !isUnfiltered { return .noMatches }
+        return pageSkip > 0 ? .pastLastPage : .emptyCollection
+    }
+
+    /// The STATE-1 empty-collection CTA, when the editing module is installed and the connection
+    /// can be written to. `nil` means the CTA must not be offered at all.
+    var canInsertDocument: Bool { !isReadOnly && DocumentBulkIntegration.insert != nil }
+
+    func requestInsert() { DocumentBulkIntegration.insert?(tabID) }
+
+    /// CTX-3 "Import…" reached from the empty-collection state.
+    var canImportDocuments: Bool { !isReadOnly && WorkspaceIntegration.importCollection != nil }
+
+    func requestImport() { WorkspaceIntegration.importCollection?(target) }
+
+    /// Returns the paging cursor to the first page — the CTA on ``EmptyResultKind/pastLastPage``.
+    func goToFirstPage() {
+        draft.skipText = "0"
+        run(resetSkip: false, recordHistory: false)
+    }
 
     /// Columns for the current page: `_id` first, then by first appearance (VIEW-2).
     var columns: [DocumentColumn] { DocumentsModel.columns(for: documents) }
@@ -795,13 +845,21 @@ final class DocumentsModel: ObservableObject, TabActions {
         page: QueryPage?,
         count: CountResult? = nil,
         phase: QueryPhase = .loaded,
-        stats: CollectionStats? = nil
+        stats: CollectionStats? = nil,
+        specFromDraft: Bool = true
     ) {
         hasStarted = true
         self.page = page
         self.count = count
         self.phase = phase
         self.collectionStats = stats
+        // `spec` is what the *last run* was built from, and `emptyResultKind` reads it to tell
+        // "this collection is empty" apart from "your filter matched nothing". Without this the
+        // seam left `spec` on the constructor default, so every installed zero-row state rendered
+        // as the empty-collection one no matter what the draft said.
+        if specFromDraft, let built = try? draft.makeSpec(database: database, collection: collection) {
+            self.spec = built
+        }
     }
 }
 

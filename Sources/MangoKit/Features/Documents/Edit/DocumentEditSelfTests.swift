@@ -324,17 +324,28 @@ enum DocumentEditSelfTests {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
         process.arguments = ["\(DevServers.standalone)/\(database)", "--quiet", "--eval", script]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
+        // `swift test` runs with FORCE_COLOR set, which makes Node print a NO_COLOR warning on
+        // stderr. Merging that into the result made every mongosh comparison fail under XCTest
+        // while passing under `--selftest`, so stdout is kept clean and separate.
+        var environment = ProcessInfo.processInfo.environment
+        environment.removeValue(forKey: "FORCE_COLOR")
+        environment["NODE_NO_WARNINGS"] = "1"
+        process.environment = environment
+        let output = Pipe()
+        let errors = Pipe()
+        process.standardOutput = output
+        process.standardError = errors
         try process.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        let errorData = errors.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        let output = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         guard process.terminationStatus == 0 else {
-            throw SelfTestFailure("mongosh exited \(process.terminationStatus): \(output)")
+            let errorText = String(decoding: errorData, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            throw SelfTestFailure("mongosh exited \(process.terminationStatus): \(text)\n\(errorText)")
         }
-        return output
+        return text
     }
 
     // MARK: - Cases

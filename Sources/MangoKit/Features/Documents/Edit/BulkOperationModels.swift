@@ -216,8 +216,13 @@ final class BulkDeleteModel: BulkOperationModel {
     }
 
     /// CRUD-5: above ten thousand matches the user types the collection name to enable the button.
+    ///
+    /// A `nil` count means the live count could not be taken (the `countDocuments` timed out or
+    /// the server refused it) — which is most likely on exactly the huge collections the gate
+    /// exists for, so an unknown count demands the typed name too.
     nonisolated static func typeToConfirm(collection: String, count: Int64?) -> String? {
-        guard let count, count > DocumentEditMetrics.typeToConfirmThreshold else { return nil }
+        guard let count else { return collection }
+        guard count > DocumentEditMetrics.typeToConfirmThreshold else { return nil }
         return collection
     }
 

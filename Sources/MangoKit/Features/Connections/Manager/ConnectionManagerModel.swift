@@ -224,7 +224,7 @@ final class ConnectionManagerModel: ObservableObject {
         case .all:
             return "No connections yet."
         case .favorites:
-            return "No favourites yet. Click a connection's star to keep it here."
+            return "No favorites yet. Click a connection's star to keep it here."
         case .group(let name):
             return "The group “\(name)” has no connections. Move one into it from a row's context menu."
         }
@@ -317,7 +317,8 @@ final class ConnectionManagerModel: ObservableObject {
         connectingIDs.insert(profile.id)
 
         let secret = secrets.secret(profileID: profile.id)
-        let target = profile.mongoTarget
+        // Honours the Settings › Connections auto-reconnect preference (CONN-7/STATE-6).
+        let target = profile.mongoTarget(applying: SettingsStore.shared)
 
         connectTasks[profile.id] = Task { [weak self] in
             guard let self else { return }
@@ -441,7 +442,7 @@ final class ConnectionManagerModel: ObservableObject {
         let confirmed = await confirms.destructive(
             title: "Remove “\(profile.name)”?",
             message: removalMessage(for: profile),
-            confirmLabel: "Remove Connection",
+            confirmLabel: "Remove “\(ConfirmRequest.truncatedObjectName(profile.name))”",
             countText: summary(for: profile),
             prodWeight: profile.environment.needsExtraConfirmationWeight
         )

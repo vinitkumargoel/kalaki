@@ -350,6 +350,29 @@ enum AppShellSnapshots {
                     )
                 }
             },
+            // The heaviest STATE-4 variant, and the one the app actually produces for
+            // "Drop Database…" on a profile marked prod: PROD strip, 1.5 s beat and a
+            // type-to-confirm gate all at once. Rendered locked, which is how the user first
+            // sees it.
+            SnapshotCase(
+                name: "shell-confirm-prod-type-to-confirm",
+                size: CGSize(width: 500, height: 380)
+            ) {
+                confirmPage {
+                    ConfirmDialogView(
+                        request: request(
+                            title: "Drop database shop?",
+                            message: "Every collection, document and index in this database is permanently "
+                                + "deleted from prod-atlas. This cannot be undone.",
+                            confirmLabel: "Drop Database",
+                            countText: "7 collections will be deleted",
+                            typeToConfirm: "shop",
+                            prodWeight: true
+                        ),
+                        resolve: { _ in }
+                    )
+                }
+            },
             SnapshotCase(name: "shell-unsaved-changes", size: CGSize(width: 500, height: 220)) {
                 confirmPage {
                     ConfirmDialogView(

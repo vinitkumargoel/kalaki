@@ -188,8 +188,29 @@ struct DatabaseOverviewView: View {
             VStack(spacing: 0) { rowViews }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 0) { rowViews }
+            // NFR-2: the table takes focus so ↑/↓ move the selection and ↩ opens it — the whole
+            // overview is reachable without a mouse.
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) { rowViews }
+                }
+                .focusable()
+                .focusEffectDisabled()
+                .onMoveCommand { direction in
+                    switch direction {
+                    case .up: model.moveSelection(by: -1)
+                    case .down: model.moveSelection(by: 1)
+                    default: break
+                    }
+                    if let name = model.selectedCollection {
+                        proxy.scrollTo(model.database + "." + name)
+                    }
+                }
+                .onKeyPress(.return) {
+                    model.openSelected()
+                    return .handled
+                }
+                .accessibilityLabel("Collections in \(model.database)")
             }
         }
     }

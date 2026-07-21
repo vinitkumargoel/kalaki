@@ -319,6 +319,26 @@ enum WorkspaceSnapshots {
                 )
             },
 
+            // STATE-1 "connected but zero databases" — reached against a fresh server that has
+            // only the admin databases filtered out.
+            SnapshotCase(name: "workspace-sidebar-no-databases", size: sidebarSize) {
+                sidebarOnly(
+                    makeModel(
+                        nodes: [
+                            stagingID: {
+                                var node = SidebarConnection(profileID: stagingID)
+                                node.phase = .loaded
+                                node.databases = []
+                                return node
+                            }(),
+                        ],
+                        expandedDatabases: [],
+                        selection: .connection(stagingID),
+                        tabs: []
+                    )
+                )
+            },
+
             SnapshotCase(name: "workspace-sidebar-prod-readonly", size: sidebarSize) {
                 sidebarOnly(
                     makeModel(
@@ -384,6 +404,18 @@ enum WorkspaceSnapshots {
                     )
                 )
                 .frame(width: 900)
+            },
+
+            // STATE-8: work past the 10 s threshold offers a way out next to the spinner.
+            SnapshotCase(name: "workspace-statusbar-long-running", size: CGSize(width: 900, height: 26)) {
+                let model = makeModel(nodes: [stagingID: stagingNode()])
+                model.installFixtureChrome(
+                    states: [stagingID: .connected],
+                    progressText: "Cloning shop.orders → orders_copy — 412k documents copied",
+                    busyOperations: 1,
+                    longRunningActivity: "Cloning shop.orders"
+                )
+                return WorkspaceStatusBar(model: model).frame(width: 900)
             },
 
             SnapshotCase(name: "workspace-statusbar-readonly-prod", size: CGSize(width: 900, height: 26)) {
@@ -503,7 +535,7 @@ enum WorkspaceSnapshots {
                             title: "Drop database “shop”?",
                             message: "Every collection, document and index in this database is permanently "
                                 + "deleted from acme-staging. This cannot be undone.",
-                            confirmLabel: "Drop Database",
+                            confirmLabel: "Drop “shop”",
                             countText: "7 collections will be deleted",
                             typeToConfirm: "shop",
                             prodWeight: false
@@ -521,7 +553,7 @@ enum WorkspaceSnapshots {
                             title: "Drop database “shop”?",
                             message: "Every collection, document and index in this database is permanently "
                                 + "deleted from acme-prod. This cannot be undone.",
-                            confirmLabel: "Drop Database",
+                            confirmLabel: "Drop “shop”",
                             countText: "7 collections will be deleted",
                             typeToConfirm: "shop",
                             prodWeight: true
@@ -541,7 +573,7 @@ enum WorkspaceSnapshots {
                             title: "Delete every document in “orders”?",
                             message: "The collection and its indexes stay; every document in it is "
                                 + "permanently deleted from acme-staging.",
-                            confirmLabel: "Delete Documents",
+                            confirmLabel: "Delete 1,248,003 Documents",
                             countText: "1,248,003 documents will be deleted"
                         ) { _ in },
                         resolve: { _ in }
@@ -557,7 +589,7 @@ enum WorkspaceSnapshots {
                             title: "Remove “acme-prod”?",
                             message: "The saved connection and its Keychain secrets are deleted from this Mac. "
                                 + "Nothing on the server is changed.",
-                            confirmLabel: "Remove Connection",
+                            confirmLabel: "Remove “acme-prod”",
                             prodWeight: true
                         ) { _ in },
                         resolve: { _ in },

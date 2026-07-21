@@ -462,7 +462,7 @@ struct IndexRowMenu: View {
                   ? "Make this index visible to the query planner again"
                   : "Keep the index maintained but hide it from the query planner"))
 
-        Button("Drop Index…") { model.requestDrop(index) }
+        Button("Drop Index…", role: .destructive) { model.requestDrop(index) }
             .disabled(model.mutationBlockedReason(for: index) != nil)
             .help(model.mutationBlockedReason(for: index) ?? "Permanently drop \(index.name)")
     }

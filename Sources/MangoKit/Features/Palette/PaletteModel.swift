@@ -370,7 +370,11 @@ final class PaletteModel: ObservableObject {
             defer { self.busyEntryID = nil }
             do {
                 let secret = SecretsStore.shared.secret(profileID: profile.id)
-                _ = try await self.hub.connect(profile.mongoTarget, secret: secret)
+                // Honours the Settings › Connections auto-reconnect preference (CONN-7/STATE-6).
+                _ = try await self.hub.connect(
+                    profile.mongoTarget(applying: SettingsStore.shared),
+                    secret: secret
+                )
                 if Task.isCancelled { return }
                 self.profiles.touch(id: profile.id)
                 self.namespaceIndex.refresh(connectionID: profile.id)

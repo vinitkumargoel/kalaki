@@ -555,8 +555,8 @@ struct AccentSwatch: View {
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help("Use the \(option.label) accent colour")
-        .accessibilityLabel("\(option.label) accent colour")
+        .help("Use the \(option.label) accent color")
+        .accessibilityLabel("\(option.label) accent color")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

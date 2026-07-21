@@ -377,7 +377,7 @@ final class MonitoringModel: ObservableObject, TabActions {
             title: "Kill operation \(row.opid)?",
             message: "The client running this operation receives an interrupt error and loses "
                 + "any results it had not yet read. This cannot be undone.",
-            confirmLabel: "Kill Operation",
+            confirmLabel: "Kill \(row.opid)",
             countText: "opid \(row.opid) · \(row.summary) · running "
                 + MonitoringFormat.runningTime(row.liveSeconds(now: Date())),
             prodWeight: profile.environment.needsExtraConfirmationWeight

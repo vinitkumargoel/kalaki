@@ -72,6 +72,8 @@ struct ConnectionRowView: View {
         .contextMenu { ConnectionRowContextMenu(model: model, profile: profile) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel)
+        // NFR-2: ↩ opens the selected row, so VoiceOver has to say which one it is.
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     // MARK: Pieces

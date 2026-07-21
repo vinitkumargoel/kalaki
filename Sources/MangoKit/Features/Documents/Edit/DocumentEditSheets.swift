@@ -142,6 +142,7 @@ struct DocumentInsertSheet: View {
                 Spacer(minLength: Theme.spacing8)
 
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
+                    .keyboardShortcut(.cancelAction)
 
                 AccentButton(
                     "Insert",
@@ -152,6 +153,8 @@ struct DocumentInsertSheet: View {
                     Task { if await model.insert() { close() } }
                 }
                 .disabled(!model.canInsert)
+                // The button shows a ⌘S hint; nothing else in a sheet binds it, so bind it here.
+                .keyboardShortcut("s", modifiers: .command)
             }
         }
     }
@@ -195,6 +198,7 @@ struct DocumentEditSheet: View {
                 Spacer(minLength: Theme.spacing8)
 
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
+                    .keyboardShortcut(.cancelAction)
 
                 AccentButton("Save", command: .save, prominent: true, help: model.saveHelp) {
                     Task {
@@ -202,6 +206,7 @@ struct DocumentEditSheet: View {
                     }
                 }
                 .disabled(!model.canSave)
+                .keyboardShortcut("s", modifiers: .command)
             }
         }
         .overlay {
@@ -274,6 +279,7 @@ struct DocumentConflictDialog: View {
                     SecondaryButton("Cancel", shortcutText: "esc", help: "Keep editing; nothing is written") {
                         resolve(.cancel)
                     }
+                    .keyboardShortcut(.cancelAction)
                     SecondaryButton("Reload", help: "Discard your edits and load the server's version") {
                         resolve(.reload)
                     }
@@ -328,6 +334,7 @@ struct DocumentInspectSheet: View {
                 Spacer(minLength: 0)
                 SecondaryButton("Copy Document", command: .copyDocument) { model.copyDocument() }
                 AccentButton("Done", shortcutText: "esc", prominent: true, action: close)
+                    .keyboardShortcut(.cancelAction)
             }
         }
     }
@@ -413,6 +420,7 @@ struct BulkUpdateSheet: View {
             HStack(spacing: Theme.spacing8) {
                 Spacer(minLength: 0)
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
+                    .keyboardShortcut(.cancelAction)
                 AccentButton("Run Update…", prominent: true, help: model.runHelp) {
                     Task { if await model.run() { close() } }
                 }
@@ -456,6 +464,7 @@ struct BulkDeleteSheet: View {
             HStack(spacing: Theme.spacing8) {
                 Spacer(minLength: 0)
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
+                    .keyboardShortcut(.cancelAction)
                 Button("Delete Matching…") {
                     Task { if await model.run() { close() } }
                 }

@@ -160,7 +160,7 @@ final class SchemaAnalysisModel: ObservableObject, TabActions {
     var canAnalyze: Bool { sampleSize != nil && !isRunning && !collection.isEmpty }
 
     var analyzeHelp: String {
-        if collection.isEmpty { return "Open the Schema tab on a collection to analyse it." }
+        if collection.isEmpty { return "Open the Schema tab on a collection to analyze it." }
         if let sampleSizeError { return sampleSizeError }
         if isRunning { return "Analysis in progress — Cancel first." }
         return "Sample \(sampleSizeText) documents and infer the schema"
@@ -176,7 +176,7 @@ final class SchemaAnalysisModel: ObservableObject, TabActions {
     var progressLabel: String {
         switch phase {
         case .sampling: return "Sampling \(sampleSizeText) documents…"
-        case .analysing(let fraction): return "Analysing… \(SchemaFormat.percent(fraction))"
+        case .analysing(let fraction): return "Analyzing… \(SchemaFormat.percent(fraction))"
         default: return ""
         }
     }
@@ -377,6 +377,37 @@ final class SchemaAnalysisModel: ObservableObject, TabActions {
         selectedPath = selectedPath == node.displayPath ? nil : node.displayPath
     }
 
+    /// NFR-2: ↑/↓ walk the visible outline so the field-detail panel, the "use as filter" run
+    /// action and the copy action are all reachable without a mouse.
+    func moveSelection(by delta: Int) {
+        let rows = visibleRows
+        guard !rows.isEmpty else { return }
+        guard
+            let current = selectedPath,
+            let index = rows.firstIndex(where: { $0.displayPath == current })
+        else {
+            selectedPath = (delta < 0 ? rows.last : rows.first)?.displayPath
+            return
+        }
+        selectedPath = rows[min(max(index + delta, 0), rows.count - 1)].displayPath
+    }
+
+    /// NFR-2: ← collapses the selected row (or steps to its parent), → expands it — the standard
+    /// macOS outline keys.
+    func moveDisclosure(expanding: Bool) {
+        guard let node = selectedNode else { return }
+        if expanding {
+            guard node.hasChildren, !expandedPaths.contains(node.displayPath) else { return }
+            expandedPaths.insert(node.displayPath)
+        } else if expandedPaths.contains(node.displayPath) {
+            expandedPaths.remove(node.displayPath)
+        } else if let parent = visibleRows.last(where: {
+            $0.displayPath.count < node.displayPath.count && node.displayPath.hasPrefix($0.displayPath)
+        }) {
+            selectedPath = parent.displayPath
+        }
+    }
+
     func expandAll() {
         guard let result else { return }
         expandedPaths = Set(result.allNodes.filter(\.hasChildren).map(\.displayPath))
@@ -462,7 +493,7 @@ final class SchemaAnalysisModel: ObservableObject, TabActions {
 
     var tabStatusText: String? {
         switch phase {
-        case .idle: return "Not analysed"
+        case .idle: return "Not analyzed"
         case .sampling, .analysing: return progressLabel
         case .empty: return "Nothing to sample"
         case .failed: return errorText.map { "Analysis failed — \($0)" }
