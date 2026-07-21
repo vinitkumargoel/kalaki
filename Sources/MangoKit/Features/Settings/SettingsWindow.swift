@@ -1,0 +1,267 @@
+import AppKit
+import SwiftUI
+
+// MARK: - Panes
+
+/// The nine Settings panes (SET-1 … SET-9), in rail order.
+enum SettingsPaneID: String, CaseIterable, Identifiable, Sendable {
+    case general
+    case appearance
+    case query
+    case dataDisplay
+    case connections
+    case privacy
+    case shortcuts
+    case advanced
+    case about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: return "General"
+        case .appearance: return "Appearance"
+        case .query: return "Query"
+        case .dataDisplay: return "Data display"
+        case .connections: return "Connections"
+        case .privacy: return "Privacy"
+        case .shortcuts: return "Shortcuts"
+        case .advanced: return "Advanced"
+        case .about: return "About"
+        }
+    }
+
+    /// SF Symbol shown in the rail.
+    var symbol: String {
+        switch self {
+        case .general: return "gearshape"
+        case .appearance: return "paintpalette"
+        case .query: return "line.3.horizontal.decrease.circle"
+        case .dataDisplay: return "tablecells"
+        case .connections: return "bolt.horizontal.circle"
+        case .privacy: return "hand.raised"
+        case .shortcuts: return "keyboard"
+        case .advanced: return "wrench.and.screwdriver"
+        case .about: return "info.circle"
+        }
+    }
+
+    /// The PRD requirement the pane implements — shown as the pane subtitle's provenance in the
+    /// component gallery and used by the self-tests.
+    var requirement: String {
+        switch self {
+        case .general: return "SET-1"
+        case .appearance: return "SET-2"
+        case .query: return "SET-3"
+        case .dataDisplay: return "SET-4"
+        case .connections: return "SET-5"
+        case .privacy: return "SET-6"
+        case .shortcuts: return "SET-7"
+        case .advanced: return "SET-8"
+        case .about: return "SET-9"
+        }
+    }
+}
+
+// MARK: - Root
+
+/// The Settings window's content: icon rail on the left, the selected pane on the right.
+///
+/// Every control writes straight through to `SettingsStore`, which persists to `UserDefaults` on
+/// each change — there is no Apply button and nothing to save.
+struct MangoSettingsView: View {
+
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var history: HistoryStore
+    @ObservedObject var profiles: ProfilesStore
+    @State private var selection: SettingsPaneID
+
+    /// The three stores are injected rather than defaulted to `.shared`: a default argument is
+    /// evaluated in the caller's isolation, and all three singletons are main-actor isolated.
+    init(
+        settings: SettingsStore,
+        history: HistoryStore,
+        profiles: ProfilesStore,
+        selection: SettingsPaneID = .general
+    ) {
+        self.settings = settings
+        self.history = history
+        self.profiles = profiles
+        _selection = State(initialValue: selection)
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            rail
+            Rectangle()
+                .fill(Theme.borderStrong)
+                .frame(width: Theme.hairline)
+            pane
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.sheetBackground)
+        .onAppear {
+            // Everything SET-6/SET-8 gate is live from the moment the window can change it.
+            SettingsActions.applyLiveConsumers(settings: settings, history: history)
+        }
+    }
+
+    // MARK: Rail
+
+    private var rail: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(SettingsPaneID.allCases) { pane in
+                railRow(pane)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.spacing8)
+        .padding(.vertical, Theme.spacing12)
+        .frame(width: 186)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.sidebarBackground)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Settings sections")
+    }
+
+    private func railRow(_ pane: SettingsPaneID) -> some View {
+        let selected = pane == selection
+        return Button {
+            selection = pane
+        } label: {
+            HStack(spacing: Theme.spacing8) {
+                Image(systemName: pane.symbol)
+                    .font(Theme.control)
+                    .foregroundColor(selected ? Theme.accentDark : Theme.textSecondary)
+                    .frame(width: 16)
+                Text(pane.title)
+                    .font(selected ? Theme.controlStrong : Theme.control)
+                    .foregroundColor(selected ? Theme.accentDark : Theme.textPrimarySoft)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.spacing8)
+            .frame(height: Theme.sidebarGroupRowHeight)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
+                    .fill(selected ? Theme.accentTint : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("\(pane.title) settings (\(pane.requirement))")
+        .accessibilityLabel(pane.title)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    // MARK: Pane
+
+    @ViewBuilder
+    private var pane: some View {
+        switch selection {
+        case .general: GeneralSettingsPane(settings: settings)
+        case .appearance: AppearanceSettingsPane(settings: settings)
+        case .query: QuerySettingsPane(settings: settings, history: history)
+        case .dataDisplay: DataDisplaySettingsPane(settings: settings)
+        case .connections: ConnectionsSettingsPane(settings: settings, profiles: profiles)
+        case .privacy: PrivacySettingsPane(settings: settings)
+        case .shortcuts: ShortcutsSettingsPane()
+        case .advanced: AdvancedSettingsPane(settings: settings)
+        case .about: AboutSettingsPane()
+        }
+    }
+}
+
+// MARK: - Window
+
+/// Hosts ``MangoSettingsView`` in a real macOS Settings window and owns the ⌘, command.
+///
+/// A SwiftUI `Settings` scene is not usable here: it would have to be declared inside
+/// `MangoApp` (T01's file). An `NSWindow` gives the same window class — single instance, titled,
+/// non-document — while keeping every line of this feature inside `Features/Settings/`.
+@MainActor
+final class MangoSettingsWindow: NSObject, NSWindowDelegate {
+
+    static let shared = MangoSettingsWindow()
+
+    static let windowIdentifier = "mango.settings"
+    static let contentSize = CGSize(width: 780, height: 580)
+
+    private var window: NSWindow?
+
+    private override init() { super.init() }
+
+    /// Wires ⌘, and brings SET-6 / SET-8 into effect at launch.
+    ///
+    /// **Integration point.** Call once from `AppDelegate.applicationDidFinishLaunching`:
+    /// ```swift
+    /// MangoSettingsWindow.install()
+    /// ```
+    static func install() {
+        MangoLogging.apply(.shared)
+        MangoCrashReporter.apply(.shared)
+        AppActions.shared.register(.settings) { MangoSettingsWindow.shared.present() }
+    }
+
+    /// Opens (or focuses) the Settings window.
+    func present(pane: SettingsPaneID = .general) {
+        if let window {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let hosting = NSHostingView(
+            rootView: MangoSettingsView(
+                settings: .shared,
+                history: .shared,
+                profiles: .shared,
+                selection: pane
+            )
+                .toastHost()
+                .confirmHost()
+        )
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: Self.contentSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.identifier = NSUserInterfaceItemIdentifier(Self.windowIdentifier)
+        window.title = "Mango Settings"
+        window.contentView = hosting
+        window.contentMinSize = Self.contentSize
+        window.delegate = self
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        self.window = window
+    }
+
+    /// `true` while the window is on screen — the smoke step asserts on it.
+    var isPresented: Bool { window?.isVisible ?? false }
+
+    func close() {
+        window?.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        window = nil
+    }
+}
+
+#Preview("Settings") {
+    MangoSettingsView(
+        settings: SettingsStore(defaults: UserDefaults(suiteName: "app.mango.preview") ?? .standard),
+        history: HistoryStore(
+            directory: FileManager.default.temporaryDirectory,
+            fileName: "preview-history.json"
+        ),
+        profiles: ProfilesStore(
+            directory: FileManager.default.temporaryDirectory,
+            fileName: "preview-connections.json",
+            purgesKeychainOnRemove: false
+        )
+    )
+    .frame(width: 780, height: 580)
+}

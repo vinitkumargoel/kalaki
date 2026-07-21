@@ -24,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // SET-2 lives in `SettingsStore` (UI-free) and is read through `Theme`; mirror it now
         // and on every later change, so appearance preferences apply with no restart.
         MainActor.assumeIsolated {
+            // Idempotent — `MangoApp.init` already ran it; this covers any host that builds the
+            // delegate without going through the SwiftUI app (AppKit-only smoke, tests).
+            MangoModules.installAll()
             AppearanceBridge.start()
             HistoryStore.shared.applyRetention()
         }

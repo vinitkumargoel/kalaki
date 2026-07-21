@@ -145,6 +145,7 @@ public enum MangoLauncher {
             message: "SELFTEST FAILED: timed out"
         )
         SnapshotRunner.prepareHeadlessAppKit()
+        MangoModules.installAll()
 
         let report = await SelfTestRunner.run(Registry.selfTests, area: area)
         exit(report.total > 0 && report.allPassed ? 0 : 1)
@@ -157,6 +158,7 @@ public enum MangoLauncher {
             message: "SNAPSHOT FAILED: timed out"
         )
         SnapshotRunner.prepareHeadlessAppKit()
+        MangoModules.installAll()
 
         let url = URL(fileURLWithPath: directory, isDirectory: true)
         let result = SnapshotRunner.writeAll(Registry.snapshots, to: url)

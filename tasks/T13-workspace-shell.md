@@ -1,6 +1,6 @@
 # T13 — Workspace shell: window, sidebar tree, tabs, status bar (design 1a)
 
-Wave: 1 · Status: TODO · Owner: —
+Wave: 1 · Status: DONE · Owner: T13
 Depends on: T01, T02, T03 · Parallel with: T10–T12 (T14/T18 build on this — land its contracts early)
 PRD: SHELL-1..5, NAV-1..5, CTX-1..4, STATE-2/6/7, KEY
 Design: #1a frame (sidebar, toolbar, tab strip, status bar) + #2f sidebar variant — pixel-faithful
@@ -20,3 +20,24 @@ Owns: `Sources/Mango/Features/Workspace/` (+ `SessionHub` if T03 didn't already 
 ## Acceptance
 
 - Pixel-match #1a frame (empty content area is fine pre-T14) and #2f sidebar state. Against Docker Mongo: expand → live DBs/collections with real counts; filter works; every CTX-1/2/3 item listed above works live (create DB, rename, clone with progress, drop with type-to-confirm); kill the container mid-session → banner → restart → auto-reconnect + toast. Tabs open/close/reorder/persist across relaunch.
+
+## Completion note (T13)
+
+Shipped `Sources/MangoKit/Features/Workspace/`: `WorkspaceModel` (tabs, chrome, every CTX action),
+`WorkspaceSidebarModel` (lazy connection→database→collection tree with live `listDatabases` /
+`listCollections`+`$collStats` counts, fuzzy filter, skeleton/error rows), the 1a frame
+(232 pt sidebar · 48 pt toolbar · 34 pt tab strip · content host · 26 pt status bar), CTX-1/2/3/4
+menus, the four create/rename/clone sheets, STATE-6 reconnect banner + toast, SET-1 layout
+persistence (`WorkspaceStateStore`) and the menu-bar handlers for View/Go/Collection.
+Covers SHELL-1..5, NAV-1..5, CTX-1..4, STATE-2/3/4/6/7/8, KEY (⌘T ⌘W ⌘⇧] ⌘⇧[ ⌘⇧F ⌘0 ⌘R ⌘⇧N ⌘I).
+Extension point: `TabKind` + `TabContentRegistry.register(_:view:)` — a later feature adds a tab
+kind with one enum case plus one registration call and never touches tab-strip code; unregistered
+kinds are offered nowhere (`TabKind.isOfferable`), so there are no placeholder tabs.
+Verified: `swift build` warning-clean · `swift test --filter WorkspaceTests` 22/22 (which runs the
+16 live `WorkspaceSelfTests` cases through `SelfTestRunner` and renders all 29 snapshot cases).
+Handoffs: integrator must add `WorkspaceSelfTests.cases` / `WorkspaceSnapshots.cases` /
+`WorkspaceSmokeSteps.cases` to `Support/Registry.swift` and call `WorkspaceModule.install()` from
+the module-installation hook; T24 sets `WorkspaceIntegration.exportCollection` / `.importCollection`
+(the CTX-3 items are disabled with an explaining tooltip until then); T12 may set
+`WorkspaceIntegration.editConnection` / `.newConnection` (they fall back to the connection manager);
+T18 may reuse `NewCollectionSheet`.

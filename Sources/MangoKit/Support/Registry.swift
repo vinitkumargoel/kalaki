@@ -21,6 +21,12 @@ enum Registry {
             + AppShellSelfTests.cases
             + ModelsSelfTests.cases
             + MongoSelfTests.cases
+            + WelcomeSelfTests.cases
+            + ConnectionManagerSelfTests.cases
+            + ConnectionEditSelfTests.cases
+            + WorkspaceSelfTests.cases
+            + SettingsSelfTests.cases
+            + IntegrationSelfTests.cases
     }
 
     /// Everything `swift run Mango --snapshot <dir>` renders.
@@ -28,13 +34,24 @@ enum Registry {
         HarnessSnapshots.cases
             + AppShellSnapshots.cases
             + ModelsSnapshots.cases
+            + WelcomeSnapshots.cases
+            + ConnectionManagerSnapshots.cases
+            + ConnectionEditSnapshots.cases
+            + WorkspaceSnapshots.cases
+            + SettingsSnapshots.cases
     }
 
     /// Everything `MANGO_SMOKE=1 swift run Mango` checks against the booted app.
     static var smokeSteps: [SmokeStep] {
+        // Feature steps run after the shell steps: several of them assert against windows and
+        // headless AppKit state the shell steps prepare.
         HarnessSmokeSteps.cases
             + AppShellSmokeSteps.cases
             + ModelsSmokeSteps.cases
+            + WelcomeSmokeSteps.cases
+            + ConnectionManagerSmokeSteps.cases
+            + WorkspaceSmokeSteps.cases
+            + SettingsSmokeSteps.cases
     }
 
     /// Distinct self-test areas, sorted — shown by `--selftest` when an area does not match

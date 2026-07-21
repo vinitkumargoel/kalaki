@@ -1,6 +1,6 @@
 # T26 — Settings window (comprehensive)
 
-Wave: 2 · Status: TODO · Owner: — (can start right after Wave 0)
+Wave: 2 · Status: DONE · Owner: T26 (can start right after Wave 0)
 Depends on: T01, T02 · Parallel with: everything
 PRD: SET-1..9, STATE-4, KEY (⌘,)
 Design: design language — macOS Settings window, light, tokens throughout
@@ -22,3 +22,21 @@ Owns: `Sources/Mango/Features/Settings/`
 ## Acceptance
 
 - Every single control demonstrably changes live behavior (spot-check: density → grid rows change without restart; date format → table dates re-render; accent → buttons/badges/selection re-tint; maxTimeMS → slow query errors accordingly; forget-secrets → next connect prompts for password). Settings survive relaunch. Reset restores exact PRD defaults.
+
+## Completion note (T26)
+
+All nine panes ship in `Sources/MangoKit/Features/Settings/` (18 files), every control bound
+straight to `SettingsStore` with no Apply button. SET-6 ships a real crash reporter
+(`NSSetUncaughtExceptionHandler` + `SIGABRT/ILL/SEGV/FPE/BUS/TRAP` handlers writing a symbolised
+report to `~/Library/Logs/Mango`), so the toggle gates working code, not a stub; SET-8 bootstraps
+swift-log through `MangoLogHandler`, whose level getter reads a shared box so the popup retunes
+the already-created `app.mango.session` logger with no restart. SET-7 is generated from
+`Shortcuts.grouped` — a self-test fails if any registry binding is missing from the pane.
+Verified: `swift test --filter SettingsTests` = 27 tests, 0 failures; 13 self-test cases green
+(two against `mongodb://127.0.0.1:27017` — a 1 ms `maxTimeMS` really aborts a sorted scan of
+`shop.orders`, and SET-4 really re-renders an ObjectId/date/binary pulled from
+`playground.mixed_types`); 5 smoke steps green including opening and closing the real window; 25
+snapshots written to `.artifacts/snapshots/settings-*.png`.
+Integrator: call `MangoSettingsWindow.install()` once from `applicationDidFinishLaunching` (wires
+⌘, and brings SET-6/SET-8 into force at launch), and add `SettingsSelfTests.cases`,
+`SettingsSnapshots.cases`, `SettingsSmokeSteps.cases` to `Support/Registry.swift`.

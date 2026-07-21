@@ -1,6 +1,6 @@
 # T11 — Connection manager window (design 2c)
 
-Wave: 1 · Status: TODO · Owner: —
+Wave: 1 · Status: DONE · Owner: T11
 Depends on: T01, T02, T03 · Parallel with: T10, T12–T18
 PRD: CONN-3, CONN-9, IMPEX-4/5, CTX-8, STATE-1/4
 Design: #2c — pixel-faithful
@@ -19,3 +19,13 @@ Owns: `Sources/Mango/Features/Connections/Manager/`
 ## Acceptance
 
 - Pixel-match against #2c with 6 profiles across 2 groups. Search, rail filters, favorites, groups, duplicate, remove (with secret purge — verify in Keychain Access), import/export round-trip all work live. Connected indicator reflects a real open session and updates when it drops.
+
+## Completion note — T11
+
+Shipped in `Sources/MangoKit/Features/Connections/Manager/`: `ConnectionManagerView` (880×580 window, ⌘F search, ⌘N New, ↑↓/↩/⌫ keyboard flow, footer notice, both empty states), `ConnectionRailView` (All / ★ Favorites / GROUPS with live counts + Import / Export… menu over NSOpen/NSSavePanel), `ConnectionRowView` (colour bar, star, env + READ-ONLY badges, live SessionHub dot, mono `redactedURI · replicaSet · SSH tunnel · authMethod`, relative last-used, hover Edit/`Open ↩`), `ConnectionRowMenu` (all seven CTX-8 commands incl. Move to Group ▸ / New Group…), `ConnectionGroupPromptSheet`, `ConnectionFilePanels`, `ConnectionRelativeTime`, `ConnectionManagerModel`, plus fixtures and the three harness case lists.
+
+Removal routes through `ConfirmCenter.destructive` with `prodWeight` on prod profiles and purges Keychain secrets (CONN-6); export is proven secret-free (IMPEX-5) and round-trips, and Compass imports report imported/skipped counts (IMPEX-4).
+
+Verified: `swift build` clean and warning-free for this directory; 19/19 `swift test --filter ConnectionManager`; 9/9 `--selftest connection-manager`; 14 snapshots rendered non-blank into `.artifacts/snapshots/`; 3/3 smoke steps.
+
+Integrator: add `ConnectionManagerSelfTests.cases`, `ConnectionManagerSnapshots.cases`, `ConnectionManagerSmokeSteps.cases` to `Support/Registry.swift` and call `ConnectionManagerModule.install()` from the module installer.

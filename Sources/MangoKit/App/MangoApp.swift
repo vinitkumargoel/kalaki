@@ -22,6 +22,10 @@ struct MangoApp: App {
         // Do this before the first window appears: a SwiftPM executable launches as an
         // accessory otherwise, with no Dock icon and no menu bar.
         NSApplication.shared.setActivationPolicy(.regular)
+
+        // Feature modules must be installed before the first scene body is evaluated, or the
+        // windows would come up on the shell's module-unavailable state.
+        MainActor.assumeIsolated { MangoModules.installAll() }
     }
 
     var body: some Scene {

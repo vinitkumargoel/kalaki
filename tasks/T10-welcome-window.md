@@ -1,6 +1,6 @@
 # T10 — Welcome window (design 2a / 2b)
 
-Wave: 1 · Status: TODO · Owner: —
+Wave: 1 · Status: DONE · Owner: T10
 Depends on: T01, T02, T03 · Parallel with: T11–T18
 PRD: CONN-2, STATE-1 (no-connections), KEY
 Design: `design/Workspace Explorations.dc.html` #2a #2b — pixel-faithful
@@ -19,3 +19,20 @@ Owns: `Sources/Mango/Features/Welcome/`
 - With zero profiles: 2b pixel-match; both CTAs and Import work end-to-end.
 - With profiles: 2a pixel-match; keyboard-only flow (↑↓ + ↩) reaches a live connected workspace against Docker Mongo; failure path (stop the container) shows the classified error chip.
 - Delete T01's placeholder welcome content.
+
+## Completion note (T10)
+
+Shipped `Sources/MangoKit/Features/Welcome/`: `WelcomeView` (2a recents + 2b empty), `WelcomeViewModel`
+(recents from the real `ProfilesStore`, ↑↓ selection, per-row connect/cancel/retry phases), `WelcomeRecentRow`
+(`InlineSpinner`, burnt-orange `ConnectionErrorChip` + details popover), `WelcomeEmptyView` (paste-with-shake,
+NSOpenPanel import), and `WelcomeLaunch` seams (`ConnectionEditorLaunch`, `WorkspaceLaunch`,
+`WelcomeWindowPolicy`, `WelcomeWindow.close()`).
+
+Verified live: `swift build` clean for these files; `swift test --filter Welcome` 18/18; `swift run Mango
+--selftest welcome` 7/7 against `mongodb://127.0.0.1:27017` and the replica set; 8 snapshot cases written and
+eyeballed against design 2a/2b; `MANGO_SMOKE=1 swift run Mango` → SMOKE OK.
+
+Integrator: wire `WelcomeSelfTests.cases`, `WelcomeSnapshots.cases`, `WelcomeSmokeSteps.cases` into
+`Support/Registry.swift` and call `WelcomeModule.install()` from the shell's module installer — that call is
+what deletes T01's placeholder welcome pane. T12 sets `ConnectionEditorLaunch.provider`; T13 sets
+`WorkspaceLaunch.provider`.

@@ -200,6 +200,27 @@ If a contract turns out to be genuinely wrong, fix it in Wave 0's code AND updat
 - Errors land in a STATE-3 surface — never `print` and swallow. Burnt orange for errors, red only for destructive intent (PRD tokens).
 - Shortcut hints rendered inline per design (KeyHint component), and the same shortcut registered in menus (MenuCommands) so the hint is never a lie.
 
+## Integration seams added by the Wave 1 integrator (code against these)
+
+- **Module installation.** `MangoModules.installAll()` (`Sources/MangoKit/App/MangoModules.swift`) is the
+  one hook that fills the windows and registers app-wide seams. It runs from `MangoApp.init`, from
+  `AppDelegate.applicationDidFinishLaunching`, and at the top of `--selftest` / `--snapshot`; it is
+  idempotent. A new feature module adds **one line** there (`XModule.install()`), nothing else.
+- **Tab content.** A workspace tab kind is filled with
+  `TabContentRegistry.register(.kind) { context in AnyView(…) }` from the feature's own module file
+  (worked example in the `TabKind` doc comment). Unregistered kinds never appear in a menu and can
+  never be opened, so there are no placeholder tabs.
+- **Connection editor.** `ConnectionEditorLaunch.present(.new(prefilledURI:) / .edit(profileID:))`
+  from anywhere; the sheet itself is hosted once per window by `.connectionEditSheet()` on the scene
+  roots. `ConnectionEditorPresenter` arbitrates which window presents (key window wins), so the one
+  shared request never opens a sheet in every window.
+- **Verification registration.** Declare `<Area>SelfTests/Snapshots/SmokeSteps` in your own files and
+  add them to the three aggregates in `Support/Registry.swift`. `IntegrationTests`
+  (`testRegistryAggregatesEveryFeatureArea`) fails if an area exists but is not registered.
+- **Cross-feature proof.** `swift run Mango --selftest integration` walks welcome → new connection →
+  test → save → connect → workspace tree with live counts, checks the installation hook, and checks
+  that a SET-2 change reaches open windows without a restart.
+
 ## Definition of done (every task)
 
 1. `swift build` warning-clean; app runs; your feature works against the local Docker Mongo **live** (record a 30–60 s screen capture or provide reproduction steps in the completion note).

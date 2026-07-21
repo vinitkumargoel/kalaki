@@ -101,6 +101,7 @@ struct WelcomeSceneRoot: View {
     var body: some View {
         if let content = AppSceneContent.welcome {
             content()
+                .connectionEditSheet()
         } else {
             HStack(spacing: 0) {
                 BrandPanel()
@@ -171,6 +172,7 @@ struct ConnectionsSceneRoot: View {
     var body: some View {
         if let content = AppSceneContent.connections {
             content()
+                .connectionEditSheet()
         } else {
             ModuleUnavailableView(
                 windowTitle: "Connection manager",
@@ -185,6 +187,7 @@ struct WorkspaceSceneRoot: View {
     var body: some View {
         if let content = AppSceneContent.workspace {
             content()
+                .connectionEditSheet()
         } else {
             ModuleUnavailableView(
                 windowTitle: "Workspace",
