@@ -107,7 +107,7 @@ enum DocumentsTablePreviewFixtures {
 
         return rows.map { row in
             var document: BSONDocument = [:]
-            document["_id"] = (try? ObjectId(row.0)) ?? ObjectId()
+            document["_id"] = ObjectId(row.0) ?? ObjectId()
             document["status"] = row.1
             document["total"] = decimal(row.2)
             document["items"] = BSONDocument.array(
@@ -142,7 +142,7 @@ enum DocumentsTablePreviewFixtures {
         full["bool"] = true
         full["nil"] = Null()
         full["date"] = MangoFormatters.parseISO8601("2026-07-19T14:02:11Z") ?? Date()
-        full["oid"] = (try? ObjectId("68a1f0c2000000003b9e4d1a")) ?? ObjectId()
+        full["oid"] = ObjectId("68a1f0c2000000003b9e4d1a") ?? ObjectId()
         full["arr"] = BSONDocument.array([1, 2, 3])
         full["obj"] = ["name": "nested", "n": 2] as BSONDocument
         full["bin"] = Binary(subType: .generic, buffer: .init(data: Data([0xDE, 0xAD, 0xBE, 0xEF])))
@@ -167,7 +167,7 @@ enum DocumentsTablePreviewFixtures {
     /// A 200-field document, the horizontal-virtualisation case.
     static func wideDocument(fields: Int = 200) -> [BSONDocument] {
         var document: BSONDocument = [:]
-        document["_id"] = (try? ObjectId("68a1f0c2000000003b9e4d1a")) ?? ObjectId()
+        document["_id"] = ObjectId("68a1f0c2000000003b9e4d1a") ?? ObjectId()
         for index in 1 ... fields {
             document[String(format: "field_%03d", index)] = "value \(index)"
         }

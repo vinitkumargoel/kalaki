@@ -83,6 +83,20 @@ struct QuerySettingsPane: View {
                     )
                 }
             }
+
+            SettingsRow(
+                label: "Aggregation preview sample",
+                caption: "How many documents each aggregation stage samples for its live preview "
+                    + "(AGG-2 ships 10). Lower it for heavy pipelines."
+            ) {
+                MangoStepper(
+                    value: $settings.aggregationPreviewSampleSize,
+                    range: SettingsStore.aggregationPreviewSampleRange,
+                    step: 1,
+                    format: { "\($0) docs" },
+                    accessibilityName: "Aggregation preview sample size"
+                )
+            }
         }
     }
 

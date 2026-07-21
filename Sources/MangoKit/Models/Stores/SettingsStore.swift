@@ -355,6 +355,13 @@ final class SettingsStore: ObservableObject {
     @Published var exactCountBudgetMS: Int = Defaults.exactCountBudgetMS {
         didSet { write(exactCountBudgetMS, .exactCountBudgetMS) }
     }
+    /// How many documents each aggregation stage samples for its live preview (AGG-2).
+    @Published var aggregationPreviewSampleSize: Int = Defaults.aggregationPreviewSampleSize {
+        didSet { write(aggregationPreviewSampleSize, .aggregationPreviewSampleSize) }
+    }
+
+    /// Bounds for ``aggregationPreviewSampleSize`` (AGG-2).
+    static let aggregationPreviewSampleRange = 1...50
 
     // MARK: SET-4 Data display
 
@@ -431,6 +438,7 @@ final class SettingsStore: ObservableObject {
         static let historyRetention = HistoryRetentionSetting.fiveHundred
         static let countStrategy = CountStrategySetting.exactThenEstimate
         static let exactCountBudgetMS = 5_000
+        static let aggregationPreviewSampleSize = 10
 
         static let dateDisplay = DateDisplaySetting.iso8601UTC
         static let numberPrecision = 6
@@ -472,6 +480,7 @@ final class SettingsStore: ObservableObject {
         case historyRetention = "mango.settings.historyRetention"
         case countStrategy = "mango.settings.countStrategy"
         case exactCountBudgetMS = "mango.settings.exactCountBudgetMS"
+        case aggregationPreviewSampleSize = "mango.settings.aggregationPreviewSampleSize"
 
         case dateDisplay = "mango.settings.dateDisplay"
         case numberPrecision = "mango.settings.numberPrecision"
@@ -524,6 +533,7 @@ final class SettingsStore: ObservableObject {
         historyRetention = enumValue(.historyRetention, Defaults.historyRetention)
         countStrategy = enumValue(.countStrategy, Defaults.countStrategy)
         exactCountBudgetMS = int(.exactCountBudgetMS, Defaults.exactCountBudgetMS)
+        aggregationPreviewSampleSize = int(.aggregationPreviewSampleSize, Defaults.aggregationPreviewSampleSize)
 
         dateDisplay = enumValue(.dateDisplay, Defaults.dateDisplay)
         numberPrecision = int(.numberPrecision, Defaults.numberPrecision)

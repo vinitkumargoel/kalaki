@@ -35,6 +35,10 @@ enum Registry {
             + IndexesSelfTests.cases
             + MonitoringSelfTests.cases
             + PaletteSelfTests.cases
+            + AggregationSelfTests.cases
+            + ValidationSelfTests.cases
+            + ExplainSelfTests.cases
+            + ImportExportSelfTests.cases
             + IntegrationSelfTests.cases
     }
 
@@ -57,6 +61,10 @@ enum Registry {
             + IndexesSnapshots.cases
             + MonitoringSnapshots.cases
             + PaletteSnapshots.cases
+            + AggregationSnapshots.cases
+            + ValidationSnapshots.cases
+            + ExplainSnapshots.cases
+            + ImportExportSnapshots.cases
     }
 
     /// Everything `MANGO_SMOKE=1 swift run Mango` checks against the booted app.
@@ -79,6 +87,10 @@ enum Registry {
             + IndexesSmokeSteps.cases
             + MonitoringSmokeSteps.cases
             + PaletteSmokeSteps.cases
+            + AggregationSmokeSteps.cases
+            + ValidationSmokeSteps.cases
+            + ExplainSmokeSteps.cases
+            + ImportExportSmokeSteps.cases
     }
 
     /// Distinct self-test areas, sorted — shown by `--selftest` when an area does not match

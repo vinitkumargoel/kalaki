@@ -331,6 +331,42 @@ final class TabActionHub: ObservableObject {
         handlers[tab] = nil
         statusText[tab] = nil
         availableActions[tab] = nil
+        closeGuards[tab] = nil
+    }
+
+    // MARK: Close guards (STATE-9)
+
+    /// What a tab wants to happen when the user closes it with unsaved work.
+    enum CloseGuardOutcome {
+        /// Nothing is dirty — close without asking.
+        case close
+        /// Ask "Save changes to `itemName`?" first. `save` runs when the user picks Save and
+        /// returns `true` when the tab may close immediately; a tab that has to raise its own
+        /// naming sheet returns `false` and stays open until that sheet is done.
+        case confirm(itemName: String, save: () -> Bool)
+    }
+
+    private var closeGuards: [UUID: () -> CloseGuardOutcome] = [:]
+
+    /// Lets tab content veto its own close (STATE-9).
+    ///
+    /// `.appAction(.closeTab)` cannot serve this: inactive tabs render at opacity 0 and stay
+    /// "appeared", so every materialised background tab would answer for the close button. A tab
+    /// registers here and ``WorkspaceModel/closeTab(id:)`` asks only the tab actually being closed.
+    func registerCloseGuard(for tab: UUID, guard body: @escaping () -> CloseGuardOutcome) {
+        closeGuards[tab] = body
+    }
+
+    /// What should happen before `tab` is removed. `.close` when no guard is registered.
+    func closeGuardOutcome(for tab: UUID) -> CloseGuardOutcome {
+        closeGuards[tab]?() ?? .close
+    }
+
+    /// `true` when `tab` has registered a guard that is currently dirty — used to put the
+    /// "unsaved" dot on the tab and to skip the dialog in the bulk close commands.
+    func hasUnsavedWork(tab: UUID) -> Bool {
+        if case .confirm = closeGuardOutcome(for: tab) { return true }
+        return false
     }
 
     // MARK: Dispatch

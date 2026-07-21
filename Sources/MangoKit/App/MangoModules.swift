@@ -37,6 +37,15 @@ enum MangoModules {
         IndexesModule.install()
         MonitoringModule.install()
 
+        // Tab content (wave "Advanced").
+        AggregationModule.install()
+        ValidationModule.install()
+        ExplainModule.install()
+
+        // Import / export (T24) re-registers the `.documents` provider with the export/import
+        // chrome wrapped around the CRUD host, so nothing may install the CRUD module after it.
+        ImportExportModule.install()
+
         // Settings (T26): registers ⌘, and applies SET-6 / SET-8 before anything can log or crash.
         MangoSettingsWindow.install()
 

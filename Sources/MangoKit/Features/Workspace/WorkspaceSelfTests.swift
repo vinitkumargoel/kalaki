@@ -298,6 +298,53 @@ enum WorkspaceSelfTests {
                 try expect(model.activeTabID == nil, "no tab is active once the last one closes")
             },
 
+            // STATE-9: a tab whose content registered a close guard is not closed silently.
+            SelfTestCase.mainActor(area: area, name: "closing-a-dirty-tab-asks-first") {
+                let harness = makeHarness(profiles: [profile(name: "dev")])
+                defer { Task { await harness.tearDown() } }
+                let profile = try expectUnwrap(harness.profiles.profiles.first, "seeded profile")
+                let model = harness.model
+                let confirms = harness.confirms
+                let target = TabTarget(connectionID: profile.id, database: "shop", collection: "orders")
+
+                // A clean tab closes with no dialog at all.
+                model.openTab(kind: .aggregation, target: target)
+                let cleanID = try expectUnwrap(model.activeTabID, "aggregation tab")
+                model.tabActions.registerCloseGuard(for: cleanID) { .close }
+                model.closeTab(id: cleanID)
+                try expectEqual(model.tabs.count, 0, "a tab with nothing unsaved closes immediately")
+                try expect(confirms.current == nil, "and raises no dialog")
+
+                // A dirty tab raises the STATE-9 dialog; Cancel keeps it open.
+                model.openTab(kind: .aggregation, target: target)
+                let dirtyID = try expectUnwrap(model.activeTabID, "aggregation tab")
+                var savesRequested = 0
+                model.tabActions.registerCloseGuard(for: dirtyID) {
+                    .confirm(itemName: "this pipeline") {
+                        savesRequested += 1
+                        return true
+                    }
+                }
+                try expect(model.tabActions.hasUnsavedWork(tab: dirtyID), "the guard reports dirty work")
+
+                model.closeTab(id: dirtyID)
+                try await wait("the unsaved-changes dialog") { confirms.current != nil }
+                let request = try expectUnwrap(confirms.current, "dialog")
+                try expectEqual(request.style, .unsavedChanges, "STATE-9 dialog style")
+                confirms.resolve(.cancel)
+                try await wait("cancel to settle") { confirms.current == nil }
+                try expectEqual(model.tabs.count, 1, "Cancel leaves the tab open")
+                try expectEqual(savesRequested, 0, "Cancel does not save")
+
+                // Save runs the tab's own save and, because this guard reports it finished,
+                // closes the tab.
+                model.closeTab(id: dirtyID)
+                try await wait("the second dialog") { confirms.current != nil }
+                confirms.resolve(.save)
+                try await wait("the tab to close") { model.tabs.isEmpty }
+                try expectEqual(savesRequested, 1, "Save ran the tab's save once")
+            },
+
             SelfTestCase.mainActor(area: area, name: "tabs-close-to-the-right-and-reorder") {
                 let harness = makeHarness(profiles: [profile(name: "dev")])
                 defer { Task { await harness.tearDown() } }

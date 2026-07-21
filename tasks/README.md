@@ -148,15 +148,32 @@ actor MongoSession {
     func createCollection / dropCollection / renameCollection / cloneCollection / createDatabase / dropDatabase
     func listIndexes / createIndex / dropIndex / setIndexHidden
     func collMod(validation:) ; func explain(_ q: QuerySpec) async throws -> BSONDocument
+    // AGG-5. Separate from `aggregate` because that one appends the page window as a trailing
+    // $skip/$limit and MongoDB rejects any stage after $out/$merge.
+    func runWritePipeline(db: String, coll: String, pipeline: [BSONDocument],
+                          destination: (database: String, collection: String))
+        async throws -> (elapsedMS: Double, destinationCount: Int64?)
+    func createView(db: String, name: String, viewOn: String, pipeline: [BSONDocument]) async throws
     func sampleDocuments(db: String, coll: String, n: Int) async throws -> [BSONDocument]
     func serverInfo() async throws -> ServerInfo ; func serverStatus() ; func currentOps() ; func killOp(_:)
     func test() async -> TestResult      // CONN-5 classification, phases, ms
     // Read-only enforcement: every mutating func throws MongoError.readOnlyProfile first.
 }
 struct QuerySpec { db, coll: String; filter, projection, sort: BSONDocument?; skip, limit: Int; collation: BSONDocument?; maxTimeMS: Int? }
+// `findCommand` never sends `singleBatch`: the server rejects it on a view whenever limit > 1,
+// and `limit` + a matching `batchSize` already return the page in the first reply.
 struct QueryPage { docs: [BSONDocument]; executionMS: Double; page: PageSpec }
 enum MangoError: LocalizedError { case parse(String, position: Int?), auth(String), network(String),
     timeout, tls(String), permissionDenied(String), readOnlyProfile, server(code: Int?, message: String), cancelled }
+
+// T13 — tab close guard (STATE-9). Content that can hold unsaved work registers here; the
+// workspace asks only the tab actually being closed, so background tabs never answer.
+@MainActor final class TabActionHub {
+    enum CloseGuardOutcome { case close
+                             case confirm(itemName: String, save: () -> Bool) }  // save() -> may close now
+    func registerCloseGuard(for tab: UUID, guard: @escaping () -> CloseGuardOutcome)
+    func hasUnsavedWork(tab: UUID) -> Bool
+}
 
 // T03 — BSON bridge (used by every view; BSONDocument = MongoKitten's Document)
 enum BSONBridge {

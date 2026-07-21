@@ -1,5 +1,8 @@
 import SwiftUI
 
+// The sidebar's full context menus (NAV-4): every level of the tree has one, and every item
+// either performs a real action or is `.disabled` with a truthful `.help()` saying why.
+
 // MARK: - CTX-1 · connection
 
 /// Right-click menu on a sidebar connection row (CTX-1). Every item performs a real action.

@@ -261,7 +261,29 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
         }
     }
 
+    /// CTX-4 / ⌘W. STATE-9: a tab whose content registered a close guard gets the
+    /// "Save changes to …?" dialog before it is removed, and Cancel leaves the tab open.
     func closeTab(id: UUID) {
+        guard tabs.contains(where: { $0.id == id }) else { return }
+        switch tabActions.closeGuardOutcome(for: id) {
+        case .close:
+            removeTab(id: id)
+        case .confirm(let itemName, let save):
+            Task { @MainActor in
+                switch await self.confirms.unsavedChanges(itemName: itemName) {
+                case .save:
+                    if save() { self.removeTab(id: id) }
+                case .discard:
+                    self.removeTab(id: id)
+                case .cancel:
+                    break
+                }
+            }
+        }
+    }
+
+    /// The unconditional removal `closeTab(id:)` and the bulk close commands share.
+    private func removeTab(id: UUID) {
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         tabs.remove(at: index)
         materialisedTabs.remove(id)

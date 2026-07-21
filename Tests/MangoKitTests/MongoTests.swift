@@ -619,6 +619,16 @@ final class MongoCommandBuilderTests: XCTestCase {
         XCTAssertEqual(command["maxTimeMS"] as? Int, 3_000)
     }
 
+    /// `singleBatch` must never be sent: the server rejects it on a view whenever `limit > 1`
+    /// ("Option singleBatch not supported in aggregation"), which would break DOC-1 on every view.
+    func testFindCommandNeverSendsSingleBatch() {
+        for limit in [1, 2, 50] {
+            let command = MongoSession.findCommand(for: QuerySpec(db: "shop", coll: "daily_revenue", limit: limit))
+            XCTAssertNil(command["singleBatch"], "limit \(limit)")
+            XCTAssertEqual(command["batchSize"] as? Int, limit)
+        }
+    }
+
     func testFindCommandOmitsEmptyClauses() {
         let command = MongoSession.findCommand(for: QuerySpec(db: "d", coll: "c", limit: 50))
         XCTAssertNil(command["sort"])
@@ -824,6 +834,16 @@ final class MongoSessionLiveTests: XCTestCase {
         if let view = collections.first(where: { $0.isView }) {
             XCTAssertNil(view.stats)
         }
+    }
+
+    /// DOC-1 on a view. Paging a view is an aggregation server-side, so it rejects several find
+    /// options a collection accepts; this is the live proof that a normal page works.
+    func testFindPagesAViewWithLimitGreaterThanOne() async throws {
+        let page = try await withSession { session in
+            try await session.runQuery(QuerySpec(db: "shop", coll: "daily_revenue", limit: 5))
+        }
+        XCTAssertFalse(page.docs.isEmpty, "the seeded daily_revenue view returns rows")
+        XCTAssertLessThanOrEqual(page.docs.count, 5)
     }
 
     func testPagedFindOverTheLargeCollection() async throws {

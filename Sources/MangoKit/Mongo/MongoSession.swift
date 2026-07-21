@@ -485,7 +485,10 @@ public actor MongoSession {
         if let sort = query.sort, !sort.isEmpty { command["sort"] = sort }
         if query.skip > 0 { command["skip"] = query.skip }
         command["limit"] = query.limit
-        command["singleBatch"] = true
+        // No `singleBatch`: `limit` + a matching `batchSize` already return the whole page in the
+        // first reply, and the server rejects `singleBatch` outright on a view whenever
+        // `limit > 1` ("Option singleBatch not supported in aggregation"), which would break
+        // DOC-1 on every view. `drain` closes any cursor the server still hands back.
         command["batchSize"] = query.limit
         if let collation = query.collation, !collation.isEmpty { command["collation"] = collation }
         if let maxTimeMS = query.maxTimeMS { command["maxTimeMS"] = maxTimeMS }
@@ -599,10 +602,72 @@ public actor MongoSession {
         return try await drain(reply, database: db, limit: n, timeoutMS: nil)
     }
 
+    /// Runs a pipeline whose final stage writes (`$out` / `$merge`), and reports how long it took
+    /// and how many documents the destination holds afterwards (AGG-5).
+    ///
+    /// Separate from ``aggregate(db:coll:pipeline:page:maxTimeMS:)`` because that one appends the
+    /// caller's page window as a trailing `$skip`/`$limit`, and MongoDB rejects any stage after
+    /// `$out`/`$merge`. Nothing is appended here, and no cursor is drained: a write pipeline
+    /// returns an empty first batch.
+    public func runWritePipeline(
+        db: String,
+        coll: String,
+        pipeline: [BSONDocument],
+        destination: (database: String, collection: String)
+    ) async throws -> (elapsedMS: Double, destinationCount: Int64?) {
+        try requireWritable()
+
+        let command: BSONDocument = [
+            "aggregate": coll,
+            "pipeline": Document.array(pipeline),
+            "cursor": [:] as Document,
+        ]
+        let clock = ContinuousClock()
+        let start = clock.now
+        _ = try await run(command, database: db, writable: true, timeoutMS: writePipelineTimeoutMS)
+        let duration = clock.now - start
+
+        let count = try? await run(
+            ["count": destination.collection],
+            database: destination.database,
+            timeoutMS: writePipelineTimeoutMS
+        ).int64(atPath: "n")
+
+        return (
+            Double(duration.components.seconds) * 1_000
+                + Double(duration.components.attoseconds) / 1e15,
+            count ?? nil
+        )
+    }
+
+    /// `create <name> { viewOn, pipeline }` — AGG-5 "Create View…".
+    ///
+    /// Not expressible through ``CreateCollectionOptions``, which has no `viewOn`/`pipeline`.
+    public func createView(
+        db: String,
+        name: String,
+        viewOn: String,
+        pipeline: [BSONDocument]
+    ) async throws {
+        try requireWritable()
+        _ = try await run(
+            [
+                "create": name,
+                "viewOn": viewOn,
+                "pipeline": Document.array(pipeline),
+            ],
+            database: db,
+            writable: true
+        )
+    }
+
+    /// A `$out` over a large collection is a server-side copy and can outlast a socket timeout
+    /// tuned for interactive reads.
+    private var writePipelineTimeoutMS: Int { max(target.socketTimeoutMS, 600_000) }
+
     /// `explain("executionStats")` for a find (EXPLAIN-1).
     public func explain(_ query: QuerySpec) async throws -> BSONDocument {
         var find = Self.findCommand(for: query)
-        find["singleBatch"] = nil
         find["batchSize"] = nil
         return try await run(
             ["explain": find, "verbosity": "executionStats"],
