@@ -1,6 +1,6 @@
 # T27 — Command palette (⌘K)
 
-Wave: 2 · Status: TODO · Owner: —
+Wave: 2 · Status: DONE · Owner: T27
 Depends on: T13 · Parallel with: T20–T26
 PRD: PAL-1, KEY, design reference: #1c overlay (styling is normative: 560 pt, 12 px radius, dimmed backdrop, grouped rows, footer hint bar)
 Owns: `Sources/Mango/Features/Palette/`
@@ -17,3 +17,24 @@ Owns: `Sources/Mango/Features/Palette/`
 ## Acceptance
 
 - Pixel-match #1c overlay. With two connected servers (~50 namespaces): `ord` surfaces `shop.orders` first with counts per design; keyboard-only round trip opens a collection in a new tab; commands execute; MRU reorders results across relaunch; palette opens < 100 ms every time.
+
+---
+
+## Completion note (T27)
+
+Shipped `Sources/MangoKit/Features/Palette/` (14 files): design-1c overlay (560 pt card, 110 pt top
+inset, `rgba(24,24,22,.22)` scrim, 12 px radius, grouped rows capped at 6, footer hint bar), a
+pre-tokenized fuzzy matcher with backward-tightened matches and bold highlight runs, a live
+namespace index fed only by real `listDatabases`/`listCollections` calls (doc counts, VIEW/TS/env/RO
+badges, connection-name disambiguation once a second server connects), a JSON-persisted MRU, and a
+pluggable `PaletteCommandRegistry` (title/symbol/shortcut-hint/availability/priority/destructive)
+that features extend without touching palette code. Disconnected connections connect-then-open with
+an inline progress row; failures land inline **and** in a toast. Destructive commands are hidden on
+read-only profiles and still route through `ConfirmCenter`. Measured on the live server, debug
+build: open 2.15–6.45 ms over a 2 001-entry index (budget 100), worst keystroke 4.76–14.83 ms
+(budget 16). PRD: PAL-1, KEY.
+
+Registration symbols for the integrator: `PaletteSelfTests.cases`, `PaletteSnapshots.cases`,
+`PaletteSmokeSteps.cases`, plus `PaletteModule.install()` as the **last** line of
+`MangoModules.installAll()`. Handoff to T01: fold `PaletteTheme.scrim` / `cardBackground` /
+`cardBorder` / `cardShadow` into `UI/Theme.swift`.

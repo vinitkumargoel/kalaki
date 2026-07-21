@@ -20,6 +20,8 @@ final class IntegrationTests: XCTestCase {
         for expected in [
             "harness", "shell", "models", "mongo",
             "welcome", "connection-manager", "connection-edit", "workspace", "settings",
+            "documents", "table", "json-tree", "document-crud",
+            "overview", "schema", "indexes", "monitoring", "palette",
             "integration",
         ] {
             XCTAssertTrue(areas.contains(expected), "--selftest \(expected) is not registered")
@@ -28,6 +30,8 @@ final class IntegrationTests: XCTestCase {
         let snapshots = Registry.snapshots.map(\.name)
         for prefix in [
             "welcome-", "connection-manager-", "connection-edit-", "workspace-", "settings-",
+            "documents-", "table-", "json-", "tree-", "document-crud-",
+            "overview-", "schema-", "indexes-", "monitoring-", "palette-",
         ] {
             XCTAssertTrue(
                 snapshots.contains { $0.hasPrefix(prefix) },
@@ -36,7 +40,11 @@ final class IntegrationTests: XCTestCase {
         }
 
         let smoke = Registry.smokeSteps.map(\.name)
-        for prefix in ["shell/", "welcome/", "connection-manager/", "workspace/", "settings/"] {
+        for prefix in [
+            "shell/", "welcome/", "connection-manager/", "workspace/", "settings/",
+            "documents/", "table/", "json-tree/", "document-crud/",
+            "overview-", "schema/", "indexes/", "monitoring/", "palette/",
+        ] {
             XCTAssertTrue(
                 smoke.contains { $0.hasPrefix(prefix) },
                 "no \(prefix)* smoke steps are registered"

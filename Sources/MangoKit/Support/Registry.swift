@@ -26,6 +26,15 @@ enum Registry {
             + ConnectionEditSelfTests.cases
             + WorkspaceSelfTests.cases
             + SettingsSelfTests.cases
+            + DocumentsSelfTests.cases
+            + DocumentsTableSelfTests.cases
+            + JSONTreeSelfTests.cases
+            + DocumentEditSelfTests.cases
+            + OverviewSelfTests.cases
+            + SchemaSelfTests.cases
+            + IndexesSelfTests.cases
+            + MonitoringSelfTests.cases
+            + PaletteSelfTests.cases
             + IntegrationSelfTests.cases
     }
 
@@ -39,6 +48,15 @@ enum Registry {
             + ConnectionEditSnapshots.cases
             + WorkspaceSnapshots.cases
             + SettingsSnapshots.cases
+            + DocumentsSnapshots.cases
+            + DocumentsTableSnapshots.cases
+            + JSONTreeSnapshots.cases
+            + DocumentEditSnapshots.cases
+            + OverviewSnapshots.cases
+            + SchemaSnapshots.cases
+            + IndexesSnapshots.cases
+            + MonitoringSnapshots.cases
+            + PaletteSnapshots.cases
     }
 
     /// Everything `MANGO_SMOKE=1 swift run Mango` checks against the booted app.
@@ -52,6 +70,15 @@ enum Registry {
             + ConnectionManagerSmokeSteps.cases
             + WorkspaceSmokeSteps.cases
             + SettingsSmokeSteps.cases
+            + DocumentsSmokeSteps.cases
+            + DocumentsTableSmokeSteps.cases
+            + JSONTreeSmokeSteps.cases
+            + DocumentEditSmokeSteps.cases
+            + OverviewSmokeSteps.cases
+            + SchemaSmokeSteps.cases
+            + IndexesSmokeSteps.cases
+            + MonitoringSmokeSteps.cases
+            + PaletteSmokeSteps.cases
     }
 
     /// Distinct self-test areas, sorted — shown by `--selftest` when an area does not match

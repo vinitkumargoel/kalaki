@@ -94,7 +94,7 @@ struct WorkspaceContentView: View {
             }
 
         case .newCollection(let key):
-            NewCollectionSheet(
+            CreateCollectionSheet(
                 database: key.database,
                 existingNames: existingCollectionNames(key),
                 create: { name, options in

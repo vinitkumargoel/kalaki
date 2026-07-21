@@ -231,6 +231,10 @@ enum Theme {
     static let chipBackground = Color(mangoHex: 0xF1F0EE)
     /// Backdrop behind a sheet.
     static let sheetScrim = Color(mangoHex: 0xDCDAD6)
+    /// Dimmed backdrop behind the command palette card — design 1c `rgba(24,24,22,.22)`.
+    static let paletteScrim = Color(mangoHex: 0x181816, opacity: 0.22)
+    /// Command-palette card surface — design 1c `#FBFAF9`.
+    static let paletteCardBackground = Color(mangoHex: 0xFBFAF9)
 
     // MARK: Borders
 

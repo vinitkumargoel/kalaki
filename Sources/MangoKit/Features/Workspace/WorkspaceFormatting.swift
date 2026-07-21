@@ -29,8 +29,15 @@ enum ShortCount {
 
     /// `1,248,003` — the exact number, for tooltips and confirmation dialogs.
     static func exact(_ value: Int64) -> String {
+        // Fixed three-digit grouping — see `CountResult.displayText`: a document count must read
+        // identically on every machine, so it does not follow the process locale.
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.usesGroupingSeparator = true
+        formatter.groupingSeparator = ","
+        formatter.groupingSize = 3
+        formatter.secondaryGroupingSize = 3
         return formatter.string(from: NSNumber(value: value)) ?? String(value)
     }
 }

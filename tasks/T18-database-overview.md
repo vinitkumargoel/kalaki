@@ -1,6 +1,6 @@
 # T18 — Database overview tab (design 2f)
 
-Wave: 1 · Status: TODO · Owner: —
+Wave: 1 · Status: DONE · Owner: T18
 Depends on: T13 · Parallel with: T14–T17
 PRD: DBOV-1..6, CTX-9, STATE-1/2/4/7, KEY (⌘⇧N)
 Design: #2f — pixel-faithful
@@ -20,3 +20,20 @@ Owns: `Sources/Mango/Features/Overview/`
 ## Acceptance
 
 - Pixel-match #2f incl. hover-row actions. Numbers cross-check `mongosh db.stats()`/`$collStats` exactly (same units). Create a time-series and a capped collection successfully (verify server-side options); drop >10k-doc collection demands typed name; clone shows real progress on a 100k collection and lands with matching counts; sort on every column correct with mixed sizes.
+
+## Completion note (T18)
+
+Shipped in `Sources/MangoKit/Features/Overview/` (8 files) plus `Tests/MangoKitTests/OverviewTests.swift`.
+Header totals are summed from live `$collStats` (storageStats + count) per collection — `MongoSession`
+exposes no `dbStats`, so the self-tests cross-check the sums against a raw `dbStats` command and against
+`mongosh db.stats()` on `shop`. Create / rename / clone / delete-all / drop all run against the server;
+the >10k-doc drop demands a typed name, PROD adds confirmation weight, and read-only profiles are refused
+at the service layer. Verified: 19/19 `overview` self-test cases, 20 snapshot PNGs, 2 smoke steps and the
+`OverviewTests` XCTest suite, all against `mongodb://127.0.0.1:27017`.
+
+Integrator wiring still required in `Support/Registry.swift` (not owned by T18): add
+`OverviewSelfTests.cases`, `OverviewSnapshots.cases`, `OverviewSmokeSteps.cases` and call
+`OverviewModule.install()`. Until then `swift run Mango --selftest overview` reports "no cases match".
+Handoff to T13: `WorkspaceView`'s `.newCollection` sheet should swap `NewCollectionSheet` for
+`CreateCollectionSheet` (identical `(String, CreateCollectionOptions) -> Void` closure) so ⌘⇧N opens the
+full DBOV-4 sheet.

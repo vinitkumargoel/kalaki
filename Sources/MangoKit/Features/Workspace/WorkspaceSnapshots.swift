@@ -424,11 +424,12 @@ enum WorkspaceSnapshots {
 
             SnapshotCase(name: "workspace-sheet-new-collection", size: CGSize(width: 520, height: 360)) {
                 sheetPage {
-                    NewCollectionSheet(
+                    CreateCollectionSheet(
                         database: "shop",
                         existingNames: ["orders"],
                         create: { _, _ in },
-                        cancel: {}
+                        cancel: {},
+                        staticRendering: true
                     )
                 }
             },

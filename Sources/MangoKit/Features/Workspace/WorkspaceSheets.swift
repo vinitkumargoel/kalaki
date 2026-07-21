@@ -154,103 +154,6 @@ struct CreateDatabaseSheet: View {
     }
 }
 
-// MARK: - CTX-2 · New Collection…
-
-/// Create Collection (CTX-2 / ⌘⇧N). Capped and time-series options are the ones `create`
-/// accepts without an enterprise feature.
-struct NewCollectionSheet: View {
-
-    let database: String
-    let existingNames: [String]
-    let create: (String, CreateCollectionOptions) -> Void
-    let cancel: () -> Void
-
-    @State private var name = ""
-    @State private var capped = false
-    @State private var cappedSizeMB = "16"
-    @State private var cappedMaxDocuments = ""
-    @State private var timeSeries = false
-    @State private var timeField = ""
-    @State private var metaField = ""
-
-    private var nameError: String? {
-        if let error = MongoNameRules.collectionError(name) { return error }
-        if existingNames.contains(name.trimmingCharacters(in: .whitespaces)) {
-            return "A collection with that name already exists in \(database)."
-        }
-        return nil
-    }
-
-    private var optionError: String? {
-        if capped, Int(cappedSizeMB) == nil || (Int(cappedSizeMB) ?? 0) <= 0 {
-            return "Capped size must be a positive number of megabytes."
-        }
-        if timeSeries, timeField.trimmingCharacters(in: .whitespaces).isEmpty {
-            return "A time-series collection needs a time field."
-        }
-        return nil
-    }
-
-    var body: some View {
-        WorkspaceSheetFrame(
-            title: "New collection in \(database)",
-            subtitle: nil,
-            confirmTitle: "Create Collection",
-            confirmEnabled: nameError == nil && optionError == nil,
-            confirm: { create(name.trimmingCharacters(in: .whitespaces), options()) },
-            cancel: cancel
-        ) {
-            FormRow(label: "Name") {
-                TextField("events", text: $name).mangoField()
-            }
-            ValidationLine(message: name.isEmpty ? nil : nameError)
-
-            Toggle("Capped collection", isOn: $capped)
-                .font(Theme.control)
-                .disabled(timeSeries)
-                .help("A fixed-size collection that overwrites its oldest documents")
-            if capped {
-                FormRow(label: "Size (MB)") {
-                    TextField("16", text: $cappedSizeMB).mangoField().frame(width: 120)
-                }
-                FormRow(label: "Max documents") {
-                    TextField("optional", text: $cappedMaxDocuments).mangoField().frame(width: 120)
-                }
-            }
-
-            Toggle("Time-series collection", isOn: $timeSeries)
-                .font(Theme.control)
-                .disabled(capped)
-                .help("Optimised storage for measurements recorded over time")
-            if timeSeries {
-                FormRow(label: "Time field") {
-                    TextField("timestamp", text: $timeField).mangoField()
-                }
-                FormRow(label: "Meta field") {
-                    TextField("optional", text: $metaField).mangoField()
-                }
-            }
-
-            ValidationLine(message: optionError)
-        }
-    }
-
-    private func options() -> CreateCollectionOptions {
-        var options = CreateCollectionOptions()
-        if capped {
-            options.capped = true
-            options.cappedSizeBytes = Int64(Int(cappedSizeMB) ?? 16) * 1_048_576
-            if let maximum = Int64(cappedMaxDocuments) { options.cappedMaxDocuments = maximum }
-        }
-        if timeSeries {
-            options.timeSeriesField = timeField.trimmingCharacters(in: .whitespaces)
-            let meta = metaField.trimmingCharacters(in: .whitespaces)
-            if !meta.isEmpty { options.timeSeriesMetaField = meta }
-        }
-        return options
-    }
-}
-
 // MARK: - CTX-3 · Rename…
 
 struct RenameCollectionSheet: View {
@@ -373,5 +276,5 @@ struct CloneCollectionSheet: View {
 }
 
 #Preview("New collection") {
-    NewCollectionSheet(database: "shop", existingNames: ["orders"], create: { _, _ in }, cancel: {})
+    CreateCollectionSheet(database: "shop", existingNames: ["orders"], create: { _, _ in }, cancel: {})
 }

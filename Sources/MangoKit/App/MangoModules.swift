@@ -24,6 +24,19 @@ enum MangoModules {
         ConnectionManagerModule.install()
         WorkspaceModule.install()
 
+        // Tab content (wave "Data"). Documents first: the CRUD module deliberately re-registers
+        // the `.documents` tab provider with the editing host wrapped around it, and later
+        // registrations replace earlier ones.
+        DocumentsModule.install()
+        DocumentsTableModule.install()
+        DocumentJSONModule.install()
+        DocumentTreeModule.install()
+        DocumentCRUDModule.install()
+        OverviewModule.install()
+        SchemaModule.install()
+        IndexesModule.install()
+        MonitoringModule.install()
+
         // Settings (T26): registers ⌘, and applies SET-6 / SET-8 before anything can log or crash.
         MangoSettingsWindow.install()
 
@@ -31,6 +44,10 @@ enum MangoModules {
         // use to open the edit sheet. The sheet itself is hosted by `.connectionEditSheet()` on
         // each window root.
         installConnectionEditor()
+
+        // Command palette (T27) must be last: it re-wraps every scene root in `.paletteHost`,
+        // so it has to see the final window content registrations.
+        PaletteModule.install()
     }
 
     /// Routes `ConnectionEditorRequest`s into `ConnectionEditorPresenter`, and points the

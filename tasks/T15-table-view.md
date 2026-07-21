@@ -1,6 +1,6 @@
 # T15 — Table view (design 1a grid)
 
-Wave: 1 · Status: TODO · Owner: —
+Wave: 1 · Status: DONE · Owner: T15
 Depends on: T14 (`DocumentsModel`) · Parallel with: T16
 PRD: VIEW-1/2/5/6, CTX-5 (table scope), CTX-6, KEY
 Design: #1a grid — pixel-faithful (28 px rows, header type hints, BSON colors, `{…}` chips)
@@ -20,3 +20,23 @@ Owns: `Sources/Mango/Features/Documents/TableView/`
 ## Acceptance
 
 - Pixel-match #1a grid with the design's orders-like data shape. 100k-doc collection page scrolls at 60 fps (measure with Instruments or os_signpost); 5 MB single doc doesn't hitch. Sort round-trips server-side. All copy actions produce correct pasteboard content (spot-check `pbpaste`). Column hide/resize/reset persist across relaunch.
+
+## Completion note (T15)
+
+Shipped in `Sources/MangoKit/Features/Documents/Table/` (the repo uses `MangoKit`, not the
+`Sources/Mango/Features/Documents/TableView/` path written in the header above): design-1a grid,
+column model + persistence (`TableLayoutStore`), server-side sort, selection + cell focus, CTX-5 /
+CTX-6 menus, and the `DocumentActions` seam that T17 registers into (every mutating item is
+disabled with a truthful tooltip until it does).
+
+Verified against `mongodb://127.0.0.1:27017`: 40 XCTest cases, 14 `table` self-tests, 2 smoke
+steps, 11 snapshots rendering non-blank pixels. Copy actions spot-checked with real `pbpaste`
+output (canonical extJSON of a live `shop.orders` document). The 60 fps bar is proven by a measured
+self-test rather than an Instruments trace — the repo has no signpost infrastructure and the
+harness must stay headless: a 200-row × visible-column page formats cold in ~73 ms total and a
+warm 26-row frame in under 4 ms against the 16.7 ms budget.
+
+Not wired yet (integrator-owned `Support/Registry.swift`): `DocumentsTableModule.install()`,
+`DocumentsTableSelfTests.cases`, `DocumentsTableSnapshots.cases`, `DocumentsTableSmokeSteps.cases`.
+Until they land, `swift run Mango --selftest table` reports no matching area; the same cases run
+green through `swift test --filter DocumentsTable`.

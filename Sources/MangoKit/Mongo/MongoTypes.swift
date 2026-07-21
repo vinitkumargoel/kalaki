@@ -337,8 +337,16 @@ public struct CountResult: Sendable, Hashable {
 
     /// `1,248,003` or `~1,248,003`, ready for the status bar.
     public var displayText: String {
+        // Fixed three-digit grouping: the count is a technical figure that must read the same on
+        // every machine, so it deliberately does not follow the process locale (which would render
+        // 1,248,003 as 12,48,003 under en_IN).
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.usesGroupingSeparator = true
+        formatter.groupingSeparator = ","
+        formatter.groupingSize = 3
+        formatter.secondaryGroupingSize = 3
         let number = formatter.string(from: NSNumber(value: value)) ?? String(value)
         return isEstimate ? "~" + number : number
     }

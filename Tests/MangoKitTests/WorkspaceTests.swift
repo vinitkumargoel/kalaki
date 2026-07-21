@@ -275,6 +275,9 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testClickingASidebarRowOpensItsNaturalTab() {
+        // Which kinds a sidebar row can open depends on what has registered tab content, so pin
+        // it: install every module rather than depending on whichever test class ran first.
+        MangoModules.installAll()
         let harness = makeHarness([profile("dev")])
         defer { discard(harness) }
         guard let profile = harness.profiles.profiles.first else { return XCTFail("no profile") }
@@ -289,9 +292,10 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(model.sidebar.selection, .collection(key, "orders"), "selection follows the tab")
         XCTAssertEqual(model.breadcrumb, ["shop", "orders"])
 
-        // Monitoring has no content module here, so a connection row opens nothing.
+        // A connection row opens Monitoring, which registers its tab content in `installAll()`.
         model.openTab(for: .connection(profile.id))
-        XCTAssertEqual(model.tabs.count, 2)
+        XCTAssertEqual(model.activeTab?.kind, .monitoring, "a connection opens Monitoring")
+        XCTAssertEqual(model.tabs.count, 3)
     }
 
     // MARK: - Chrome (SHELL-1/SHELL-3, STATE-6)

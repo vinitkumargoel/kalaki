@@ -1,6 +1,6 @@
 # T14 — Query bar, execution, pagination, history (design 1a)
 
-Wave: 1 · Status: TODO · Owner: —
+Wave: 1 · Status: DONE · Owner: T14
 Depends on: T13 · Parallel with: T15/T16 once `DocumentsModel` shape is committed (commit it first)
 PRD: QRY-1..7, VIEW-1, STATE-2/3, CTX-7, KEY
 Design: #1a query bar row + view-switcher row — pixel-faithful
@@ -20,3 +20,21 @@ Owns: `Sources/Mango/Features/Documents/` (model + bar; T15/T16 add views here �
 ## Acceptance
 
 - Pixel-match #1a bar rows. Against Docker seed: relaxed filters with ObjectId()/ISODate() work; parse errors position correctly; long query (e.g. `$where` sleep or huge unindexed regex) shows running state, cancel actually cancels (verify with currentOp); pagination walks a 100k-doc collection smoothly; history/saved persist across relaunch; every CTX-7 item works.
+
+## Completion note (T14)
+
+Shipped in `Sources/MangoKit/Features/Documents/QueryBar/`: `DocumentsModel` (the published
+page/count/phase/viewMode/selection/column contract T15/T16/T17 consume, plus
+`DocumentResultViewRegistry` for them to register into), `QueryDraft` validation, the
+NSTextView-backed highlighted editor, options panel, results header with paging, ⌘Y history
+popover and the CTX-7 menu, all driven by T03's `MongoSession` against the live 1.2 M-doc
+`shop.orders`.
+
+Verified: `swift run Mango --selftest documents` → 18/18 PASS (cancel is proven with
+`$currentOp` before/after); `swift test --filter Documents…` → 59/59 PASS; 18 snapshots render
+non-blank; `MANGO_SMOKE=1 swift run Mango` → both documents steps OK. Cancellation needed a
+second short-lived connection — `killOp` on the tab's own session queues behind the scan it is
+meant to stop.
+
+Not wired by me (ORCHESTRATION §4): `DocumentsModule.install()`, `DocumentsSelfTests.cases`,
+`DocumentsSnapshots.cases`, `DocumentsSmokeSteps.cases`.

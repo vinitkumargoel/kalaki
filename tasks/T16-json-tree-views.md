@@ -1,6 +1,6 @@
 # T16 — JSON & Tree result views
 
-Wave: 1 · Status: TODO · Owner: —
+Wave: 1 · Status: DONE · Owner: T16
 Depends on: T14 (`DocumentsModel`) · Parallel with: T15
 PRD: VIEW-1/3/4/5/6, CTX-5 (json/tree scope), KEY (⌘F)
 Design: BSON colors + density tokens; Tree reference = #1b right inspector outline
@@ -24,3 +24,18 @@ Both views read the same `DocumentsModel.page` and selection so switching ⌘1�
 ## Acceptance
 
 - Switcher round-trips selection across Table/JSON/Tree. Deeply nested 6-level doc navigates by keyboard; 5 MB doc stays responsive behind the chunk gate. Find bar matches and steps correctly incl. regex-special characters typed literally. Copy Field Path yields `customer.address.geo[1]`-style paths verified against a seeded doc.
+
+## Completion note (T16)
+
+Shipped `Features/Documents/JSON/` (bounded syntax renderer + blocks + VIEW-6 chunk gate + ⌘F find bar
++ CTX-5 menu data + copy actions + field paths) and `Features/Documents/Tree/` (lazy outline model,
+row view, keyboard navigation incl. ⌥→ deep expand capped by SET-4). Covers VIEW-1/3/4/5/6, CTX-5
+(json/tree scope), KEY ⌘F, CONN-8 read-only. Verified live on `mongodb://127.0.0.1:27017`:
+54 XCTest cases, 15 `json-tree` self-tests, 2 smoke steps, 20 snapshots — all green
+(`playground.monster` 5 MB previews in ~5 ms behind the gate, `deep_nesting` walks 41 levels by
+keyboard, `items[1].sku` / `customer.address.city` paths verified against seeded `shop.orders`).
+Registration is **not** wired: the integrator must add `JSONTreeSelfTests.cases`,
+`JSONTreeSnapshots.cases`, `JSONTreeSmokeSteps.cases` to `Support/Registry.swift` and
+`DocumentJSONModule.install()` / `DocumentTreeModule.install()` to `MangoModules.installAll()`;
+until then `swift run Mango --selftest json-tree` exits 1 with "no cases match" and the harness
+runners in `Tests/MangoKitTests/JSONTreeTests.swift` (`JSONTreeHarnessTests`) run the same lists.
