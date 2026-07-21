@@ -21,6 +21,30 @@ enum TestEnv {
     /// Scratch database name for an area's mutation tests.
     static func scratchName(_ area: String) -> String { DevServers.scratchDatabase(forTask: area) }
 
+    // MARK: - Heavy suites
+
+    /// Gate for suites whose cost is measured in minutes rather than milliseconds: the resilience
+    /// drills start, freeze and `kill -9` a real mongod per test, and the performance budgets page
+    /// through the 1.2M-document `shop.orders` and spawn the built binary several times over.
+    ///
+    /// They are real tests and they must keep passing, but paying for them on every `swift test`
+    /// makes the edit → test loop unusable, so they are opt-in:
+    ///
+    ///     Scripts/test.sh          # fast suites only (the default loop)
+    ///     Scripts/test.sh heavy    # resilience + performance
+    ///     Scripts/test.sh all      # everything
+    ///
+    /// Equivalent to `MANGO_HEAVY_TESTS=1 swift test --filter <Suite>`.
+    static func skipUnlessHeavySuitesEnabled(_ suite: String) throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["MANGO_HEAVY_TESTS"] == "1",
+            """
+            \(suite) is a heavy suite and is skipped by default. \
+            Run it with `MANGO_HEAVY_TESTS=1 swift test --filter \(suite)` or `Scripts/test.sh heavy`.
+            """
+        )
+    }
+
     // MARK: - Connections
 
     /// Opens a connection to `database` on the live dev server, runs `body`, then always

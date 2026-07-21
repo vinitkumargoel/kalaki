@@ -945,6 +945,10 @@ final class ImportExportSelfTestSuite: XCTestCase {
     }
 
     func testEverySelfTestPassesAgainstTheLiveServer() async throws {
+        // Duplicates `swift run Mango --selftest importexport`, which the release gate runs.
+        // Streaming 50k documents through import and export twice costs ~120 s — by far the most
+        // expensive test in the package — so it is opt-in rather than part of the edit loop.
+        try TestEnv.skipUnlessHeavySuitesEnabled("ImportExport self-test suite")
         let log = Log()
         // `MANGO_SELFTEST_CASE=roundtrip swift test --filter ImportExportSelfTestSuite` runs the
         // matching cases only, so a 90-second case can be iterated on without the other twenty.

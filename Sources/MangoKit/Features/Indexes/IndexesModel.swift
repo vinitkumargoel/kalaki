@@ -233,12 +233,18 @@ final class IndexesModel: ObservableObject, TabActions {
     /// Watches `$currentOp` for a build running on this namespace so the sheet can show real
     /// elapsed time. `currentOp` needs a privileged user; when it is not permitted the generic
     /// "Creating index…" line stands rather than a fabricated percentage.
+    ///
+    /// The interval is ``MonitoringPolling/minimumInterval`` — PRD §4 forbids any polling loop
+    /// that reaches the server more often than every 2 s, and `$currentOp` is a real command
+    /// against the admin database.
     private func startBuildMonitor() {
         buildMonitor?.cancel()
         let namespace = self.namespace
         buildMonitor = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 900_000_000)
+                try? await Task.sleep(
+                    nanoseconds: UInt64(MonitoringPolling.minimumInterval * 1_000_000_000)
+                )
                 guard !Task.isCancelled, let self else { return }
                 guard let ops = try? await session.currentOps() else { return }
                 guard !Task.isCancelled else { return }

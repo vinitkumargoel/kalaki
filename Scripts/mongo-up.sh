@@ -46,17 +46,50 @@ case "${1:-standalone}" in
     echo "   uri: mongodb://127.0.0.1:27018,127.0.0.1:27019,127.0.0.1:27020/?replicaSet=rs0"
     ;;
   auth)
-    echo "==> auth server"
-    start_one authsrv 27021
+    # Auth MUST end up enforced: the CONN-5 classification tests assert that an
+    # unauthenticated connection is rejected. Leaving this server open makes every one of
+    # those tests fail — two of them only after a 30 s / 40 s timeout — so this branch
+    # provisions users on a temporary open instance and then always restarts with --auth.
+    echo "==> auth server (enforced)"
+    stop_auth() { pkill -f "dbpath ${ROOT}/data/authsrv" >/dev/null 2>&1 || true; sleep 1; }
+
+    stop_auth
+    mkdir -p "$ROOT/data/authsrv"
+    "$MONGOD" --dbpath "$ROOT/data/authsrv" --port 27021 --bind_ip 127.0.0.1 \
+              --logpath "$ROOT/logs/authsrv-provision.log" --fork >/dev/null
     mongosh --quiet --port 27021 --eval '
       const admin = db.getSiblingDB("admin");
       if (admin.getUser("mango") === null) {
         admin.createUser({user:"mango", pwd:"mango-pw", roles:[{role:"root", db:"admin"}]});
+        print("   created mango/mango-pw (root)");
+      }
+      if (admin.getUser("reader") === null) {
         admin.createUser({user:"reader", pwd:"reader-pw", roles:[{role:"read", db:"shop"}]});
-        print("   users created: mango/mango-pw (root), reader/reader-pw (read shop)");
-      } else { print("   users already exist"); }'
-    echo "   restart with --auth to enforce:"
-    echo "   pkill -f 'port 27021'; mongod --dbpath ~/.mango-dev/data/authsrv --port 27021 --auth --fork --logpath ~/.mango-dev/logs/authsrv.log"
+        print("   created reader/reader-pw (read on shop)");
+      }
+      // The auth instance is a permissions fixture, not a data fixture: tests assert it
+      // carries no seed data. Clear anything a previous run left behind.
+      ["shop","analytics","logs","playground"].forEach(function (n) {
+        const d = db.getSiblingDB(n);
+        if (d.getCollectionNames().length > 0) { d.dropDatabase(); print("   cleared stray " + n); }
+      });'
+    stop_auth
+
+    "$MONGOD" --dbpath "$ROOT/data/authsrv" --port 27021 --bind_ip 127.0.0.1 \
+              --logpath "$ROOT/logs/authsrv.log" --auth --fork >/dev/null
+    sleep 1
+
+    # Prove enforcement rather than assuming it — this is the check whose absence broke the suite.
+    if mongosh --quiet --port 27021 --eval 'db.getSiblingDB("shop").orders.countDocuments({})' >/dev/null 2>&1; then
+      echo "   ERROR: 27021 still accepts unauthenticated reads — auth is NOT enforced" >&2
+      exit 1
+    fi
+    if ! mongosh "mongodb://mango:mango-pw@127.0.0.1:27021/?authSource=admin" --quiet \
+                 --eval 'db.adminCommand({hello:1}).ok' >/dev/null 2>&1; then
+      echo "   ERROR: 27021 rejects the mango root user" >&2
+      exit 1
+    fi
+    echo "   authsrv up on 127.0.0.1:27021 — auth enforced (verified both ways)"
     ;;
   status)
     for p in 27017 27018 27019 27020 27021; do

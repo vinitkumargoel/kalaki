@@ -472,6 +472,9 @@ final class OverviewTests: XCTestCase {
     // runners. They are the evidence that the area's harness contribution is green.
 
     func testOverviewSelfTestSuitePassesAgainstTheLiveServer() async throws {
+        // Duplicates `swift run Mango --selftest overview`; fans out dbStats/collStats across
+        // every seeded database, so it is opt-in. See TestEnv.skipUnlessHeavySuitesEnabled.
+        try TestEnv.skipUnlessHeavySuitesEnabled("Overview self-test suite")
         var lines: [String] = []
         let report = await SelfTestRunner.run(
             OverviewSelfTests.cases,

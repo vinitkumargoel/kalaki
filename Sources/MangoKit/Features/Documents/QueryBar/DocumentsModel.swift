@@ -181,7 +181,14 @@ final class DocumentsModel: ObservableObject, TabActions {
     @Published private(set) var spec: QuerySpec
 
     /// The current page of documents. `nil` until the first run finishes.
-    @Published private(set) var page: QueryPage?
+    ///
+    /// Setting it drops the memoised column union — see ``columns``.
+    @Published private(set) var page: QueryPage? {
+        didSet { cachedColumns = nil }
+    }
+
+    /// Memoised result of ``columns``. Rebuilt lazily, once per page.
+    private var cachedColumns: [DocumentColumn]?
 
     /// Total matching documents, fired separately from the page so a slow count never delays
     /// the first render (QRY-4).
@@ -636,7 +643,19 @@ final class DocumentsModel: ObservableObject, TabActions {
     }
 
     /// Columns for the current page: `_id` first, then by first appearance (VIEW-2).
-    var columns: [DocumentColumn] { DocumentsModel.columns(for: documents) }
+    ///
+    /// Memoised per page. The derivation walks every field of every document on the page — on a
+    /// 200 × 200 page that is 40 000 `Primitive` reads — and SwiftUI reads this property on
+    /// every body evaluation of the table, i.e. on every scroll frame. Recomputing it there cost
+    /// ~110 ms per frame (measured, `PerformanceTests.testTableScrollFrameBudget`), which is
+    /// seven times the 60 fps budget on its own. The cache is dropped whenever ``page`` changes,
+    /// which is the only thing the union depends on.
+    var columns: [DocumentColumn] {
+        if let cachedColumns { return cachedColumns }
+        let built = DocumentsModel.columns(for: documents)
+        cachedColumns = built
+        return built
+    }
 
     /// The column derivation, exposed statically so it is unit-testable without a session.
     static func columns(for documents: [BSONDocument]) -> [DocumentColumn] {

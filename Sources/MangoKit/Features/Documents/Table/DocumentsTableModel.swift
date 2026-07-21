@@ -136,15 +136,45 @@ final class DocumentsTableModel: ObservableObject {
 
     // MARK: - Columns (VIEW-2 / CTX-6)
 
-    /// Every column on the page, in the user's order, hidden ones included.
-    var orderedColumns: [DocumentColumn] {
-        TableColumnLayout.apply(order: order, to: model.columns)
+    /// Memoised ``orderedColumns`` / ``visibleColumns``, keyed by everything they depend on.
+    ///
+    /// Both are read once per body evaluation of `DocumentsTableView`, i.e. once per scroll
+    /// frame, so neither may do work proportional to the page.
+    private struct ColumnCache {
+        let pageColumns: [DocumentColumn]
+        let order: [String]
+        let hidden: Set<String>
+        let ordered: [DocumentColumn]
+        let visible: [DocumentColumn]
     }
 
-    /// The columns actually drawn.
-    var visibleColumns: [DocumentColumn] {
-        orderedColumns.filter { !model.hiddenColumns.contains($0.field) }
+    private var columnCache: ColumnCache?
+
+    private var columns: ColumnCache {
+        let pageColumns = model.columns
+        if let columnCache,
+           columnCache.order == order,
+           columnCache.hidden == model.hiddenColumns,
+           columnCache.pageColumns == pageColumns {
+            return columnCache
+        }
+        let ordered = TableColumnLayout.apply(order: order, to: pageColumns)
+        let built = ColumnCache(
+            pageColumns: pageColumns,
+            order: order,
+            hidden: model.hiddenColumns,
+            ordered: ordered,
+            visible: ordered.filter { !model.hiddenColumns.contains($0.field) }
+        )
+        columnCache = built
+        return built
     }
+
+    /// Every column on the page, in the user's order, hidden ones included.
+    var orderedColumns: [DocumentColumn] { columns.ordered }
+
+    /// The columns actually drawn.
+    var visibleColumns: [DocumentColumn] { columns.visible }
 
     /// The columns behind **Show Hidden ▸**.
     var hiddenColumns: [DocumentColumn] {

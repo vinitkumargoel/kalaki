@@ -115,6 +115,10 @@ final class HarnessTests: XCTestCase {
 
     @MainActor
     func testWriteAllRendersEveryRegisteredSnapshot() throws {
+        // Duplicates `swift run Mango --snapshot`, which the release gate runs: rendering every
+        // registered snapshot through ImageRenderer costs ~12 s. The cheap harness tests above
+        // still prove the renderer produces non-blank output on every run.
+        try TestEnv.skipUnlessHeavySuitesEnabled("full snapshot render")
         try TestEnv.withTemporaryDirectory { directory in
             let result = SnapshotRunner.writeAll(Registry.snapshots, to: directory, emit: { _ in })
             XCTAssertTrue(result.failures.isEmpty, "snapshot failures: \(result.failures)")

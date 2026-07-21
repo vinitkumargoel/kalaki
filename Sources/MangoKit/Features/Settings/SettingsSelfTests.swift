@@ -14,9 +14,10 @@ final class InMemoryDefaults: UserDefaults {
 
     private var values: [String: Any] = [:]
 
-    convenience init() {
-        self.init(suiteName: nil)!
-    }
+    // No initializer is declared: the class adds no stored requirements beyond `values`, which has
+    // a default, so `UserDefaults`' designated initializers are inherited and `InMemoryDefaults()`
+    // resolves to `UserDefaults.init()`. Declaring a convenience init here would have forced an
+    // `init(suiteName:)!` unwrap, which NFR-5 bans in shipped code.
 
     override func object(forKey defaultName: String) -> Any? { values[defaultName] }
 

@@ -195,8 +195,20 @@ final class TableCellCache {
 
     private var entries: [Slot: TableCellRender] = [:]
 
+    /// One row's fields, keyed, built on the row's first cell miss.
+    ///
+    /// `BSONDocument`'s subscript is a linear walk of the document's field headers, so asking a
+    /// 200-field document for 14 different fields costs 14 walks. On a vertical fling a whole
+    /// band of rows misses the cache at once and those walks were the remaining frame spike
+    /// (measured: worst scroll frame 58.8 ms). Scanning each row once and serving every field
+    /// of it from the resulting dictionary turns that into one walk per row.
+    private var rowFields: [Int: [String: Primitive]] = [:]
+
     /// Called when the page or the SET-4 display rules change.
-    func invalidate() { entries.removeAll(keepingCapacity: true) }
+    func invalidate() {
+        entries.removeAll(keepingCapacity: true)
+        rowFields.removeAll(keepingCapacity: true)
+    }
 
     var count: Int { entries.count }
 
@@ -208,8 +220,24 @@ final class TableCellCache {
     ) -> TableCellRender {
         let slot = Slot(row: row, field: field)
         if let cached = entries[slot] { return cached }
-        let rendered = TableCellFormatter.render(document[field], settings: settings)
+        let rendered = TableCellFormatter.render(
+            fields(row: row, document: document)[field],
+            settings: settings
+        )
         entries[slot] = rendered
         return rendered
+    }
+
+    /// The row's fields, scanned once. Duplicate keys (legal in BSON, rare in practice) keep the
+    /// first occurrence, which is what `BSONDocument`'s own subscript returns.
+    private func fields(row: Int, document: BSONDocument) -> [String: Primitive] {
+        if let cached = rowFields[row] { return cached }
+        var built: [String: Primitive] = [:]
+        built.reserveCapacity(document.count)
+        for pair in document.pairs where built[pair.key] == nil {
+            built[pair.key] = pair.value
+        }
+        rowFields[row] = built
+        return built
     }
 }

@@ -672,6 +672,9 @@ final class DocumentEditLiveSelfTestTests: XCTestCase {
     }
 
     func testEverySelfTestPassesAgainstTheLiveServer() async throws {
+        // Duplicates `swift run Mango --selftest documentedit`; each case round-trips real
+        // writes through a scratch database, so it is opt-in rather than part of the edit loop.
+        try TestEnv.skipUnlessHeavySuitesEnabled("DocumentEdit self-test suite")
         let log = Log()
         let report = await SelfTestRunner.run(
             DocumentEditSelfTests.cases,

@@ -656,7 +656,10 @@ final class AggregationIntegrationTests: XCTestCase {
 /// `Support/Registry.swift` (integrator-owned) has not yet been wired up.
 final class AggregationSelfTestSuite: XCTestCase {
 
-    func testAllAggregationSelfTestsPass() async {
+    func testAllAggregationSelfTestsPass() async throws {
+        // Duplicates `swift run Mango --selftest aggregation`; every case runs real pipelines
+        // over the 1.2M-document orders collection, so it is opt-in.
+        try TestEnv.skipUnlessHeavySuitesEnabled("Aggregation self-test suite")
         var lines: [String] = []
         let report = await SelfTestRunner.run(
             AggregationSelfTests.cases,

@@ -43,6 +43,7 @@ enum Registry {
             + IntegrationSelfTests.cases
             + InteractionAuditSelfTests.cases
             + StateAuditSelfTests.cases
+            + ResilienceSelfTests.cases
     }
 
     /// Everything `swift run Mango --snapshot <dir>` renders.

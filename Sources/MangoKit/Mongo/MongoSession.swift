@@ -153,6 +153,13 @@ public actor MongoSession {
     }
 
     private func teardownCluster() async {
+        // Let any in-flight `killCursors` land first. Closing a tab and disconnecting in the same
+        // breath otherwise pulls the socket out from under the kill and strands the cursor on the
+        // server until its session times out.
+        let kills = Array(outstandingCursorKills.values)
+        outstandingCursorKills.removeAll()
+        for kill in kills { await kill.value }
+
         if let cluster {
             await cluster.disconnect()
         }
@@ -223,7 +230,11 @@ public actor MongoSession {
         if Task.isCancelled { throw MangoError.cancelled }
         let pool = try await requirePool()
         do {
-            let connection = try await pool.next(for: writable ? .writable : .basic)
+            let connection = try await Self.nextConnection(
+                from: pool,
+                writable: writable,
+                timeoutMS: timeoutMS ?? target.socketTimeoutMS
+            )
             return try await Self.execute(
                 command,
                 database: database,
@@ -234,6 +245,25 @@ public actor MongoSession {
             let mango = MongoErrorClassifier.classify(error)
             if mango.indicatesLostConnection { noteConnectionLost(mango) }
             throw mango
+        }
+    }
+
+    /// Checks out a connection from the pool **under Mango's own deadline**.
+    ///
+    /// This is not belt-and-braces. `MongoConnectionPool.next(for:)` runs the driver's own
+    /// discovery: when the host stops answering without closing the socket — a sleeping laptop,
+    /// a paused VM, a `SIGSTOP`ed mongod — it waits for MongoKitten's internal rediscovery
+    /// timeout, measured at ~40 s on the dev server, no matter what `socketTimeoutMS` the profile
+    /// asks for. Only ``execute(_:database:on:timeoutMS:)`` used to be inside a deadline, so the
+    /// checkout that precedes it could blow the budget by twenty times and leave the UI spinning
+    /// with a Cancel button that could not take effect.
+    static func nextConnection(
+        from pool: MongoConnectionPool,
+        writable: Bool,
+        timeoutMS: Int?
+    ) async throws -> MongoConnection {
+        try await withDeadline(milliseconds: timeoutMS) {
+            try await pool.next(for: writable ? .writable : .basic)
         }
     }
 
@@ -327,6 +357,12 @@ public actor MongoSession {
 
     /// Pulls documents out of a `{cursor: {…}}` reply, issuing `getMore` until `limit` is
     /// reached, then killing the cursor so nothing is orphaned server-side (NFR-3).
+    ///
+    /// The kill runs on **every** exit path, including cancellation and a mid-drain server error.
+    /// Doing it only on the happy path leaks one server-side cursor per cancelled query — measured
+    /// against the dev server, `serverStatus().metrics.cursor.open.total` went up by exactly one
+    /// for each query the user stopped, and those cursors then sat there until the ten-minute
+    /// server-side timeout reaped them.
     private func drain(
         _ reply: BSONDocument,
         database: String,
@@ -341,32 +377,69 @@ public actor MongoSession {
         var cursorID = cursor.int64(atPath: "id") ?? 0
         let namespace = cursor.string(atPath: "ns") ?? ""
         let collection = namespace.split(separator: ".", maxSplits: 1).last.map(String.init) ?? ""
+        // Captured now, not read again at kill time: a tab that is closed and its connection
+        // disconnected in the same breath would otherwise find `cluster` already nil and skip the
+        // kill, stranding the cursor until the server's own session timeout.
+        let pool = cluster
 
-        while cursorID != 0, limit == nil || documents.count < (limit ?? 0) {
-            if Task.isCancelled { throw MangoError.cancelled }
-            var getMore: BSONDocument = ["getMore": Int(cursorID), "collection": collection]
-            if let limit { getMore["batchSize"] = limit - documents.count }
-            let next = try await run(getMore, database: database, timeoutMS: timeoutMS)
-            guard let nextCursor = next["cursor"] as? Document else { break }
-            let batch = (nextCursor["nextBatch"] as? Document)?.values.compactMap { $0 as? Document } ?? []
-            documents.append(contentsOf: batch)
-            cursorID = nextCursor.int64(atPath: "id") ?? 0
-            if batch.isEmpty { break }
+        do {
+            while cursorID != 0, limit == nil || documents.count < (limit ?? 0) {
+                if Task.isCancelled { throw MangoError.cancelled }
+                var getMore: BSONDocument = ["getMore": Int(cursorID), "collection": collection]
+                if let limit { getMore["batchSize"] = limit - documents.count }
+                let next = try await run(getMore, database: database, timeoutMS: timeoutMS)
+                guard let nextCursor = next["cursor"] as? Document else { break }
+                let batch = (nextCursor["nextBatch"] as? Document)?.values.compactMap { $0 as? Document } ?? []
+                documents.append(contentsOf: batch)
+                cursorID = nextCursor.int64(atPath: "id") ?? 0
+                if batch.isEmpty { break }
+            }
+        } catch {
+            await killCursor(cursorID, collection: collection, database: database, pool: pool)
+            throw error
         }
 
-        if cursorID != 0 {
-            _ = try? await run(
-                ["killCursors": collection, "cursors": Document.array([Int(cursorID)])],
-                database: database,
-                timeoutMS: 2_000
-            )
-        }
+        await killCursor(cursorID, collection: collection, database: database, pool: pool)
 
         if let limit, documents.count > limit {
             documents = Array(documents.prefix(limit))
         }
         return documents
     }
+
+    /// Closes one server-side cursor, best effort.
+    ///
+    /// Deliberately does **not** go through ``run(_:database:writable:timeoutMS:)``: that path
+    /// throws ``MangoError/cancelled`` the moment the surrounding task is cancelled, which is
+    /// precisely the case where the cursor most needs killing. The command is issued from a
+    /// detached task, which inherits no cancellation, so a user pressing Stop still releases the
+    /// server's resources. A failure here is not reportable — the query the user cared about has
+    /// already ended — and the server reaps unkilled cursors on its own timeout anyway.
+    private func killCursor(
+        _ cursorID: Int64,
+        collection: String,
+        database: String,
+        pool: MongoConnectionPool?
+    ) async {
+        guard cursorID != 0, !collection.isEmpty, let pool else { return }
+        let command: BSONDocument = [
+            "killCursors": collection,
+            "cursors": Document.array([Int(cursorID)]),
+        ]
+        let id = UUID()
+        let task = Task.detached {
+            guard let connection = try? await Self.nextConnection(from: pool, writable: false, timeoutMS: 2_000)
+            else { return }
+            _ = try? await Self.execute(command, database: database, on: connection, timeoutMS: 2_000)
+        }
+        outstandingCursorKills[id] = task
+        await task.value
+        outstandingCursorKills[id] = nil
+    }
+
+    /// Kill-cursor commands still on the wire, so ``teardownCluster()`` can let them land before
+    /// it closes the sockets underneath them.
+    private var outstandingCursorKills: [UUID: Task<Void, Never>] = [:]
 
     // MARK: - Catalogue reads (NAV-1, NAV-5, DBOV)
 
@@ -384,10 +457,20 @@ public actor MongoSession {
         }
     }
 
+    /// How many `$collStats` aggregations may be in flight at once while a database expands.
+    ///
+    /// Each one is a short round trip whose cost is almost entirely latency, so the width is set
+    /// by how much of that latency we want to hide rather than by local CPU. Measured on the
+    /// 200-collection `mango_perf_200` fixture (`PerformanceTests`): width 8 took ~1 020 ms,
+    /// width 24 ~360 ms. Kept well under the driver's connection-pool ceiling so a sidebar
+    /// expand can never starve the query the user is actually waiting on.
+    static let statsFanOutWidth = 24
+
     /// Collections and views in `db`, each with `$collStats` merged in.
     ///
-    /// Stats are fetched concurrently (bounded), because a 200-collection database otherwise
-    /// costs 200 serial round trips and blows the NFR-1 expand budget.
+    /// Stats are fetched concurrently (bounded by ``statsFanOutWidth``), because a
+    /// 200-collection database otherwise costs 200 serial round trips and blows the NFR-1
+    /// expand budget.
     public func listCollections(db: String) async throws -> [CollectionInfo] {
         let reply = try await run(["listCollections": 1, "cursor": [:] as Document], database: db)
         let entries = try await drain(reply, database: db, limit: nil, timeoutMS: nil)
@@ -429,7 +512,7 @@ public actor MongoSession {
                 }
             }
 
-            for _ in 0 ..< 8 { addNext() }
+            for _ in 0 ..< Self.statsFanOutWidth { addNext() }
             while let result = await group.next() {
                 collected.append(result)
                 running -= 1
@@ -453,7 +536,7 @@ public actor MongoSession {
         timeoutMS: Int
     ) async -> (stats: CollectionStats?, failure: String?) {
         do {
-            let connection = try await pool.next(for: .basic)
+            let connection = try await nextConnection(from: pool, writable: false, timeoutMS: timeoutMS)
             let command: BSONDocument = [
                 "aggregate": collection,
                 "pipeline": Document.array([
@@ -905,6 +988,13 @@ public actor MongoSession {
         )
     }
 
+    /// How often the clone progress poll may ask the server for the destination count.
+    ///
+    /// PRD §4 sets the floor for every polling loop that reaches a server at 2 s; a `count` on a
+    /// collection that `$out` is actively writing is not a free read, so the floor applies here
+    /// exactly as it does to the monitoring poller.
+    static let progressPollIntervalSeconds: Double = 2
+
     /// Server-side copy via `$out`, reporting progress by polling the destination count
     /// (DBOV-5 "clone with progress").
     public func cloneCollection(
@@ -920,9 +1010,13 @@ public actor MongoSession {
         let progressTask: Task<Void, Never>? = onProgress.map { report in
             Task {
                 while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    try? await Task.sleep(
+                        nanoseconds: UInt64(Self.progressPollIntervalSeconds * 1_000_000_000)
+                    )
                     if Task.isCancelled { return }
-                    guard let connection = try? await pool.next(for: .basic),
+                    guard let connection = try? await Self.nextConnection(
+                            from: pool, writable: false, timeoutMS: timeoutMS
+                          ),
                           let reply = try? await Self.execute(
                             ["count": toName],
                             database: db,
@@ -1164,7 +1258,7 @@ public actor MongoSession {
 
     /// Off-actor loader shared by `connect`, the reconnect loop and `serverInfo()`.
     static func loadServerInfo(pool: MongoConnectionPool, timeoutMS: Int) async throws -> ServerInfo {
-        let connection = try await pool.next(for: .basic)
+        let connection = try await nextConnection(from: pool, writable: false, timeoutMS: timeoutMS)
         try await assertAuthorized(connection: connection, timeoutMS: timeoutMS)
         let hello = try await execute(["hello": 1], database: "admin", on: connection, timeoutMS: timeoutMS)
         let build = try await execute(["buildInfo": 1], database: "admin", on: connection, timeoutMS: timeoutMS)
@@ -1326,29 +1420,124 @@ public actor MongoSession {
 
 // MARK: - Deadlines
 
-/// Races `operation` against a deadline, throwing ``MangoError/timeout`` if the deadline wins.
+/// Races `operation` against a deadline, throwing ``MangoError/timeout`` if the deadline wins and
+/// ``MangoError/cancelled`` if the surrounding task is cancelled first.
 ///
-/// MongoKitten's awaits are not interruptible by task cancellation (they resolve NIO promises),
-/// so every server call in Mango is wrapped in this: it is what makes "every server operation is
+/// MongoKitten's awaits are not interruptible by task cancellation — they resolve NIO promises —
+/// so every server call in Mango is wrapped in this. It is what makes "every server operation is
 /// cancellable" (§4) and the CONN-5 timeout classification true rather than aspirational.
+///
+/// # Why this is not a `withThrowingTaskGroup`
+///
+/// The obvious implementation races the operation against `Task.sleep` in a task group and lets
+/// the first result win. It does not work: a task group **implicitly awaits every child before it
+/// returns**, and `cancelAll()` does nothing to a child parked on an unresolved NIO promise. So
+/// when the server stops answering without closing the socket — a sleeping laptop, a paused VM, a
+/// `SIGSTOP`ed mongod — the group returned the timeout only once the driver's own ~40 s
+/// rediscovery finally gave up. Measured on the dev server: a 2 000 ms budget took 39.96 s to
+/// surface, with the Cancel button in the UI unable to do anything about it.
+///
+/// Resolving a continuation from whichever task finishes first, and never awaiting the loser, is
+/// what actually bounds the wall clock. The abandoned operation task finishes on its own later
+/// and its result is dropped.
 func withDeadline<T: Sendable>(
     milliseconds: Int?,
     operation: @escaping @Sendable () async throws -> T
 ) async throws -> T {
     guard let milliseconds, milliseconds > 0 else { return try await operation() }
 
-    return try await withThrowingTaskGroup(of: T.self) { group in
-        group.addTask { try await operation() }
-        group.addTask {
-            do {
-                try await Task.sleep(nanoseconds: UInt64(milliseconds) * 1_000_000)
-            } catch {
-                throw MangoError.cancelled
-            }
-            throw MangoError.timeout
+    let box = DeadlineBox<T>()
+    let priority = Task.currentPriority
+
+    return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+            box.attach(continuation)
+            box.setWork(
+                Task.detached(priority: priority) {
+                    do { box.finish(.success(try await operation())) }
+                    catch { box.finish(.failure(error)) }
+                }
+            )
+            box.setTimer(
+                Task.detached(priority: priority) {
+                    try? await Task.sleep(nanoseconds: UInt64(milliseconds) * 1_000_000)
+                    box.finish(.failure(MangoError.timeout))
+                }
+            )
         }
-        defer { group.cancelAll() }
-        guard let result = try await group.next() else { throw MangoError.timeout }
-        return result
+    } onCancel: {
+        box.finish(.failure(MangoError.cancelled))
+    }
+}
+
+/// Single-shot delivery for ``withDeadline(milliseconds:operation:)``.
+///
+/// Three producers race to complete one continuation — the operation, the deadline timer and the
+/// cancellation handler — and exactly one of them must win. The lock is held only around the
+/// bookkeeping, never across `resume`, so no producer can deadlock another.
+///
+/// `attach` can arrive *after* a result when the cancellation handler fires before the
+/// continuation has been installed (a task cancelled before `withDeadline` suspends), which is why
+/// an early result is parked in `pending`.
+private final class DeadlineBox<T: Sendable>: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<T, Error>?
+    private var pending: Result<T, Error>?
+    private var work: Task<Void, Never>?
+    private var timer: Task<Void, Never>?
+    private var isFinished = false
+
+    func attach(_ continuation: CheckedContinuation<T, Error>) {
+        lock.lock()
+        if let pending {
+            self.pending = nil
+            lock.unlock()
+            continuation.resume(with: pending)
+            return
+        }
+        self.continuation = continuation
+        lock.unlock()
+    }
+
+    func setWork(_ task: Task<Void, Never>) {
+        lock.lock()
+        let alreadyFinished = isFinished
+        if !alreadyFinished { work = task }
+        lock.unlock()
+        if alreadyFinished { task.cancel() }
+    }
+
+    func setTimer(_ task: Task<Void, Never>) {
+        lock.lock()
+        let alreadyFinished = isFinished
+        if !alreadyFinished { timer = task }
+        lock.unlock()
+        if alreadyFinished { task.cancel() }
+    }
+
+    /// Delivers `result` if nothing has been delivered yet; later calls are dropped.
+    func finish(_ result: Result<T, Error>) {
+        lock.lock()
+        if isFinished {
+            lock.unlock()
+            return
+        }
+        isFinished = true
+        let waiting = continuation
+        continuation = nil
+        if waiting == nil { pending = result }
+        let pendingWork = work
+        let pendingTimer = timer
+        work = nil
+        timer = nil
+        lock.unlock()
+
+        waiting?.resume(with: result)
+        pendingTimer?.cancel()
+        // The operation task is asked to stop, but it is never awaited: MongoKitten will not
+        // honour the cancellation while it is parked on a NIO promise, and waiting for it is
+        // exactly the bug this type exists to fix.
+        if case .failure = result { pendingWork?.cancel() }
     }
 }

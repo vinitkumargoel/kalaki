@@ -178,6 +178,25 @@ enum MongoErrorClassifier {
             if mongo.reason == .scramFailure {
                 return .auth("The server rejected the credentials or the authentication database.")
             }
+            // The reason matters more than the kind for a connection that died mid-flight.
+            // A `kill -9` of the server during a query arrives as
+            // `MongoError(kind: .queryFailure, reason: .connectionClosed)`, and classifying that
+            // by kind alone produced `.server(code: nil, …)`: the session then stayed `.connected`
+            // (`indicatesLostConnection` is false for `.server`), so CONN-7 never reconnected, the
+            // sidebar dot stayed green over a dead server, and the user was told "Server error"
+            // about a server that no longer exists.
+            switch mongo.reason {
+            case .connectionClosed:
+                return .network("The connection to the server was closed.")
+            case .noAvailableHosts, .noHostSpecified:
+                return .network(mongo.reason?.description ?? "No host could be reached.")
+            case .handshakeFailed:
+                return .network("The server never completed the MongoDB handshake.")
+            case .invalidReplyType:
+                return .network("The server sent a reply Mango could not read; the connection was closed.")
+            default:
+                break
+            }
         }
 
         // Reflected inspection: server error replies and auth errors from un-exported modules.

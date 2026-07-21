@@ -244,6 +244,10 @@ final class MonitoringTests: XCTestCase {
     // MARK: - The registered self-test suite, run for real
 
     func testMonitoringSelfTestsPassAgainstTheLiveServers() async throws {
+        // Duplicates `swift run Mango --selftest monitoring`. These cases wait on real polling
+        // intervals (MON-1 forbids polling faster than 2 s) and on a deliberately slow operation
+        // being killed, so the suite cannot be made fast without making it fake. Opt-in.
+        try TestEnv.skipUnlessHeavySuitesEnabled("Monitoring self-test suite")
         var lines: [String] = []
         let report = await SelfTestRunner.run(
             MonitoringSelfTests.cases,
