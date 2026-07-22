@@ -28,6 +28,7 @@ enum AssistSelfTests {
             turningAutocompleteOffSilencesThePanel,
             aHugeDocumentTurnsCompletionOff,
             resolvingTheCaretStaysInsideAKeystroke,
+            theScanWarningReadsTheLiveCatalogue,
         ]
     }
 
@@ -297,6 +298,84 @@ enum AssistSelfTests {
             )
             try expect(editor.send(.insertNewline), "Return was not handled")
             try expect(editor.didSubmit, "Return did not run the query in a huge document")
+        }
+    }
+
+    // MARK: - Scan warning
+
+    /// The warning end to end: real indexes, real collection stats, real filter text.
+    ///
+    /// `AssistTests` pins down the coverage rules against hand-written key paths. What only a live
+    /// run can show is that the two feeds it depends on — `listIndexes` and `collStats` — actually
+    /// arrive, agree about the same collection, and reach the model. A rule that is right about a
+    /// fixture and never fires against a server is worth nothing.
+    ///
+    /// Reads only. Nothing here writes to the dev server.
+    private static var theScanWarningReadsTheLiveCatalogue: SelfTestCase {
+        SelfTestCase(area: area, name: "the-scan-warning-reads-the-live-index-catalogue") {
+            let harness = try await MainActor.run { try DocumentsSelfTests.makeHarness() }
+            defer { Task { await harness.tearDown() } }
+            let model = harness.model
+
+            await MainActor.run {
+                model.draft.limitText = "1"
+                model.start()
+                model.loadIndexHintsForAssist()
+            }
+            try await DocumentsSelfTests.waitForLoad(model)
+
+            // Both feeds are asynchronous and neither blocks the page.
+            try await DocumentsSelfTests.wait("the index hints and collection stats") {
+                !IndexHintCache.shared
+                    .keyPaths(connectionID: model.profile.id, namespace: model.namespaceText)
+                    .isEmpty
+                    && model.collectionStats != nil
+            }
+
+            try await MainActor.run {
+                let keyPaths = IndexHintCache.shared.keyPaths(
+                    connectionID: model.profile.id, namespace: model.namespaceText
+                )
+                let stats = try expectUnwrap(model.collectionStats, "collection stats")
+                try expect(
+                    stats.documentCount > QueryPlanHint.smallCollectionCeiling,
+                    "shop.orders holds \(stats.documentCount) documents, too few to warn about — "
+                        + "this test can no longer prove anything"
+                )
+
+                // A field no index starts on. Named so it cannot accidentally become indexed.
+                model.draft.filterText = "{ \"noIndexCoversThisField\": 1 }"
+                let warning = try expectUnwrap(
+                    model.filterScanWarning,
+                    "an unindexed filter over \(stats.documentCount) documents produced no warning"
+                )
+                try expectEqual(warning.fields, ["noIndexCoversThisField"], "the field named")
+                try expectEqual(warning.documentCount, stats.documentCount, "the count quoted")
+
+                // The leading key of an index the server really reports. Whatever `shop.orders`
+                // is indexed on today, filtering on it must be quiet.
+                let leading = try expectUnwrap(
+                    keyPaths.first { $0.position == 0 && !$0.isHidden },
+                    "a leading index key on \(model.namespaceText)"
+                )
+                model.draft.filterText = "{ \"\(leading.path)\": 1 }"
+                try expect(
+                    model.filterScanWarning == nil,
+                    "filtering on `\(leading.path)`, the leading key of \(leading.indexName), "
+                        + "was still reported as a collection scan"
+                )
+
+                // And an empty filter asks for everything on purpose.
+                model.draft.filterText = "{ }"
+                try expect(model.filterScanWarning == nil, "`{ }` was reported as a scan")
+
+                // A filter that does not parse has a parse error to show instead.
+                model.draft.filterText = "{ \"noIndexCoversThisField\": }"
+                try expect(
+                    model.filterScanWarning == nil,
+                    "an unparseable filter produced a plan warning as well as a parse error"
+                )
+            }
         }
     }
 

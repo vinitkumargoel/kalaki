@@ -9,6 +9,7 @@ enum AssistSnapshots {
 
     private static let panelSize = CGSize(width: 420, height: 320)
     private static let tallPanelSize = CGSize(width: 420, height: 360)
+    private static let barSize = CGSize(width: 900, height: 96)
 
     static var cases: [SnapshotCase] {
         [
@@ -60,12 +61,33 @@ enum AssistSnapshots {
                 )
             },
 
+            // The warning under the bar, not in the panel: the filter parses, Run is enabled, and
+            // it will still read all 1.2M documents.
+            SnapshotCase(name: "assist-scan-warning", size: barSize) {
+                bar(AssistFixtures.unindexedFilterModel())
+            },
+
+            // The same collection, filtered on the leading key of a real index — the line has to
+            // be absent here, or it means nothing where it does appear.
+            SnapshotCase(name: "assist-scan-warning-absent", size: barSize) {
+                bar(AssistFixtures.unindexedFilterModel(filter: "{ status: \"pending\" }"))
+            },
+
             SnapshotCase(name: "assist-selection-moved", size: panelSize) {
                 // The summary line follows the highlighted row — this is where an operator is
                 // explained without leaving the editor.
                 panel(AssistFixtures.list("{ total: { $⌶ } }"), selection: 3)
             },
         ]
+    }
+
+    @MainActor
+    private static func bar(_ model: DocumentsModel) -> some View {
+        QueryBarView(model: model)
+            .background(Theme.contentBackground)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Theme.contentBackground)
+            .environment(\.documentsStaticRendering, true)
     }
 
     @MainActor

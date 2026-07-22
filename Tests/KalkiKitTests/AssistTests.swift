@@ -623,6 +623,128 @@ final class AssistTests: XCTestCase {
         XCTAssertEqual(CompletionController.characterOffset(ofUTF16: 1, in: text), 0)
     }
 
+    // MARK: - Scan warning (QRY-5 slice 2)
+
+    /// `{ status: 1, placedAt: -1 }` plus a unique index on `email`.
+    private let planIndexes: [IndexKeyPath] = [
+        IndexKeyPath(path: "_id", indexName: "_id_", position: 0, isUnique: true, isHidden: false),
+        IndexKeyPath(path: "status", indexName: "status_1_placedAt_-1", position: 0,
+                     isUnique: false, isHidden: false),
+        IndexKeyPath(path: "placedAt", indexName: "status_1_placedAt_-1", position: 1,
+                     isUnique: false, isHidden: false),
+    ]
+
+    private func scan(_ filter: BSONDocument, count: Int64 = 1_200_000) -> QueryPlanHint.ScanWarning? {
+        QueryPlanHint.warning(filter: filter, indexes: planIndexes, documentCount: count)
+    }
+
+    func testAnUnindexedFieldIsReportedWithTheCollectionSize() {
+        let warning = scan(["customer.email": "a@b.c"])
+        XCTAssertEqual(warning?.fields, ["customer.email"])
+        XCTAssertEqual(
+            warning?.message,
+            "customer.email is not indexed — this filter reads all 1.2M documents."
+        )
+    }
+
+    func testALeadingIndexKeyIsNotWarnedAbout() {
+        XCTAssertNil(scan(["status": "paid"]))
+    }
+
+    func testTrailingKeyOfACompoundIndexCannotStartAScan() {
+        // `{ status: 1, placedAt: -1 }` makes `placedAt` alone useless to the planner. Reporting
+        // it as indexed is the exact hint that sends someone away thinking their query is fine.
+        XCTAssertEqual(scan(["placedAt": 1])?.fields, ["placedAt"])
+    }
+
+    func testOneUsableIndexIsEnoughForAnImplicitAnd() {
+        XCTAssertNil(scan(["customer.email": "a@b.c", "status": "paid"]))
+    }
+
+    func testExplicitAndBehavesLikeTheImplicitOne() {
+        let covered: BSONDocument = ["$and": [["customer.email": "a"] as BSONDocument,
+                                              ["status": "paid"] as BSONDocument]]
+        XCTAssertNil(scan(covered))
+
+        let uncovered: BSONDocument = ["$and": [["customer.email": "a"] as BSONDocument,
+                                                ["note": "x"] as BSONDocument]]
+        XCTAssertEqual(scan(uncovered)?.fields, ["customer.email", "note"])
+    }
+
+    func testAnOrIsOnlyAsFastAsItsWorstBranch() {
+        // Unlike `$and`, every `$or` branch needs its own index — one that lacks one drags the
+        // whole query into a collection scan, however good the others are.
+        let filter: BSONDocument = ["$or": [["status": "paid"] as BSONDocument,
+                                            ["note": "x"] as BSONDocument]]
+        XCTAssertEqual(scan(filter)?.fields, ["note"])
+    }
+
+    func testAFullyIndexedOrIsQuiet() {
+        let filter: BSONDocument = ["$or": [["status": "paid"] as BSONDocument,
+                                            ["_id": 1] as BSONDocument]]
+        XCTAssertNil(scan(filter))
+    }
+
+    func testTheSameFieldIsNamedOnceHoweverOftenItAppears() {
+        let filter: BSONDocument = ["$or": [["note": "x"] as BSONDocument,
+                                            ["note": "y"] as BSONDocument]]
+        XCTAssertEqual(scan(filter)?.fields, ["note"])
+    }
+
+    func testNothingIsSaidWithoutConfidence() {
+        // Each of these would be a warning fired on a guess, which is worse than silence.
+        XCTAssertNil(scan([:]), "an empty filter asks for everything on purpose")
+        XCTAssertNil(scan(["note": "x"], count: 500), "a small collection is not worth interrupting")
+        XCTAssertNil(
+            QueryPlanHint.warning(filter: ["note": "x"], indexes: planIndexes, documentCount: nil),
+            "the collection size is unknown"
+        )
+        XCTAssertNil(
+            QueryPlanHint.warning(filter: ["note": "x"], indexes: [], documentCount: 1_000_000),
+            "the indexes have never been fetched"
+        )
+        XCTAssertNil(scan(["$where": "this.a > 1"]), "$where is planned in ways this does not model")
+        XCTAssertNil(scan(["$text": ["$search": "hat"] as BSONDocument]), "$text has its own index kind")
+        XCTAssertNil(scan(["$expr": ["$gt": ["$total", 10] as BSONDocument] as BSONDocument]))
+        XCTAssertNil(scan(["$sampleRate": 0.1]), "an operator this does not know")
+    }
+
+    func testAHiddenIndexCannotSuppressTheWarning() {
+        // A hidden index is invisible to the planner, so it must be invisible here too.
+        let hidden = [IndexKeyPath(path: "note", indexName: "note_1", position: 0,
+                                   isUnique: false, isHidden: true)]
+        XCTAssertEqual(
+            QueryPlanHint.warning(filter: ["note": "x"], indexes: hidden, documentCount: 1_000_000)?
+                .fields,
+            nil,
+            "with no visible index at all there is nothing to compare against"
+        )
+
+        let mixed = hidden + planIndexes
+        XCTAssertEqual(
+            QueryPlanHint.warning(filter: ["note": "x"], indexes: mixed, documentCount: 1_000_000)?
+                .fields,
+            ["note"]
+        )
+    }
+
+    func testTheAdviceNamesEveryFieldThatWouldFixIt() {
+        let warning = scan(["customer.email": "a", "note": "x"])
+        let advice = try? XCTUnwrap(warning?.advice)
+        XCTAssertEqual(
+            advice,
+            "Add an index whose first key is customer.email or note, "
+                + "or narrow the filter to a field that already has one."
+        )
+    }
+
+    func testListPhrasingReadsAsASentence() {
+        XCTAssertEqual(ListPhrase.and([]), "")
+        XCTAssertEqual(ListPhrase.and(["a"]), "a")
+        XCTAssertEqual(ListPhrase.and(["a", "b"]), "a and b")
+        XCTAssertEqual(ListPhrase.or(["a", "b", "c"]), "a, b or c")
+    }
+
     func testEveryRowSaysWhatKindOfThingItIs() {
         // "Is this a key, is this a keyword" must be answerable without inference.
         let list = complete("{ ⌶ }", sources: sources(page: ["status"]))

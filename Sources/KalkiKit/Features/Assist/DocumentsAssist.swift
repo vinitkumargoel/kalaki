@@ -89,6 +89,28 @@ extension DocumentsModel {
         }
     }
 
+    /// The filter's scan warning, or `nil` when there is nothing worth saying (QRY-5).
+    ///
+    /// Computed rather than cached: it depends on three things that arrive at different times —
+    /// the draft, the index catalogue and the collection stats — and a cache would have to be
+    /// invalidated by all three. The work is parsing one line of BSON and walking its keys, which
+    /// the draft already does on every keystroke for ``DocumentsModel/issues``.
+    ///
+    /// No server call of its own. Both feeds are already on screen: the stats line in the status
+    /// bar, and the index hints the completion badges use.
+    var filterScanWarning: QueryPlanHint.ScanWarning? {
+        // A filter that does not parse has a parse error to show instead, and guessing at the
+        // plan of something unparseable would be guessing twice.
+        guard issues[.filter] == nil else { return nil }
+        guard let filter = try? BSONBridge.parseRelaxed(draft.filterText) else { return nil }
+
+        return QueryPlanHint.warning(
+            filter: filter,
+            indexes: IndexHintCache.shared.keyPaths(connectionID: profile.id, namespace: namespaceText),
+            documentCount: collectionStats?.documentCount
+        )
+    }
+
     /// Also refreshes the index hints, which is what makes the `idx` badges appear.
     func loadIndexHintsForAssist() {
         IndexHintCache.shared.loadIfNeeded(

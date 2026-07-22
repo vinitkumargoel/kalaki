@@ -78,4 +78,32 @@ enum AssistFixtures {
     static func previewList() -> CompletionList {
         list("{ st⌶ }")
     }
+
+    // MARK: - Scan warning
+
+    /// `shop.orders` loaded, with index hints published and a filter on a field none of them
+    /// covers — the state the "this reads the whole collection" line exists for.
+    ///
+    /// Publishes into the shared ``IndexHintCache`` because that is the only way the model reads
+    /// them, exactly as the Indexes tab does. The namespace is the preview fixture's, so it can
+    /// never collide with a real connection.
+    @MainActor
+    static func unindexedFilterModel(
+        filter: String = "{ \"customer.email\": \"ana@example.com\" }"
+    ) -> DocumentsModel {
+        let model = DocumentsPreviewFixtures.loadedModel()
+        model.draft.filterText = filter
+
+        IndexHintCache.shared.store(
+            [
+                IndexInfo(name: "_id_", key: ["_id": 1], isUnique: true,
+                          isSparse: false, isHidden: false),
+                IndexInfo(name: "status_1_placedAt_-1", key: ["status": 1, "placedAt": -1],
+                          isUnique: false, isSparse: false, isHidden: false),
+            ],
+            connectionID: DocumentsPreviewFixtures.connectionID,
+            namespace: "shop.orders"
+        )
+        return model
+    }
 }

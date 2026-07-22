@@ -7,6 +7,9 @@ struct QueryBarView: View {
 
     @ObservedObject var model: DocumentsModel
     @ObservedObject private var settings = SettingsStore.shared
+    /// QRY-5: the scan warning needs the index catalogue, which arrives after the first render.
+    /// Without observing it the line would wait for an unrelated keystroke to appear.
+    @ObservedObject private var indexHints = IndexHintCache.shared
 
     /// Drives the "Save Query…" name prompt (CTX-7).
     @State private var savePromptPresented = false
@@ -20,6 +23,8 @@ struct QueryBarView: View {
             barRow
             if let issue = model.issues[.filter] {
                 parseErrorRow(issue)
+            } else if let warning = model.filterScanWarning {
+                scanWarningRow(warning)
             }
             if model.optionsExpanded {
                 QueryOptionsPanel(model: model)
@@ -163,6 +168,29 @@ struct QueryBarView: View {
         .buttonStyle(.plain)
         .help(issue.position == nil ? issue.message : "Move the caret to the problem")
         .accessibilityLabel("Filter error: \(issue.displayText)")
+    }
+
+    // MARK: Scan warning (QRY-5)
+
+    /// The filter parses and will run — it will just read the whole collection doing it.
+    ///
+    /// Amber, not the burnt orange of ``parseErrorRow``, and it never touches ``QueryDraft/
+    /// isRunnable``: this is advice about cost, and the answer to it is sometimes "yes, I know".
+    private func scanWarningRow(_ warning: QueryPlanHint.ScanWarning) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.spacing6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 9))
+            Text(warning.message)
+                .font(Theme.monoSmall)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .foregroundColor(Theme.warningText)
+        .padding(.horizontal, Theme.spacing12)
+        .padding(.bottom, Theme.spacing8)
+        .help(warning.advice)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(warning.message) \(warning.advice)")
     }
 }
 
