@@ -560,11 +560,69 @@ final class ProfilesStoreTests: XCTestCase {
             store.upsert(recent)
             store.upsert(never)
 
-            XCTAssertEqual(store.recents(limit: 5).map(\.name), ["newer", "older"])
+            // "never used" has no lastUsedAt, so it ranks on createdAt — which is now, and so
+            // newer than either of the 1970-epoch stamps above. A connection you just added is
+            // the most recent thing you did; it must not be filtered out of RECENT.
+            XCTAssertEqual(store.recents(limit: 5).map(\.name), ["never used", "newer", "older"])
             XCTAssertEqual(store.favorites.map(\.name), ["newer"])
             XCTAssertEqual(store.search("new").map(\.name), ["newer"])
             XCTAssertEqual(store.search("27018").map(\.name), ["newer"])
             XCTAssertEqual(store.search("").count, 3)
+        }
+    }
+
+    // MARK: - Duplicate detection (CONN-1)
+
+    func testUniqueNameSuffixesOnlyOnCollision() throws {
+        try TestEnv.withTemporaryDirectory { directory in
+            let store = ProfilesStore(directory: directory, purgesKeychainOnRemove: false)
+            let first = try makeProfile("News DB")
+            store.upsert(first)
+
+            XCTAssertEqual(store.uniqueName("Analytics"), "Analytics")
+            XCTAssertEqual(store.uniqueName("News DB"), "News DB 2")
+            // Case and surrounding whitespace must not sneak a duplicate past the check.
+            XCTAssertEqual(store.uniqueName("  news db  "), "news db 2")
+            // Re-saving the profile that owns the name keeps it.
+            XCTAssertEqual(store.uniqueName("News DB", excluding: first.id), "News DB")
+
+            store.upsert(try makeProfile("News DB 2"))
+            XCTAssertEqual(store.uniqueName("News DB"), "News DB 3")
+        }
+    }
+
+    func testSameServerIsDetectedAcrossCosmeticURIDifferences() throws {
+        try TestEnv.withTemporaryDirectory { directory in
+            let store = ProfilesStore(directory: directory, purgesKeychainOnRemove: false)
+            let saved = ConnectionProfile(
+                name: "News DB",
+                uriString: "mongodb://admin@10.0.0.5:27017/news?authSource=admin"
+            )
+            store.upsert(saved)
+
+            // Same host, database and user — only the option order differs.
+            let sameServer = ConnectionProfile(
+                name: "news-db",
+                uriString: "mongodb://admin@10.0.0.5:27017/news?authSource=admin&appName=x"
+            )
+            XCTAssertEqual(store.profileWithSameEndpoint(as: sameServer)?.name, "News DB")
+
+            // A different default database is a genuinely different connection.
+            let otherDatabase = ConnectionProfile(
+                name: "other",
+                uriString: "mongodb://admin@10.0.0.5:27017/reporting?authSource=admin"
+            )
+            XCTAssertNil(store.profileWithSameEndpoint(as: otherDatabase))
+
+            // So is the same server reached as a different user.
+            let otherUser = ConnectionProfile(
+                name: "reader",
+                uriString: "mongodb://reader@10.0.0.5:27017/news?authSource=admin"
+            )
+            XCTAssertNil(store.profileWithSameEndpoint(as: otherUser))
+
+            // Editing a saved profile must never flag the profile against itself.
+            XCTAssertNil(store.profileWithSameEndpoint(as: saved))
         }
     }
 

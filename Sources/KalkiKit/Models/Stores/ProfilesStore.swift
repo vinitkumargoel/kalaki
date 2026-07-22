@@ -226,13 +226,80 @@ final class ProfilesStore: ObservableObject {
 
     var favorites: [ConnectionProfile] { profiles.filter(\.isFavorite) }
 
-    /// Top `limit` by `lastUsedAt`, most recent first — the welcome window list (CONN-2).
-    func recents(limit: Int = 5) -> [ConnectionProfile] {
+    // MARK: - Duplicates (CONN-1)
+
+    /// What makes two profiles "the same server" for duplicate detection: the host list, the
+    /// database you land in, and who you land as.
+    ///
+    /// Deliberately not the raw `uriString` — that differs on option order and on options that do
+    /// not change which data you are looking at, so comparing it would miss real duplicates. Also
+    /// deliberately not the hosts alone: one server with two default databases, or with a
+    /// read-only user beside an admin user, are genuinely different connections and must not be
+    /// flagged. An unparseable URI falls back to the trimmed raw string.
+    nonisolated static func endpointIdentity(of profile: ConnectionProfile) -> String {
+        guard let uri = profile.parsedURI else {
+            return profile.uriString.trimmingCharacters(in: .whitespaces).lowercased()
+        }
+        let hosts = uri.hosts
+            .map { "\($0.host.lowercased()):\($0.port.map(String.init) ?? "")" }
+            .sorted()
+            .joined(separator: ",")
+        let database = (uri.defaultDatabase ?? "").lowercased()
+        let user = (profile.username ?? uri.username ?? "").lowercased()
+        return "\(uri.isSRV ? "srv" : "std")|\(hosts)|\(database)|\(user)"
+    }
+
+    /// An already-saved profile pointing at the same place as `profile`, if there is one.
+    /// `profile`'s own id is always excluded, so editing a connection never flags itself.
+    func profileWithSameEndpoint(as profile: ConnectionProfile) -> ConnectionProfile? {
+        let identity = Self.endpointIdentity(of: profile)
+        return profiles.first { $0.id != profile.id && Self.endpointIdentity(of: $0) == identity }
+    }
+
+    /// `name` if it is free, else the first `name 2`, `name 3`, … that is.
+    ///
+    /// Names are labels, not keys, so a collision is resolved silently rather than blocking the
+    /// save — but two identically named rows in the sidebar are indistinguishable, which is its
+    /// own bug. `excluding` is the profile being edited, so re-saving it keeps its own name.
+    func uniqueName(_ name: String, excluding id: UUID? = nil) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let taken = Set(
+            profiles
+                .filter { $0.id != id }
+                .map { $0.name.trimmingCharacters(in: .whitespaces).lowercased() }
+        )
+        guard taken.contains(trimmed.lowercased()) else { return trimmed }
+
+        var suffix = 2
+        while taken.contains("\(trimmed) \(suffix)".lowercased()) { suffix += 1 }
+        return "\(trimmed) \(suffix)"
+    }
+
+    /// When a profile last mattered to the user: used, else created.
+    ///
+    /// A profile only gets a `lastUsedAt` once a connection to it is opened, and — on the welcome
+    /// window — the only way to open one is to pick it out of this very list. Treating "never used"
+    /// as "infinitely old" therefore dead-ends the first run: the connection you just added is
+    /// saved correctly and still never appears. Falling back to `createdAt` is what makes a
+    /// just-added connection the most recent thing you have done.
+    nonisolated static func recency(of profile: ConnectionProfile) -> Date {
+        profile.lastUsedAt ?? profile.createdAt
+    }
+
+    /// Top `limit` by ``recency(of:)``, most recent first — the welcome window list (CONN-2).
+    /// Pure, so it can be tested without a store.
+    nonisolated static func recents(
+        from profiles: [ConnectionProfile],
+        limit: Int = 5
+    ) -> [ConnectionProfile] {
         profiles
-            .filter { $0.lastUsedAt != nil }
-            .sorted { ($0.lastUsedAt ?? .distantPast) > ($1.lastUsedAt ?? .distantPast) }
+            .sorted { recency(of: $0) > recency(of: $1) }
             .prefix(limit)
             .map { $0 }
+    }
+
+    func recents(limit: Int = 5) -> [ConnectionProfile] {
+        Self.recents(from: profiles, limit: limit)
     }
 
     /// Live search over name, URI, group and environment badge (CONN-3 ⌘F).

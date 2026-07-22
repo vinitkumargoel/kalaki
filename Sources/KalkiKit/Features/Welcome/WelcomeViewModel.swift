@@ -132,15 +132,13 @@ final class WelcomeViewModel: ObservableObject {
     // MARK: - Recents
 
     /// The rows the window shows, newest first (CONN-2). Pure, so it can be tested directly.
+    /// The ordering itself belongs to the store — see ``ProfilesStore/recency(of:)`` for why a
+    /// never-used profile still ranks.
     nonisolated static func recents(
         from profiles: [ConnectionProfile],
         limit: Int = WelcomeViewModel.recentLimit
     ) -> [ConnectionProfile] {
-        profiles
-            .filter { $0.lastUsedAt != nil }
-            .sorted { ($0.lastUsedAt ?? .distantPast) > ($1.lastUsedAt ?? .distantPast) }
-            .prefix(limit)
-            .map { $0 }
+        ProfilesStore.recents(from: profiles, limit: limit)
     }
 
     /// True when the window renders the empty state (design 2b, STATE-1).

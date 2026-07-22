@@ -48,6 +48,7 @@ struct ConnectionEditSheet: View {
             tabStrip
             formSection
             testSection
+            duplicateSection
             footer
         }
 
@@ -140,6 +141,46 @@ struct ConnectionEditSheet: View {
                 detailsExpanded: detailsExpanded
             )
             .padding(.vertical, 12)
+        }
+        .padding(.horizontal, 18)
+    }
+
+    // MARK: Duplicates (CONN-1)
+
+    /// Advisory only — neither notice disables Save.
+    ///
+    /// A duplicate endpoint is usually a mistake (you saved the same server twice because you
+    /// could not see the first one) but sometimes deliberate (read-only beside read-write), so it
+    /// warns and steps aside. A name collision is resolved automatically; this says so up front,
+    /// because a rename the user only discovers afterwards in the sidebar is worse than the
+    /// collision.
+    @ViewBuilder
+    private var duplicateSection: some View {
+        if let existing = model.duplicateOfExistingProfile {
+            banner(
+                tone: .warning,
+                text: "“\(existing.name)” already points at this server.",
+                action: isStatic ? nil : ("Edit existing", { ConnectionEditorPresenter.shared.edit(existing) })
+            )
+        } else if let notice = model.nameCollisionNotice {
+            banner(tone: .neutral, text: notice, action: nil)
+        }
+    }
+
+    private func banner(
+        tone: MessageTone,
+        text: String,
+        action: (title: String, run: () -> Void)?
+    ) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)
+            MessageBanner(
+                tone: tone,
+                text: text,
+                retryTitle: action?.title ?? "",
+                retry: action?.run
+            )
+            .padding(.vertical, 10)
         }
         .padding(.horizontal, 18)
     }

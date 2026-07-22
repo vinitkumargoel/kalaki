@@ -260,7 +260,9 @@ enum WelcomeSelfTests {
                     )
                 )
             }
-            // One profile that has never been used must not appear in RECENT at all.
+            // A profile that has never been connected to still belongs in RECENT, ranked by when
+            // it was created — otherwise adding your first connection leaves the window insisting
+            // you have none, with no way to reach the one you just made.
             store.upsert(
                 ConnectionProfile(name: "never-used", uriString: DevServers.standalone, lastUsedAt: nil)
             )
@@ -275,9 +277,11 @@ enum WelcomeSelfTests {
             )
 
             try expectEqual(model.recents.count, 5, "RECENT is capped at five")
+            // "never-used" was created just now, so it is the most recent thing the user did;
+            // conn-0…conn-3 follow on lastUsedAt, and conn-4…conn-6 fall off the five-row cap.
             try expectEqual(
                 model.recents.map(\.name),
-                ["conn-0", "conn-1", "conn-2", "conn-3", "conn-4"],
+                ["never-used", "conn-0", "conn-1", "conn-2", "conn-3"],
                 "RECENT order (newest first)"
             )
             try expect(!model.isEmpty, "the empty state must not show when profiles exist")

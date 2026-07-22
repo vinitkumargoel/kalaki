@@ -224,6 +224,33 @@ final class ConnectionEditViewModel: ObservableObject {
 
     var canSave: Bool { saveBlockedReason == nil }
 
+    // MARK: - Duplicate endpoint (CONN-1)
+
+    /// An already-saved connection pointing at the same server, database and user as this form.
+    ///
+    /// Advisory, never blocking: two entries for one server are legitimate — a read-only profile
+    /// beside a read-write one, prod credentials beside staging. Saving the same server twice by
+    /// accident is the far more common case though, so it is worth saying out loud before the
+    /// list quietly fills with rows that look identical.
+    var duplicateOfExistingProfile: ConnectionProfile? {
+        guard connectionStringError == nil, form.validationError == nil else { return nil }
+        return profiles.profileWithSameEndpoint(as: form.makeProfile())
+    }
+
+    /// The name this form will actually be saved under, after collision-resolution.
+    /// Shown to the user *before* they hit Save, so a silent rename is never a surprise.
+    var resolvedName: String {
+        profiles.uniqueName(form.name, excluding: form.id)
+    }
+
+    /// Set when ``resolvedName`` differs from what was typed.
+    var nameCollisionNotice: String? {
+        let typed = form.name.trimmingCharacters(in: .whitespaces)
+        let resolved = resolvedName
+        guard !typed.isEmpty, resolved != typed else { return nil }
+        return "A connection named “\(typed)” already exists — this one will be saved as “\(resolved)”."
+    }
+
     /// Tooltip for the Test Connection button — it works even on an unsaved, undirty form.
     var testBlockedReason: String? {
         if connectionStringError != nil { return "Fix the connection string first." }
@@ -458,7 +485,11 @@ final class ConnectionEditViewModel: ObservableObject {
     func save() -> Bool {
         guard form.isValid, connectionStringError == nil else { return false }
 
-        let profile = form.makeProfile()
+        // Names are labels, not keys, so a collision is resolved rather than refused — but two
+        // identically named rows are indistinguishable in the sidebar, so it is resolved here
+        // rather than left to the user to notice. `nameCollisionNotice` has already told them.
+        var profile = form.makeProfile()
+        profile.name = profiles.uniqueName(profile.name, excluding: profile.id)
         profiles.upsert(profile)
 
         secrets.set(form.password, profileID: profile.id, field: .password)

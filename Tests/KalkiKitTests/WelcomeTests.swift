@@ -56,16 +56,29 @@ final class WelcomeTests: XCTestCase {
 
     func testRecentsAreOrderedByLastUsedAndCappedAtFive() {
         let now = Date()
-        let unused = profile("never", lastUsedAt: nil)
         let rows = (0..<7).map { index in
             profile("conn-\(index)", lastUsedAt: now.addingTimeInterval(-Double(index) * 60))
         }
 
-        let recents = WelcomeViewModel.recents(from: rows + [unused])
+        let recents = WelcomeViewModel.recents(from: rows)
 
         XCTAssertEqual(recents.count, 5)
         XCTAssertEqual(recents.map(\.name), ["conn-0", "conn-1", "conn-2", "conn-3", "conn-4"])
-        XCTAssertFalse(recents.contains { $0.name == "never" })
+    }
+
+    /// A connection you just added has no `lastUsedAt` — nothing sets it until you open the
+    /// connection, and the only place to open one is this list. It must therefore rank by
+    /// `createdAt` and sort to the top, or adding your first connection leaves the window still
+    /// claiming you have none.
+    func testANeverUsedProfileStillAppearsAndSortsByCreatedAt() {
+        let now = Date()
+        let used = profile("used-an-hour-ago", lastUsedAt: now.addingTimeInterval(-3_600))
+        var justAdded = profile("just-added", lastUsedAt: nil)
+        justAdded.createdAt = now
+
+        let recents = WelcomeViewModel.recents(from: [used, justAdded])
+
+        XCTAssertEqual(recents.map(\.name), ["just-added", "used-an-hour-ago"])
     }
 
     func testStoreChangesRepublishToTheWindow() {
