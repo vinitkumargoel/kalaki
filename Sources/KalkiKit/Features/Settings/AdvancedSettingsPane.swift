@@ -31,7 +31,7 @@ struct AdvancedSettingsPane: View {
             SettingsRow(
                 label: "Log level",
                 caption: "Applies to Kalki and to the MongoKitten driver logger "
-                    + "(`app.kalki.session`) immediately — no restart. "
+                    + "(`com.kalkidb.session`) immediately — no restart. "
                     + "Currently \(settings.logLevel.loggerLevel.rawValue).",
                 separated: false
             ) {
@@ -137,7 +137,7 @@ struct AdvancedSettingsPane: View {
 
 #Preview("Advanced") {
     AdvancedSettingsPane(
-        settings: SettingsStore(defaults: UserDefaults(suiteName: "app.kalki.preview") ?? .standard)
+        settings: SettingsStore(defaults: UserDefaults(suiteName: "com.kalkidb.preview") ?? .standard)
     )
     .frame(width: 640, height: 560)
 }

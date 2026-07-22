@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 /// Every secret Kalki stores lives here and nowhere else (CONN-6, NFR-4): generic-password
-/// items in the real macOS Keychain, service `app.kalki.secrets`, account
+/// items in the real macOS Keychain, service `com.kalkidb.secrets`, account
 /// `<profileID>.<field>`.
 ///
 /// Nothing in this type is fatal. A denied or locked Keychain returns `nil` / throws a
@@ -11,7 +11,7 @@ enum KeychainVault {
 
     /// Keychain service. Tests point this at their own service so a `deleteAll()` can never
     /// touch the user's real secrets.
-    static var serviceName = "app.kalki.secrets"
+    static var serviceName = "com.kalkidb.secrets"
 
     /// The secret kinds a profile can own.
     enum Field: String, CaseIterable, Sendable {

@@ -30,7 +30,7 @@ extension LogLevelSetting {
 ///
 /// swift-log resolves a `Logger`'s effective level through its handler, so a handler whose
 /// `logLevel` getter reads a shared box makes the Settings popup live for loggers that already
-/// exist — including the `app.kalki.session` logger `MongoSession` hands to MongoKitten. Log
+/// exist — including the `com.kalkidb.session` logger `MongoSession` hands to MongoKitten. Log
 /// lines go to stderr and are appended to `~/Library/Logs/Kalki/kalki.log`, which is the folder
 /// SET-8's "Open Logs Folder" button reveals.
 enum KalkiLogging {
@@ -38,7 +38,7 @@ enum KalkiLogging {
     static let logFileName = "kalki.log"
 
     /// Serialises file appends; `LogHandler.log` can be called from any thread.
-    private static let queue = DispatchQueue(label: "app.kalki.logging")
+    private static let queue = DispatchQueue(label: "com.kalkidb.logging")
 
     private nonisolated(unsafe) static var storedLevel: Logger.Level = SettingsStore.Defaults.logLevel.loggerLevel
     private nonisolated(unsafe) static var didBootstrap = false

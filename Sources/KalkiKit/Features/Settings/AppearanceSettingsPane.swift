@@ -289,7 +289,7 @@ struct DensityPreviewGrid: View {
 
 #Preview("Appearance") {
     AppearanceSettingsPane(
-        settings: SettingsStore(defaults: UserDefaults(suiteName: "app.kalki.preview") ?? .standard)
+        settings: SettingsStore(defaults: UserDefaults(suiteName: "com.kalkidb.preview") ?? .standard)
     )
     .frame(width: 620, height: 620)
 }

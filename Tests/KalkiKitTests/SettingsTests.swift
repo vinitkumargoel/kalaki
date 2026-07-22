@@ -202,13 +202,13 @@ final class SettingsTests: XCTestCase {
     func testLogLineFormatIncludesLevelLabelAndMetadata() {
         let line = KalkiLogging.format(
             level: .warning,
-            label: "app.kalki.session",
+            label: "com.kalkidb.session",
             message: "slow query",
             metadata: ["ms": "412", "ns": "shop.orders"],
             now: Date(timeIntervalSince1970: 0)
         )
         XCTAssertTrue(line.contains("[warning]"))
-        XCTAssertTrue(line.contains("app.kalki.session: slow query"))
+        XCTAssertTrue(line.contains("com.kalkidb.session: slow query"))
         XCTAssertTrue(line.contains("ms=412"))
         XCTAssertTrue(line.contains("ns=shop.orders"), "metadata must be sorted and complete")
     }

@@ -8,8 +8,8 @@
 #   ./Scripts/bundle.sh --skip-build    # reuse the existing .build/release/Kalki binary
 #
 # The bundle contains: the release binary, an Info.plist (bundle id, versions,
-# LSMinimumSystemVersion), and AppIcon.icns generated from the design's accent
-# mark (white "M" on the evergreen #0E6B4E rounded square, PRD §3.1).
+# LSMinimumSystemVersion), and AppIcon.icns rendered by the binary itself
+# (`Kalki --write-iconset`) from the brand mark in Sources/KalkiKit/UI/BrandMark.swift.
 # It is ad-hoc code-signed so Gatekeeper lets a locally built app launch.
 
 set -euo pipefail
@@ -18,7 +18,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 APP_NAME="Kalki"
-BUNDLE_ID="app.kalki.Kalki"            # matches the Keychain service prefix (app.kalki.secrets)
+BUNDLE_ID="com.kalkidb.Kalki"            # matches the Keychain service prefix (com.kalkidb.secrets)
 OUT_DIR="dist"
 DO_BUILD=1
 DO_OPEN=0
@@ -63,81 +63,17 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # ------------------------------------------------------------------- icon ---
-# Rendered with AppKit so the bundle needs no checked-in binary assets: the mark
-# is drawn from the design tokens themselves.
-ICON_SWIFT="$(mktemp -t kalki-icon).swift"
+# Rendered by the binary we just built, so the bundle needs no checked-in assets
+# and — more importantly — the .icns is drawn by the same AppIcon/BrandMark code
+# the running app draws its Dock icon with. This script used to carry its own
+# copy of the drawing; the copy was never updated when the mark changed, so every
+# bundle shipped a stale glyph while the Dock showed the current one.
 ICONSET="$(mktemp -d -t kalki-iconset)/AppIcon.iconset"
-mkdir -p "$ICONSET"
-cat > "$ICON_SWIFT" <<'SWIFT'
-import AppKit
-import Foundation
 
-// Design tokens (PRD §3.1): evergreen #0E6B4E square, 13/52 corner radius, white "M".
-let evergreen = NSColor(srgbRed: 0x0E / 255.0, green: 0x6B / 255.0, blue: 0x4E / 255.0, alpha: 1)
-let evergreenDeep = NSColor(srgbRed: 0x0A / 255.0, green: 0x52 / 255.0, blue: 0x3C / 255.0, alpha: 1)
-let outputDirectory = CommandLine.arguments[1]
-
-func drawIcon(pixels: Int) -> Data? {
-    guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil,
-                                     pixelsWide: pixels, pixelsHigh: pixels,
-                                     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
-                                     isPlanar: false, colorSpaceName: .deviceRGB,
-                                     bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
-    guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
-
-    let side = CGFloat(pixels)
-    // macOS Big Sur icon grid: rounded-square content occupies ~80.5% of the canvas.
-    let inset = (side - side * 0.805) / 2
-    let square = NSRect(x: inset, y: inset, width: side - inset * 2, height: side - inset * 2)
-    let radius = square.width * (13.0 / 52.0)   // design: 52pt mark, 13pt radius
-    let shape = NSBezierPath(roundedRect: square, xRadius: radius, yRadius: radius)
-
-    let gradient = NSGradient(colors: [evergreen, evergreenDeep])
-    gradient?.draw(in: shape, angle: -90)
-
-    let glyphSize = square.width * 0.52
-    let font = NSFont.systemFont(ofSize: glyphSize, weight: .bold)
-    let attributes: [NSAttributedString.Key: Any] = [
-        .font: font,
-        .foregroundColor: NSColor.white,
-        .kern: -glyphSize * 0.02,
-    ]
-    let glyph = NSAttributedString(string: "M", attributes: attributes)
-    let glyphBounds = glyph.size()
-    glyph.draw(at: NSPoint(x: square.midX - glyphBounds.width / 2,
-                           y: square.midY - glyphBounds.height / 2))
-
-    NSGraphicsContext.restoreGraphicsState()
-    return rep.representation(using: .png, properties: [:])
-}
-
-// name → pixel size, per the .iconset contract iconutil expects.
-let variants: [(String, Int)] = [
-    ("icon_16x16", 16), ("icon_16x16@2x", 32),
-    ("icon_32x32", 32), ("icon_32x32@2x", 64),
-    ("icon_128x128", 128), ("icon_128x128@2x", 256),
-    ("icon_256x256", 256), ("icon_256x256@2x", 512),
-    ("icon_512x512", 512), ("icon_512x512@2x", 1024),
-]
-for (name, pixels) in variants {
-    guard let png = drawIcon(pixels: pixels) else {
-        FileHandle.standardError.write(Data("icon: failed to render \(name)\n".utf8))
-        exit(1)
-    }
-    let url = URL(fileURLWithPath: outputDirectory).appendingPathComponent("\(name).png")
-    do { try png.write(to: url) } catch {
-        FileHandle.standardError.write(Data("icon: \(error)\n".utf8))
-        exit(1)
-    }
-}
-SWIFT
-
-echo "==> rendering AppIcon.icns from the design accent mark"
-swift "$ICON_SWIFT" "$ICONSET"
+echo "==> rendering AppIcon.icns from the app's own brand mark"
+"$BIN" --write-iconset "$ICONSET" | sed 's/^/    /'
 iconutil --convert icns --output "$APP/Contents/Resources/AppIcon.icns" "$ICONSET"
-rm -rf "$ICON_SWIFT" "$(dirname "$ICONSET")"
+rm -rf "$(dirname "$ICONSET")"
 
 # ------------------------------------------------------------ binary+plist ---
 cp "$BIN" "$APP/Contents/MacOS/${APP_NAME}"

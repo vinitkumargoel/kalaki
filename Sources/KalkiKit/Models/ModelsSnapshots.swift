@@ -104,7 +104,7 @@ enum ModelsSnapshotFixtures {
     }
 
     static func defaultSettings() -> SettingsStore {
-        let suite = "app.kalki.settings.snapshot"
+        let suite = "com.kalkidb.settings.snapshot"
         guard let defaults = UserDefaults(suiteName: suite) else { return SettingsStore() }
         defaults.removePersistentDomain(forName: suite)
         return SettingsStore(defaults: defaults)

@@ -17,15 +17,7 @@ struct BrandPanel: View {
 
             Spacer(minLength: 0)
 
-            RoundedRectangle(cornerRadius: Theme.radiusBrandMark, style: .continuous)
-                .fill(Theme.evergreen)
-                .frame(width: Theme.brandMarkSize, height: Theme.brandMarkSize)
-                .overlay(
-                    Text("K")
-                        .font(Theme.brandGlyph)
-                        .foregroundColor(.white)
-                )
-                .accessibilityHidden(true)
+            BrandMarkView(side: Theme.brandMarkSize)
 
             Text("Kalki")
                 .font(Theme.brandTitle)

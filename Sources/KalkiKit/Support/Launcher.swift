@@ -11,6 +11,7 @@ import SwiftUI
 /// Kalki --selftest [area|all]  headless self-test run, exit 1 on any failure
 /// Kalki --snapshot <dir>       render every registered SnapshotCase to <dir>/<name>.png
 /// Kalki --idle-footprint       connect once, idle, print IDLE_FOOTPRINT_MB <n> (PRD §4)
+/// Kalki --write-iconset <dir>  render the app icon as an .iconset for `iconutil` (bundle.sh)
 /// Kalki --version | --help
 /// KALKI_SMOKE=1 Kalki          boot the real app, run smoke steps, print SMOKE OK, exit
 /// ```
@@ -66,6 +67,9 @@ public enum KalkiLauncher {
         case .idleFootprint:
             await reportIdleFootprint()
 
+        case .writeIconset(let directory):
+            writeIconset(directory: directory)
+
         case .version:
             print("Kalki \(version)")
             exit(0)
@@ -89,6 +93,7 @@ public enum KalkiLauncher {
         case selfTest(area: String)
         case snapshot(directory: String)
         case idleFootprint
+        case writeIconset(directory: String)
         case version
         case help
         case usageError(String)
@@ -113,6 +118,12 @@ public enum KalkiLauncher {
         case "--idle-footprint":
             if !rest.isEmpty { return .usageError("--idle-footprint takes no arguments, got \(rest.count)") }
             return .idleFootprint
+
+        case "--write-iconset":
+            guard rest.count == 1 else {
+                return .usageError("--write-iconset takes exactly one directory, got \(rest.count)")
+            }
+            return .writeIconset(directory: rest[0])
 
         case "--version", "-v":
             return .version
@@ -227,6 +238,29 @@ public enum KalkiLauncher {
         exit(0)
     }
 
+    /// Renders the app icon into an `.iconset` directory for `iconutil`.
+    ///
+    /// This is a mode of the binary rather than a helper script so that `Scripts/bundle.sh` and the
+    /// running app draw the *same* icon. They used to be two implementations, and the copy in
+    /// bundle.sh was never updated when the mark changed — every `.app` shipped a stale glyph while
+    /// the Dock showed the current one, and nothing caught it because neither had a test.
+    @MainActor
+    private static func writeIconset(directory: String) -> Never {
+        SnapshotRunner.prepareHeadlessAppKit()
+        let url = URL(fileURLWithPath: directory, isDirectory: true)
+        do {
+            try AppIcon.writeIconset(to: url)
+        } catch {
+            FileHandle.standardError.write(
+                Data("Kalki --write-iconset: \(error.localizedDescription)\n".utf8)
+            )
+            exit(1)
+        }
+        print("ICONSET WRITTEN: \(AppIcon.iconsetVariants.count) files → \(url.standardizedFileURL.path)")
+        fflush(stdout)
+        exit(0)
+    }
+
     /// `phys_footprint` from `TASK_VM_INFO` — the number Activity Monitor shows as "Memory".
     private static func physFootprintBytes() -> UInt64 {
         var info = task_vm_info_data_t()
@@ -255,6 +289,9 @@ public enum KalkiLauncher {
                                          case failed or the area matched nothing.
           Kalki --snapshot [dir]         Render every registered snapshot case to
                                          <dir>/<name>.png (default \(defaultSnapshotDirectory)).
+          Kalki --write-iconset <dir>    Render the app icon into <dir> as a macOS .iconset,
+                                         ready for `iconutil --convert icns`. Used by
+                                         Scripts/bundle.sh.
           Kalki --version                Print the version.
           Kalki --help                   Print this help.
 

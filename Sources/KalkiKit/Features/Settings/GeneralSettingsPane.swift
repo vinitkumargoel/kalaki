@@ -88,7 +88,7 @@ struct GeneralSettingsPane: View {
 
 #Preview("General") {
     GeneralSettingsPane(
-        settings: SettingsStore(defaults: UserDefaults(suiteName: "app.kalki.preview") ?? .standard)
+        settings: SettingsStore(defaults: UserDefaults(suiteName: "com.kalkidb.preview") ?? .standard)
     )
     .frame(width: 600, height: 560)
 }

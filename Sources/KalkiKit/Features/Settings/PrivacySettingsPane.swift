@@ -138,7 +138,7 @@ struct PrivacySettingsPane: View {
 
 #Preview("Privacy") {
     PrivacySettingsPane(
-        settings: SettingsStore(defaults: UserDefaults(suiteName: "app.kalki.preview") ?? .standard)
+        settings: SettingsStore(defaults: UserDefaults(suiteName: "com.kalkidb.preview") ?? .standard)
     )
     .frame(width: 640, height: 600)
 }

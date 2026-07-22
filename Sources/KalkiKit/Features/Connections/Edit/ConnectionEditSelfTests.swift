@@ -440,7 +440,7 @@ enum ConnectionEditSelfTests {
         [
             SelfTestCase.mainActor(area: area, name: "save-writes-the-profile-without-the-password") {
                 let previousService = KeychainVault.serviceName
-                KeychainVault.serviceName = "app.kalki.secrets.connection-edit-selftest"
+                KeychainVault.serviceName = "com.kalkidb.secrets.connection-edit-selftest"
                 let directory = FileManager.default.temporaryDirectory
                     .appendingPathComponent("kalki-selftest-connection-edit-\(UUID().uuidString)")
                 defer {
@@ -527,7 +527,7 @@ enum ConnectionEditSelfTests {
 
             SelfTestCase.mainActor(area: area, name: "editing-a-saved-profile-loads-every-field") {
                 let previousService = KeychainVault.serviceName
-                KeychainVault.serviceName = "app.kalki.secrets.connection-edit-selftest-load"
+                KeychainVault.serviceName = "com.kalkidb.secrets.connection-edit-selftest-load"
                 defer {
                     KeychainVault.deleteAll()
                     KeychainVault.serviceName = previousService

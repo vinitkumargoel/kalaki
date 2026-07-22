@@ -183,6 +183,17 @@ enum Theme {
     /// Hover / pressed evergreen.
     static let evergreenDark = Color(kalkiHex: 0x0A523C)
 
+    // The three tones of the brand mark (`BrandMark`). Each is opaque here; the per-layer
+    // opacities that separate the plinth's top face from its body and band live next to the
+    // geometry, in `BrandMark.layers`, so one table describes the whole stack.
+
+    /// Mint of the datastore plinth the horse stands on. Brand mark only.
+    static let brandPlinth = Color(kalkiHex: 0x7FD8B4)
+    /// The horse itself — Kalki's white mount.
+    static let brandHorse = Color(kalkiHex: 0xFFFFFF)
+    /// Contact shadow under the hooves, so the horse stands on the plinth rather than floating.
+    static let brandMarkShadow = Color(kalkiHex: 0x000000)
+
     /// Live accent — reads Settings, falls back to evergreen.
     @MainActor static var accent: Color { ThemeSettings.accent.base }
     /// Live accent, darker (hover / pressed / selected label).
@@ -368,7 +379,6 @@ enum Theme {
     @MainActor static var sheetTitle: Font { ui(13.5, .bold) }
     @MainActor static var heading: Font { ui(14, .semibold) }
     @MainActor static var brandTitle: Font { ui(21, .bold) }
-    @MainActor static var brandGlyph: Font { ui(26, .bold) }
 
     // Semantic mono fonts.
     /// Inline shortcut hints — mono 10 (PRD §3.1).

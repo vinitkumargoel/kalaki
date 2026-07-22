@@ -213,7 +213,7 @@ enum ModelsSelfTests {
             let directory = try ModelsTestSupport.makeScratchDirectory("profiles")
             defer { ModelsTestSupport.removeDirectory(directory) }
             let previousService = KeychainVault.serviceName
-            KeychainVault.serviceName = "app.kalki.secrets.selftest"
+            KeychainVault.serviceName = "com.kalkidb.secrets.selftest"
             defer {
                 KeychainVault.deleteAll()
                 KeychainVault.serviceName = previousService
@@ -278,7 +278,7 @@ enum ModelsSelfTests {
 
     private static var settingsDefaultsCase: SelfTestCase {
         SelfTestCase.mainActor(area: area, name: "settings-defaults-persist-and-reset") {
-            let suite = "app.kalki.settings.selftest.\(UUID().uuidString)"
+            let suite = "com.kalkidb.settings.selftest.\(UUID().uuidString)"
             guard let defaults = UserDefaults(suiteName: suite) else {
                 throw SelfTestFailure("could not create the UserDefaults suite \(suite)")
             }

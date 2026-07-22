@@ -24,7 +24,7 @@ enum ModelsSmokeSteps {
 
             SmokeStep(name: "models/keychain-answers-in-app") {
                 let previousService = KeychainVault.serviceName
-                KeychainVault.serviceName = "app.kalki.secrets.smoke"
+                KeychainVault.serviceName = "com.kalkidb.secrets.smoke"
                 defer {
                     KeychainVault.deleteAll()
                     KeychainVault.serviceName = previousService

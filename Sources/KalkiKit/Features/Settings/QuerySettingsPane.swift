@@ -200,7 +200,7 @@ struct QuerySettingsPane: View {
 
 #Preview("Query") {
     QuerySettingsPane(
-        settings: SettingsStore(defaults: UserDefaults(suiteName: "app.kalki.preview") ?? .standard),
+        settings: SettingsStore(defaults: UserDefaults(suiteName: "com.kalkidb.preview") ?? .standard),
         history: HistoryStore(directory: FileManager.default.temporaryDirectory, fileName: "preview-history.json")
     )
     .frame(width: 620, height: 620)

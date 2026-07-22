@@ -325,7 +325,7 @@ final class KeychainVaultTests: XCTestCase {
     override func setUp() {
         super.setUp()
         previousService = KeychainVault.serviceName
-        KeychainVault.serviceName = "app.kalki.secrets.unittests"
+        KeychainVault.serviceName = "com.kalkidb.secrets.unittests"
     }
 
     override func tearDown() {
@@ -405,7 +405,7 @@ final class SecretsStoreTests: XCTestCase {
     override func setUp() {
         super.setUp()
         previousService = KeychainVault.serviceName
-        KeychainVault.serviceName = "app.kalki.secrets.unittests.secretsstore"
+        KeychainVault.serviceName = "com.kalkidb.secrets.unittests.secretsstore"
     }
 
     override func tearDown() {
@@ -505,7 +505,7 @@ final class ProfilesStoreTests: XCTestCase {
 
     func testRemovePurgesKeychainSecrets() throws {
         let previousService = KeychainVault.serviceName
-        KeychainVault.serviceName = "app.kalki.secrets.unittests.profiles"
+        KeychainVault.serviceName = "com.kalkidb.secrets.unittests.profiles"
         defer {
             KeychainVault.deleteAll()
             KeychainVault.serviceName = previousService

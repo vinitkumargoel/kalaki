@@ -265,7 +265,7 @@ final class KalkiSettingsWindow: NSObject, NSWindowDelegate {
 
 #Preview("Settings") {
     KalkiSettingsView(
-        settings: SettingsStore(defaults: UserDefaults(suiteName: "app.kalki.preview") ?? .standard),
+        settings: SettingsStore(defaults: UserDefaults(suiteName: "com.kalkidb.preview") ?? .standard),
         history: HistoryStore(
             directory: FileManager.default.temporaryDirectory,
             fileName: "preview-history.json"

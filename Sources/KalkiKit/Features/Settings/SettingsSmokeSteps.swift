@@ -114,7 +114,7 @@ enum SettingsSmokeSteps {
                 // The handler MongoSession's logger gets must see the app-wide level, which is
                 // what makes the SET-8 popup live rather than decorative.
                 try expect(
-                    KalkiLogHandler(label: "app.kalki.session").logLevel == settings.logLevel.loggerLevel,
+                    KalkiLogHandler(label: "com.kalkidb.session").logLevel == settings.logLevel.loggerLevel,
                     "a freshly created log handler ignored the SET-8 level"
                 )
             },

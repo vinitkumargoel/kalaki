@@ -167,11 +167,11 @@ struct ConnectionsSettingsPane: View {
             return "Kalki has no secrets in your Keychain right now. Passwords, SSH passwords and "
                 + "key passphrases are stored there — never in connections.json, never in an export."
         case 1:
-            return "1 secret is stored in your login Keychain under the service app.kalki.secrets. "
+            return "1 secret is stored in your login Keychain under the service com.kalkidb.secrets. "
                 + "Forgetting it means the next connection that needs it will ask for it again."
         default:
             return "\(storedSecretCount) secrets are stored in your login Keychain under the "
-                + "service app.kalki.secrets. Forgetting them means the next connection that "
+                + "service com.kalkidb.secrets. Forgetting them means the next connection that "
                 + "needs one will ask for it again."
         }
     }
@@ -226,7 +226,7 @@ struct ConnectionsSettingsPane: View {
 
 #Preview("Connections") {
     ConnectionsSettingsPane(
-        settings: SettingsStore(defaults: UserDefaults(suiteName: "app.kalki.preview") ?? .standard),
+        settings: SettingsStore(defaults: UserDefaults(suiteName: "com.kalkidb.preview") ?? .standard),
         profiles: ProfilesStore(
             directory: FileManager.default.temporaryDirectory,
             fileName: "preview-connections.json",

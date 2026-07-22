@@ -58,7 +58,7 @@ public actor MongoSession {
     public init(target: MongoTarget, secret: String? = nil) {
         self.target = target
         self.secret = secret
-        self.logger = Logger(label: "app.kalki.session")
+        self.logger = Logger(label: "com.kalkidb.session")
     }
 
     /// Contract form: takes any type that can describe itself as a ``MongoTarget`` — which

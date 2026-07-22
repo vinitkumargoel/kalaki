@@ -360,7 +360,7 @@ enum SettingsSelfTests {
 
                 // A handler created the way MongoSession creates its logger must follow the
                 // app-wide level, which is what makes the popup live rather than decorative.
-                let handler = KalkiLogHandler(label: "app.kalki.session")
+                let handler = KalkiLogHandler(label: "com.kalkidb.session")
                 try expectEqual(handler.logLevel, .trace, "handler level follows the setting")
 
                 store.logLevel = .error

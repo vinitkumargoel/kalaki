@@ -57,7 +57,7 @@ On first launch Kalki shows the welcome window. Press **⌘N**, paste
 `mongodb://127.0.0.1:27017`, hit **Test Connection**, then **Save** and **Open**.
 
 Passwords, TLS key passphrases and SSH secrets are stored in the macOS Keychain (service
-`app.kalki.secrets`), never in the profile file. Profiles, query history and saved queries live in
+`com.kalkidb.secrets`), never in the profile file. Profiles, query history and saved queries live in
 `~/Library/Application Support/Kalki/`; preferences in `UserDefaults`.
 
 ### Scripts
