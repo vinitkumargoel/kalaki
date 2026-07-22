@@ -40,6 +40,7 @@ enum Registry {
             + ValidationSelfTests.cases
             + ExplainSelfTests.cases
             + ImportExportSelfTests.cases
+            + AssistSelfTests.cases
             + IntegrationSelfTests.cases
             + InteractionAuditSelfTests.cases
             + StateAuditSelfTests.cases
@@ -69,6 +70,7 @@ enum Registry {
             + ValidationSnapshots.cases
             + ExplainSnapshots.cases
             + ImportExportSnapshots.cases
+            + AssistSnapshots.cases
             + ContextMenuSnapshots.cases
     }
 

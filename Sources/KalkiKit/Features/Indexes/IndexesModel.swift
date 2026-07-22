@@ -170,6 +170,13 @@ final class IndexesModel: ObservableObject, TabActions {
         }
         refreshedAt = Date()
         phase = indexes.contains { !$0.isDefaultIDIndex } ? .loaded : .onlyDefaultIndex
+        // QRY-5: the query bar's completions rank indexed fields first. This tab has just paid
+        // for the `listIndexes` call, so publishing it here saves the query bar making its own.
+        IndexHintCache.shared.store(
+            indexes,
+            connectionID: profile.id,
+            namespace: "\(database).\(collection)"
+        )
         syncChrome()
     }
 

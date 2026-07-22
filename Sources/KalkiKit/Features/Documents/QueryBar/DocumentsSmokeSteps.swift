@@ -49,6 +49,35 @@ enum DocumentsSmokeSteps {
                     "the results header did not describe the window; got \(range ?? "nil")"
                 )
             },
+
+            // QRY-5. Everything else about completion is tested against fixtures; this is the one
+            // check that the field names come from a real collection on a real server — the page
+            // that just loaded, plus that collection's actual indexes.
+            SmokeStep(name: "documents/suggests-real-field-names-from-a-live-collection") {
+                let harness = try DocumentsSelfTests.makeHarness()
+                harness.model.draft.limitText = "10"
+                harness.model.start()
+                try await DocumentsSelfTests.waitForLoad(harness.model)
+                harness.model.loadIndexHintsForAssist()
+
+                let sources = harness.model.assistSources(dialect: .findFilter)
+                let list = AssistFixtures.list("{ st⌶ }", sources: sources)
+                await harness.tearDown()
+
+                let first = try expectUnwrap(
+                    list.items.first,
+                    "typing `{ st` against a live collection suggested nothing at all"
+                )
+                try expectEqual(
+                    first.label, "status",
+                    "the first suggestion for `st` is not the field the collection actually has"
+                )
+                try expect(
+                    sources.fields.contains { $0.path == "placedAt" },
+                    "the live page contributed no field names; got "
+                        + "\(sources.fields.prefix(8).map(\.path))"
+                )
+            },
         ]
     }
 }

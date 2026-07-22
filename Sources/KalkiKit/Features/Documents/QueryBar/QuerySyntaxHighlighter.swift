@@ -68,9 +68,30 @@ enum QuerySyntaxHighlighter {
         "MaxKey": .helper,
     ]
 
+    /// One lexing pass, kept whole.
+    ///
+    /// Token ranges are character offsets, so everything downstream — the highlighter's colouring
+    /// and the completion resolver alike — needs the text as an array of `Character`. Building
+    /// that array is the most expensive part of either, and a keystroke should pay for it once.
+    struct Lex {
+        let characters: [Character]
+        let tokens: [Token]
+
+        static let empty = Lex(characters: [], tokens: [])
+    }
+
+    /// Splits and tokenises in one go, for callers that need both halves.
+    static func lex(_ text: String) -> Lex {
+        let characters = Array(text)
+        return Lex(characters: characters, tokens: tokens(in: characters))
+    }
+
     /// Tokenises `text`. Always succeeds; unrecognised characters become `.unknown` runs.
     static func tokens(in text: String) -> [Token] {
-        let characters = Array(text)
+        tokens(in: Array(text))
+    }
+
+    static func tokens(in characters: [Character]) -> [Token] {
         var tokens: [Token] = []
         var index = 0
 

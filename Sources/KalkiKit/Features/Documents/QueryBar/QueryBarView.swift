@@ -29,6 +29,9 @@ struct QueryBarView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.borderHairlineWarm).frame(height: Theme.hairline)
         }
+        // QRY-5: one `listIndexes` per collection, so completions can say which fields an index
+        // actually covers. Catalogue metadata only — no documents are read.
+        .onAppear { model.loadIndexHintsForAssist() }
         .contextMenu { QueryBarContextMenu(model: model, savePromptPresented: $savePromptPresented) }
         .sheet(isPresented: $savePromptPresented) {
             SaveQueryPrompt(name: $saveName) { name in
@@ -53,6 +56,7 @@ struct QueryBarView: View {
                 placeholder: QueryDraft.seededFilter,
                 accessibilityLabel: "Filter for \(model.namespaceText)",
                 isInvalid: model.issues[.filter] != nil,
+                assist: model.assistContext(dialect: .findFilter),
                 onSubmit: { if model.draft.isRunnable { model.run() } },
                 onEscape: { if model.phase.isRunning { model.cancel() } }
             )

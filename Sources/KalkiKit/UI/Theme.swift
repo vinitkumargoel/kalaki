@@ -291,6 +291,19 @@ enum Theme {
     /// Alternate row tint in the tree view, so the eye can track a wide row from key to value.
     static let treeRowStripe = Color(kalkiHex: 0xFBFAF8)
 
+    // MARK: Query assistance (QRY-5)
+
+    /// Completion panel surface. Same family as the command-palette card, since both are floating
+    /// overlays above the workspace rather than part of it.
+    static let completionBackground = Color(kalkiHex: 0xFBFAF9)
+    /// Section-header strip inside the panel.
+    static let completionSectionBackground = Color(kalkiHex: 0xF2F1EE)
+    /// The summary line under the list, which explains the highlighted row.
+    static let completionSummaryBackground = Color(kalkiHex: 0xF6F5F2)
+    /// `idx 1` badge on a field an index covers.
+    static let indexBadgeBackground = Color(kalkiHex: 0xE2EFE9)
+    static let indexBadgeText = Color(kalkiHex: 0x0E6B4E)
+
     // MARK: Environment badges
 
     static let envProdBackground = Color(kalkiHex: 0x9A3412)
@@ -479,6 +492,20 @@ enum Theme {
 
     /// Type-badge column at the trailing edge of a tree row.
     static let treeTypeColumnWidth: CGFloat = 44
+
+    // Completion panel (QRY-5).
+
+    /// Wide enough for a long dotted field path plus its type summary and index badge, narrow
+    /// enough not to cover the query it is helping you write.
+    static let completionPanelWidth: CGFloat = 380
+    static let completionRowHeight: CGFloat = 22
+    /// Rows visible before the list scrolls. Past this the panel stops being a hint and starts
+    /// being a directory of the collection.
+    static let completionVisibleRows: Int = 9
+    /// Tag column (`op`, `fld`, `fn`) at the leading edge of a row.
+    static let completionTagWidth: CGFloat = 24
+    /// Gap between the caret and the top of the panel.
+    static let completionCaretGap: CGFloat = 4
 
     // Radii (PRD §3.1).
     static let radiusButton: CGFloat = 6

@@ -88,6 +88,8 @@ struct QueryEditorView: NSViewRepresentable {
     var isEnabled: Bool = true
     var accessibilityLabel: String
     var style: QueryEditorStyle
+    /// Completion vocabulary and field sources (QRY-5). `nil` switches assistance off entirely.
+    var assist: AssistContext?
     var onSubmit: () -> Void = {}
     var onEscape: () -> Void = {}
 
@@ -120,6 +122,7 @@ struct QueryEditorView: NSViewRepresentable {
         textView.setAccessibilityLabel(accessibilityLabel)
         textView.string = text
         context.coordinator.applyHighlight(to: textView, style: style)
+        context.coordinator.completion.attach(to: textView)
 
         let scroll = NSScrollView()
         scroll.documentView = textView
@@ -148,6 +151,9 @@ struct QueryEditorView: NSViewRepresentable {
         textView.font = style.font
         textView.setAccessibilityLabel(accessibilityLabel)
         context.coordinator.applyHighlight(to: textView, style: style)
+        context.coordinator.completion.update(
+            context: assist ?? AssistContext(dialect: .findFilter, isEnabled: false)
+        )
 
         if let caret, let position = caret.wrappedValue {
             let offset = QuerySyntaxHighlighter.utf16Offset(ofCharacter: position, in: text)
@@ -167,11 +173,19 @@ struct QueryEditorView: NSViewRepresentable {
         var parent: QueryEditorView
         /// Guards against echoing a programmatic change back into the binding.
         var isApplyingModelChange = false
+        /// QRY-5 completion for this editor.
+        let completion = CompletionController()
 
         init(_ parent: QueryEditorView) { self.parent = parent }
 
         /// Return runs the query instead of inserting a newline; Esc cancels a running one.
+        ///
+        /// The completion panel is consulted first: while it is up, ↑↓ move its selection and
+        /// ⇥/↩ accept. It returns `false` whenever it is closed, so with no panel this behaves
+        /// exactly as it always has.
         func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            if completion.handle(commandSelector) { return true }
+
             switch commandSelector {
             case #selector(NSResponder.insertNewline(_:)):
                 parent.onSubmit()
@@ -188,18 +202,33 @@ struct QueryEditorView: NSViewRepresentable {
             guard !isApplyingModelChange,
                   let textView = notification.object as? KalkiQueryTextView else { return }
             parent.text = textView.string
-            applyHighlight(to: textView, style: parent.style)
+            let lex = applyHighlight(to: textView, style: parent.style)
+            completion.refresh(lex: lex)
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            // Moving the caret away from the word being completed makes the list stale.
+            guard !isApplyingModelChange, completion.isVisible else { return }
+            completion.refresh()
         }
 
         /// Repaints every token. Cheap: a filter is a handful of characters and the lexer is a
         /// single pass, so this runs comfortably inside a keystroke.
-        func applyHighlight(to textView: NSTextView, style: QueryEditorStyle) {
-            guard let storage = textView.textStorage else { return }
+        ///
+        /// Returns the whole lexing pass so the completion controller can resolve the caret
+        /// against it rather than splitting and lexing the string a second time per keystroke.
+        @discardableResult
+        func applyHighlight(
+            to textView: NSTextView,
+            style: QueryEditorStyle
+        ) -> QuerySyntaxHighlighter.Lex {
+            guard let storage = textView.textStorage else { return .empty }
             let text = textView.string
             let full = NSRange(location: 0, length: (text as NSString).length)
+            let lex = QuerySyntaxHighlighter.lex(text)
             storage.beginEditing()
             storage.setAttributes([.font: style.font, .foregroundColor: style.defaultColor], range: full)
-            for token in QuerySyntaxHighlighter.tokens(in: text) {
+            for token in lex.tokens {
                 guard let range = QuerySyntaxHighlighter.nsRange(for: token.range, in: text),
                       NSMaxRange(range) <= full.length,
                       let color = style.colors[token.kind] else { continue }
@@ -207,6 +236,7 @@ struct QueryEditorView: NSViewRepresentable {
             }
             storage.endEditing()
             textView.typingAttributes = [.font: style.font, .foregroundColor: style.defaultColor]
+            return lex
         }
     }
 }
@@ -223,6 +253,8 @@ struct QueryEditorField: View {
     var isEnabled: Bool = true
     var isInvalid: Bool = false
     var height: CGFloat = 26
+    /// QRY-5 assistance. `nil` leaves the editor exactly as it was before completion existed.
+    var assist: AssistContext?
     var onSubmit: () -> Void = {}
     var onEscape: () -> Void = {}
 
@@ -252,6 +284,7 @@ struct QueryEditorField: View {
                     isEnabled: isEnabled,
                     accessibilityLabel: accessibilityLabel,
                     style: .current(),
+                    assist: assist,
                     onSubmit: onSubmit,
                     onEscape: onEscape
                 )
