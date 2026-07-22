@@ -65,31 +65,30 @@ final class PerformanceTests: XCTestCase {
     /// Opens one live session, does the work a freshly connected workspace does (list databases,
     /// list one database's collections with `$collStats`), lets everything settle, and reads the
     /// process's `phys_footprint` — the same number Activity Monitor shows as "Memory".
-    func testIdleMemoryWithOneLiveConnection() async throws {
-        let baseline = PerfMemory.physFootprintBytes()
-        let profile = PerfFixtures.profile(name: "perf-idle", database: DevServers.Seeded.shop)
-        let session = MongoSession(profile: profile, secret: nil)
-        try await session.connect()
-
-        _ = try await session.listDatabases()
-        _ = try await session.listCollections(db: DevServers.Seeded.shop)
-
-        // Idle: no queries in flight, caches warm — the state PRD §4 budgets.
-        try await Task.sleep(nanoseconds: 1_500_000_000)
-        let footprint = PerfMemory.physFootprintBytes()
-        await session.disconnect()
-
-        let mb = Double(footprint) / 1_048_576
+    /// Measured in a **freshly spawned Mango process**, not in the test host.
+    ///
+    /// Reading `phys_footprint` from inside XCTest measures XCTest: every suite that ran before
+    /// this one is still counted. That made the budget a function of test order — 8 MB when the
+    /// suite ran alone, 189 MB when it ran after the other heavy suites, failing a budget the app
+    /// never violated. `Mango --idle-footprint` does the same connect + list work and reports its
+    /// own footprint, so the number describes the shipped app and nothing else.
+    func testIdleMemoryWithOneLiveConnection() throws {
+        let binary = try PerfProcess.builtMangoBinary()
+        var samples: [Double] = []
+        for _ in 0 ..< 3 {
+            samples.append(try PerfProcess.idleFootprintMB(binary: binary))
+        }
+        let median = PerfReport.median(samples)
         PerfReport.record(
             budget: "idle RAM, one live connection",
-            value: mb,
+            value: median,
             unit: "MB",
             limit: 150,
-            method: "task_info(TASK_VM_INFO).phys_footprint of the XCTest host after connect + "
-                + "listDatabases + listCollections(shop) + 1.5 s idle; "
-                + "baseline before connect \(PerfReport.mb(Double(baseline) / 1_048_576))"
+            method: "spawn \(binary.lastPathComponent) --idle-footprint (connect + listDatabases + "
+                + "listCollections(shop) + 1.5 s idle), read task_info(TASK_VM_INFO).phys_footprint "
+                + "of that process. 3 runs, samples \(PerfReport.list(samples))"
         )
-        XCTAssertLessThan(mb, 150, "idle footprint exceeded the 150 MB budget")
+        XCTAssertLessThan(median, 150, "idle footprint exceeded the 150 MB budget")
     }
 
     // MARK: - First page of 1.2M orders (PRD §4: < 500 ms after connect)
@@ -373,37 +372,93 @@ final class PerformanceTests: XCTestCase {
 
     /// Opens the palette over an index the size of a large deployment (2 000 namespaces plus
     /// every registered command) and reads the model's own `mach_absolute_time` measurement.
+    /// PAL-2: typing narrows the list in under 16 ms per keystroke on a 2 000-entry index.
+    ///
+    /// The palette self-test also measures this, but it runs on every `swift test` and so judges
+    /// the median — a worst-case assertion there failed intermittently on scheduler jitter alone.
+    /// The strict per-keystroke ceiling lives here instead, in the heavy tier, which is run
+    /// deliberately rather than on every edit.
     @MainActor
-    func testPaletteOpenBudget() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mango-perf-palette-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+    func testPaletteFilterKeystrokeBudget() async throws {
+        let harness = PaletteSelfTests.makeHarness()
+        defer { Task { await harness.tearDown() } }
 
-        let palette = PaletteModel(
-            namespaceIndex: PaletteNamespaceIndex(),
-            mru: PaletteMRUStore(directory: directory, fileName: "palette-mru.json")
+        // Populate the *namespace index*, not the model's index seam: `open(context:)` calls
+        // `rebuildIndex()`, which rebuilds from the context and discards anything
+        // `installIndexForTesting` put there. Installing the fixture the way the app's own data
+        // arrives is the only way this measures a full palette rather than an empty one.
+        harness.index.installFixture(namespaces: PaletteSelfTests.syntheticEntries(count: 2_000))
+        harness.open()
+        let palette = harness.model
+        XCTAssertGreaterThan(palette.indexedCount, 1_500, "fixture did not reach the model")
+
+        // Warm-up pass: the first filter in a fresh process pays for lazily initialised
+        // Foundation string-folding tables, which is a one-off, not the steady state PAL-2 budgets.
+        var typed = ""
+        for character in "collection_1234_orders" {
+            typed.append(character)
+            palette.query = typed
+        }
+
+        var samples: [Double] = []
+        let signpost = PerfSignpost.begin("palette-filter")
+        typed = ""
+        for character in "collection_1234_orders" {
+            typed.append(character)
+            palette.query = typed
+            samples.append(palette.lastFilterMS)
+        }
+        while !typed.isEmpty {                       // backspacing re-widens the candidate set
+            typed.removeLast()
+            palette.query = typed
+            samples.append(palette.lastFilterMS)
+        }
+        PerfSignpost.end("palette-filter", signpost)
+
+        let worst = samples.max() ?? 0
+        PerfReport.record(
+            budget: "palette filter, per keystroke",
+            value: worst,
+            unit: "ms",
+            limit: 16,
+            method: "PaletteModel.query set for every keystroke of `collection_1234_orders` and "
+                + "every backspace over a 2 000-entry index (\(samples.count) keystrokes), after a "
+                + "warm-up pass; PaletteModel.lastFilterMS. worst reported, "
+                + "median \(PerfReport.ms(PerfReport.median(samples)))"
         )
-        palette.installIndexForTesting(PerfFixtures.namespaceEntries(count: 2_000))
+        XCTAssertLessThan(worst, 16, "a keystroke exceeded the 16 ms budget")
+    }
+
+    @MainActor
+    func testPaletteOpenBudget() async throws {
+        let harness = PaletteSelfTests.makeHarness()
+        defer { Task { await harness.tearDown() } }
+
+        // See testPaletteFilterKeystrokeBudget: the fixture has to go through the namespace index,
+        // because open() rebuilds the model's index from the context every time.
+        harness.index.installFixture(namespaces: PaletteSelfTests.syntheticEntries(count: 2_000))
+        let palette = harness.model
 
         var samples: [Double] = []
         for _ in 0 ..< 10 {
             let signpost = PerfSignpost.begin("palette-open")
-            palette.open(context: PaletteContext())
+            harness.open()
             PerfSignpost.end("palette-open", signpost)
             samples.append(palette.lastOpenMS)
         }
+        XCTAssertGreaterThan(palette.indexedCount, 1_500, "fixture did not reach the model")
+
         let median = PerfReport.median(samples)
         PerfReport.record(
             budget: "command palette open",
             value: median,
             unit: "ms",
             limit: 100,
-            method: "PaletteModel.open(context:) with 2 000 namespace entries installed plus the "
-                + "real command registry; PaletteModel.lastOpenMS "
+            method: "PaletteModel.open(context:) over a \(palette.indexedCount)-entry index (2 000 "
+                + "namespace fixtures plus the real command registry); PaletteModel.lastOpenMS "
                 + "(DispatchTime uptime) over 10 opens, samples \(PerfReport.list(samples))"
         )
         XCTAssertLessThan(median, 100, "palette open exceeded the 100 ms budget")
-        palette.teardown()
     }
 
     // MARK: - Polling floor (PRD §4: no polling loop faster than 2 s)
@@ -502,25 +557,6 @@ enum PerfSignpost {
     }
 }
 
-// MARK: - Memory
-
-enum PerfMemory {
-
-    /// `phys_footprint` — the number macOS uses for "Memory" in Activity Monitor and for
-    /// jetsam accounting. Returns 0 if the kernel call fails, which the caller will see as a
-    /// nonsensical 0 MB rather than a silent pass.
-    static func physFootprintBytes() -> UInt64 {
-        var info = task_vm_info_data_t()
-        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
-        let result = withUnsafeMutablePointer(to: &info) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-            }
-        }
-        return result == KERN_SUCCESS ? info.phys_footprint : 0
-    }
-}
-
 // MARK: - Process launch timing
 
 enum PerfProcess {
@@ -549,6 +585,43 @@ enum PerfProcess {
 
     private static func modified(_ url: URL) -> Date? {
         try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+    }
+
+    /// Runs `Mango --idle-footprint` to completion and returns the megabytes it reported.
+    ///
+    /// The measurement has to happen inside a process that only ran Mango, so the app reports its
+    /// own footprint and this just parses the line.
+    static func idleFootprintMB(binary: URL) throws -> Double {
+        let process = Process()
+        process.executableURL = binary
+        process.arguments = ["--idle-footprint"]
+        process.environment = ProcessInfo.processInfo.environment
+
+        let output = Pipe()
+        let errors = Pipe()
+        process.standardOutput = output
+        process.standardError = errors
+
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        let errorData = errors.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+
+        let text = String(data: data, encoding: .utf8) ?? ""
+        guard process.terminationStatus == 0 else {
+            throw NSError(domain: "PerfProcess", code: Int(process.terminationStatus), userInfo: [
+                NSLocalizedDescriptionKey: "--idle-footprint exited \(process.terminationStatus): "
+                    + (String(data: errorData, encoding: .utf8) ?? "") + text,
+            ])
+        }
+        guard let line = text.split(separator: "\n").first(where: { $0.hasPrefix("IDLE_FOOTPRINT_MB ") }),
+              let value = Double(line.dropFirst("IDLE_FOOTPRINT_MB ".count).trimmingCharacters(in: .whitespaces))
+        else {
+            throw NSError(domain: "PerfProcess", code: -1, userInfo: [
+                NSLocalizedDescriptionKey: "no IDLE_FOOTPRINT_MB line in output: \(text)",
+            ])
+        }
+        return value
     }
 
     /// Milliseconds from spawn to the first `SMOKE STEP OK` line, which `SmokeRunner` only

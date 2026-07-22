@@ -10,6 +10,7 @@ import SwiftUI
 /// Mango                        launch the SwiftUI app
 /// Mango --selftest [area|all]  headless self-test run, exit 1 on any failure
 /// Mango --snapshot <dir>       render every registered SnapshotCase to <dir>/<name>.png
+/// Mango --idle-footprint       connect once, idle, print IDLE_FOOTPRINT_MB <n> (PRD §4)
 /// Mango --version | --help
 /// MANGO_SMOKE=1 Mango          boot the real app, run smoke steps, print SMOKE OK, exit
 /// ```
@@ -62,6 +63,9 @@ public enum MangoLauncher {
         case .snapshot(let directory):
             await renderSnapshots(directory: directory)
 
+        case .idleFootprint:
+            await reportIdleFootprint()
+
         case .version:
             print("Mango \(version)")
             exit(0)
@@ -84,6 +88,7 @@ public enum MangoLauncher {
         case app(smoke: Bool)
         case selfTest(area: String)
         case snapshot(directory: String)
+        case idleFootprint
         case version
         case help
         case usageError(String)
@@ -104,6 +109,10 @@ public enum MangoLauncher {
         case "--snapshot":
             if rest.count > 1 { return .usageError("--snapshot takes at most one directory, got \(rest.count)") }
             return .snapshot(directory: rest.first ?? defaultSnapshotDirectory)
+
+        case "--idle-footprint":
+            if !rest.isEmpty { return .usageError("--idle-footprint takes no arguments, got \(rest.count)") }
+            return .idleFootprint
 
         case "--version", "-v":
             return .version
@@ -169,6 +178,67 @@ public enum MangoLauncher {
         )
         fflush(stdout)
         exit(result.failures.isEmpty ? 0 : 1)
+    }
+
+    /// Reports this process's resident footprint after doing the work a freshly connected
+    /// workspace does, then idling — the state PRD §4 budgets at < 150 MB.
+    ///
+    /// This exists as a *mode of the app* rather than a test helper on purpose. Measuring
+    /// `phys_footprint` from inside the XCTest host measures the host: every suite that ran
+    /// earlier in that process is still counted, so the number is whatever the test order
+    /// happened to leave behind (it read 8 MB alone and 189 MB after 70 other tests). A budget
+    /// on the shipped app has to be read from a process that only ever ran the shipped app.
+    @MainActor
+    private static func reportIdleFootprint() async -> Never {
+        Watchdog.arm(
+            seconds: watchdogSeconds(default: headlessWatchdogSeconds),
+            message: "IDLE FOOTPRINT FAILED: timed out"
+        )
+        SnapshotRunner.prepareHeadlessAppKit()
+        MangoModules.installAll()
+
+        var profile = ConnectionProfile(
+            name: "idle-footprint",
+            environment: .dev,
+            uriString: DevServers.standalone(database: DevServers.Seeded.shop)
+        )
+        profile.advanced.connectTimeoutMS = 8_000
+        profile.advanced.socketTimeoutMS = 60_000
+
+        let session = MongoSession(profile: profile, secret: nil)
+        do {
+            try await session.connect()
+            _ = try await session.listDatabases()
+            _ = try await session.listCollections(db: DevServers.Seeded.shop)
+        } catch {
+            FileHandle.standardError.write(
+                Data("IDLE FOOTPRINT FAILED: \(error.localizedDescription)\n".utf8)
+            )
+            exit(1)
+        }
+
+        // Idle: nothing in flight, caches warm.
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        let megabytes = Double(physFootprintBytes()) / 1_048_576
+        await session.disconnect()
+
+        print(String(format: "IDLE_FOOTPRINT_MB %.2f", megabytes))
+        fflush(stdout)
+        exit(0)
+    }
+
+    /// `phys_footprint` from `TASK_VM_INFO` — the number Activity Monitor shows as "Memory".
+    private static func physFootprintBytes() -> UInt64 {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(
+            MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
+        )
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { rebound in
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), rebound, &count)
+            }
+        }
+        return status == KERN_SUCCESS ? info.phys_footprint : 0
     }
 
     // MARK: - Help
