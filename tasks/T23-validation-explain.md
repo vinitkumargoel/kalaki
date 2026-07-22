@@ -3,7 +3,7 @@
 Wave: 2 · Status: DONE · Owner: T23
 Depends on: T14 (query bar Explain entry, BSONEditor) · Parallel with: T20–T22, T24–T27
 PRD: VALID-1/2, EXPLAIN-1/2, STATE-3/9, design language
-Owns: `Sources/Kalaki/Features/Validation/`, `Sources/Kalaki/Features/Explain/`
+Owns: `Sources/Kalki/Features/Validation/`, `Sources/Kalki/Features/Explain/`
 
 ## Build
 
@@ -27,14 +27,14 @@ Owns: `Sources/Kalaki/Features/Validation/`, `Sources/Kalaki/Features/Explain/`
 
 ## Completion note (T23)
 
-Both tabs are live against `mongodb://127.0.0.1:27017`. Validation loads, edits and re-applies the real `$jsonSchema` on `shop.reviews` (moderate/error, never weakened — every mutating test ran in `kalaki_test_t23`, dropped afterwards); mongosh independently confirmed level/action, the `$nor` violator count and the code-121 rejection of a violating insert. Explain renders real winning/rejected plans: `{"customer.tier":"gold"}` gives the COLLSCAN banner with 288 examined vs 50 returned, `{status:"pending"}` sorted by `placedAt` gives IXSCAN `status_1_placedAt_-1`, and a 3-stage aggregation explain renders `$cursor → $group → $sort`. The task file's suggested COLLSCAN reproducer (`shipping.method`) is wrong — that field is covered by `unused_shipping_coupon`; `customer.tier` is the unindexed path.
+Both tabs are live against `mongodb://127.0.0.1:27017`. Validation loads, edits and re-applies the real `$jsonSchema` on `shop.reviews` (moderate/error, never weakened — every mutating test ran in `kalki_test_t23`, dropped afterwards); mongosh independently confirmed level/action, the `$nor` violator count and the code-121 rejection of a violating insert. Explain renders real winning/rejected plans: `{"customer.tier":"gold"}` gives the COLLSCAN banner with 288 examined vs 50 returned, `{status:"pending"}` sorted by `placedAt` gives IXSCAN `status_1_placedAt_-1`, and a 3-stage aggregation explain renders `$cursor → $group → $sort`. The task file's suggested COLLSCAN reproducer (`shipping.method`) is wrong — that field is covered by `unused_shipping_coupon`; `customer.tier` is the unindexed path.
 
-Verification: 30 self-tests (14 explain, 16 validation), 60 XCTest cases, 16 snapshots, 6 smoke steps. `Support/Registry.swift` and `App/KalakiModules.swift` are integrator-owned, so the self-tests/snapshots are currently driven through `SelfTestRunner`/`SnapshotRunner` from `Tests/KalakiKitTests/{Validation,Explain}Tests.swift`; the symbols to wire are listed in the T23 report. VALID-2 needs `ValidationQueryHandoff.seedDocumentsFilter` installed by whoever owns the Documents tab — until then the button still counts on the server, copies the filter and opens the tab, and says so.
+Verification: 30 self-tests (14 explain, 16 validation), 60 XCTest cases, 16 snapshots, 6 smoke steps. `Support/Registry.swift` and `App/KalkiModules.swift` are integrator-owned, so the self-tests/snapshots are currently driven through `SelfTestRunner`/`SnapshotRunner` from `Tests/KalkiKitTests/{Validation,Explain}Tests.swift`; the symbols to wire are listed in the T23 report. VALID-2 needs `ValidationQueryHandoff.seedDocumentsFilter` installed by whoever owns the Documents tab — until then the button still counts on the server, copies the filter and opens the tab, and says so.
 
 ## Integrator note (wave "Advanced")
 
 Registered `Validation*`/`Explain*` self-test, snapshot and smoke cases in `Support/Registry.swift`
-and `ValidationModule.install()` / `ExplainModule.install()` in `KalakiModules.installAll()`.
+and `ValidationModule.install()` / `ExplainModule.install()` in `KalkiModules.installAll()`.
 `ValidationModel` now registers a STATE-9 close guard, so closing a tab with an edited validator
 asks before discarding. `ExplainModel.openIndexesHelp` tells the truth about which of the two
 reasons disabled the button.

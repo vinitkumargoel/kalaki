@@ -34,7 +34,7 @@ MAP=(
 
 if [ "${1:-}" != "--reuse" ]; then
   echo "==> rendering snapshots (needs the dev servers up: Scripts/mongo-up.sh)"
-  swift run Kalaki --snapshot "$RENDER_DIR"
+  swift run Kalki --snapshot "$RENDER_DIR"
 fi
 
 mkdir -p "$OUT_DIR"

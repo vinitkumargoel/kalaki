@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Kalaki",
+    name: "Kalki",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Kalaki", targets: ["Kalaki"]),
-        .library(name: "KalakiKit", targets: ["KalakiKit"]),
+        .executable(name: "Kalki", targets: ["Kalki"]),
+        .library(name: "KalkiKit", targets: ["KalkiKit"]),
     ],
     dependencies: [
         .package(url: "https://github.com/orlandos-nl/MongoKitten.git", from: "7.9.0"),
@@ -14,25 +14,25 @@ let package = Package(
     targets: [
         // All app code lives here so it is testable and snapshot-renderable.
         .target(
-            name: "KalakiKit",
+            name: "KalkiKit",
             dependencies: [
                 .product(name: "MongoKitten", package: "MongoKitten"),
             ],
-            path: "Sources/KalakiKit"
+            path: "Sources/KalkiKit"
         ),
-        // Thin launcher: main.swift only forwards argv to KalakiLauncher.
+        // Thin launcher: main.swift only forwards argv to KalkiLauncher.
         .executableTarget(
-            name: "Kalaki",
-            dependencies: ["KalakiKit"],
-            path: "Sources/Kalaki"
+            name: "Kalki",
+            dependencies: ["KalkiKit"],
+            path: "Sources/Kalki"
         ),
         .testTarget(
-            name: "KalakiKitTests",
+            name: "KalkiKitTests",
             dependencies: [
-                "KalakiKit",
+                "KalkiKit",
                 .product(name: "MongoKitten", package: "MongoKitten"),
             ],
-            path: "Tests/KalakiKitTests"
+            path: "Tests/KalkiKitTests"
         ),
     ],
     swiftLanguageVersions: [.v5]

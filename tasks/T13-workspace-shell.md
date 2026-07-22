@@ -4,7 +4,7 @@ Wave: 1 · Status: DONE · Owner: T13
 Depends on: T01, T02, T03 · Parallel with: T10–T12 (T14/T18 build on this — land its contracts early)
 PRD: SHELL-1..5, NAV-1..5, CTX-1..4, STATE-2/6/7, KEY
 Design: #1a frame (sidebar, toolbar, tab strip, status bar) + #2f sidebar variant — pixel-faithful
-Owns: `Sources/Kalaki/Features/Workspace/` (+ `SessionHub` if T03 didn't already place it)
+Owns: `Sources/Kalki/Features/Workspace/` (+ `SessionHub` if T03 didn't already place it)
 
 ## Build
 
@@ -23,7 +23,7 @@ Owns: `Sources/Kalaki/Features/Workspace/` (+ `SessionHub` if T03 didn't already
 
 ## Completion note (T13)
 
-Shipped `Sources/KalakiKit/Features/Workspace/`: `WorkspaceModel` (tabs, chrome, every CTX action),
+Shipped `Sources/KalkiKit/Features/Workspace/`: `WorkspaceModel` (tabs, chrome, every CTX action),
 `WorkspaceSidebarModel` (lazy connection→database→collection tree with live `listDatabases` /
 `listCollections`+`$collStats` counts, fuzzy filter, skeleton/error rows), the 1a frame
 (232 pt sidebar · 48 pt toolbar · 34 pt tab strip · content host · 26 pt status bar), CTX-1/2/3/4

@@ -3,7 +3,7 @@
 Wave: 2 · Status: DONE · Owner: T20
 Depends on: T14 (results host, BSONEditor), T16 (views) · Parallel with: T21–T27
 PRD: AGG-1..5, STATE-2/3/9, design language (no dedicated mock — follow #1a density/tokens)
-Owns: `Sources/Kalaki/Features/Aggregation/`
+Owns: `Sources/Kalki/Features/Aggregation/`
 
 ## Build
 
@@ -21,7 +21,7 @@ Owns: `Sources/Kalaki/Features/Aggregation/`
 
 ## Completion note (T20)
 
-Built in `Sources/KalakiKit/Features/Aggregation/` (11 files). Stage cards with drag reorder,
+Built in `Sources/KalkiKit/Features/Aggregation/` (11 files). Stage cards with drag reorder,
 enable checkbox, inline burnt-orange parse errors with a caret jump, a 22-operator searchable
 picker with free-text fallback; collapsed-by-default per-stage previews (600 ms debounce, sample
 1–50, default 10) that run the prefix pipeline live; raw ⇄ stage round trip that keeps each
@@ -36,7 +36,7 @@ with `$sum` → `$sort`) is cross-checked against a hand-issued aggregate and ag
 view loads its own stages and reproduces its own output.
 
 Not wired by me (integrator-owned): `Registry.selfTests/snapshots/smokeSteps` and
-`KalakiModules.installAll()` — symbols listed in the report. `$out`/`$merge` and `create` go
+`KalkiModules.installAll()` — symbols listed in the report. `$out`/`$merge` and `create` go
 through `AggregationCommandRunner` because `MongoSession.aggregate` always appends a page window
 (MongoDB rejects any stage after `$out`) and `CreateCollectionOptions` has no `viewOn`/`pipeline`;
 both should collapse into `MongoSession` once T03 exposes them. Also found: `MongoSession`'s find
@@ -46,7 +46,7 @@ command always sets `singleBatch: true`, which the server rejects on a **view** 
 ## Integrator note (wave "Advanced")
 
 Registered `AggregationSelfTests/Snapshots/SmokeSteps.cases` in `Support/Registry.swift` and
-`AggregationModule.install()` in `KalakiModules.installAll()`.
+`AggregationModule.install()` in `KalkiModules.installAll()`.
 Deleted `AggregationCommandRunner.swift`: `MongoSession` now exposes `runWritePipeline(db:coll:pipeline:destination:)`
 and `createView(db:name:viewOn:pipeline:)`, so AGG-5 goes through the pooled session and its
 read-only enforcement instead of a short-lived cluster.

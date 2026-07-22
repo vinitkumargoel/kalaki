@@ -1,4 +1,4 @@
-# Kalaki — implementation task system (STARTUP — read me first)
+# Kalki — implementation task system (STARTUP — read me first)
 
 This folder decomposes `../PRD.md` into tasks that can be executed by **parallel implementation agents**. Every agent must read, in order:
 
@@ -14,15 +14,15 @@ This folder decomposes `../PRD.md` into tasks that can be executed by **parallel
 
 ## Current repo state (already done — do not redo)
 
-- SwiftPM package `Kalaki` builds: `Package.swift` targets macOS 14, depends on **MongoKitten 7.9** (resolved, compiles, ~65 s clean build).
-- `Sources/Kalaki/main.swift` is a throwaway scaffold — T01 replaces it with the real app entry.
+- SwiftPM package `Kalki` builds: `Package.swift` targets macOS 14, depends on **MongoKitten 7.9** (resolved, compiles, ~65 s clean build).
+- `Sources/Kalki/main.swift` is a throwaway scaffold — T01 replaces it with the real app entry.
 - Design file + its `support.js` runtime are vendored in `design/`.
 
-Build/run: `swift build` · `swift run Kalaki`. Warning-clean builds are part of done.
+Build/run: `swift build` · `swift run Kalki`. Warning-clean builds are part of done.
 
 ## Test servers
 
-- Local (safe, use for everything): `docker run -d -p 27017:27017 --name kalaki-mongo mongo:8` → `mongodb://localhost:27017`. Seed data: T31 owns `Scripts/seed.sh` (e-commerce dataset: shop/analytics/logs DBs mirroring the design). Until it exists, seed ad hoc with `mongosh`.
+- Local (safe, use for everything): `docker run -d -p 27017:27017 --name kalki-mongo mongo:8` → `mongodb://localhost:27017`. Seed data: T31 owns `Scripts/seed.sh` (e-commerce dataset: shop/analytics/logs DBs mirroring the design). Until it exists, seed ad hoc with `mongosh`.
 - The user's home-server MongoDB (see the `prod-mongo-access` skill if available to you) is **production — read-only verification only**, never mutation tests.
 
 ## Task graph
@@ -72,8 +72,8 @@ One branch (or worktree) per task: `task/T13-workspace-shell`. Merge into `main`
 Directory layout:
 
 ```
-Sources/Kalaki/
-  App/          KalakiApp.swift, AppDelegate.swift, MenuCommands.swift        (T01)
+Sources/Kalki/
+  App/          KalkiApp.swift, AppDelegate.swift, MenuCommands.swift        (T01)
   UI/           Theme.swift, Components/ (badges, buttons, KeyHint, EmptyState,
                 Skeleton, ErrorBanner, ToastCenter, ConfirmCenter)           (T01)
   Models/       ConnectionProfile.swift, Stores/ (ProfilesStore, SettingsStore,
@@ -163,7 +163,7 @@ struct QuerySpec { db, coll: String; filter, projection, sort: BSONDocument?; sk
 // `findCommand` never sends `singleBatch`: the server rejects it on a view whenever limit > 1,
 // and `limit` + a matching `batchSize` already return the page in the first reply.
 struct QueryPage { docs: [BSONDocument]; executionMS: Double; page: PageSpec }
-enum KalakiError: LocalizedError { case parse(String, position: Int?), auth(String), network(String),
+enum KalkiError: LocalizedError { case parse(String, position: Int?), auth(String), network(String),
     timeout, tls(String), permissionDenied(String), readOnlyProfile, server(code: Int?, message: String), cancelled }
 
 // T13 — tab close guard (STATE-9). Content that can hold unsaved work registers here; the
@@ -206,7 +206,7 @@ If a contract turns out to be genuinely wrong, fix it in Wave 0's code AND updat
 - CRUD: `insert(_:)`, `updateOne(where:to:)/updateMany`, `upsert`, `deleteOne(where:)`, `deleteAll(where:)` — all on `MongoCollection`, all return replies with counts.
 - URI parsing reference: `MongoCore.ConnectionSettings(uri)` (auth enum, hosts, ssl, srv, queryParameters) — useful to validate `MongoURI`, but build your own round-trippable `MongoURI` for form sync.
 - **Decimal128 is a stub** in this BSON lib: no string output, bits are `internal let low/high`. T03 must extract via `Mirror(reflecting:)` (labels "low"/"high") and implement IEEE 754-2008 BID decimal128 → string (standard driver algorithm; special-case NaN/±Inf via the public `isNaN`/`isInfinity`). Fallback display `Decimal128(…)` if extraction ever fails. Unit-test against known bit patterns.
-- Errors: server errors surface as `MongoServerError { document }` / generic error replies with `code`/`errmsg` — map them into `KalakiError` (auth code 18, unauthorized 13, etc.).
+- Errors: server errors surface as `MongoServerError { document }` / generic error replies with `code`/`errmsg` — map them into `KalkiError` (auth code 18, unauthorized 13, etc.).
 
 ## Conventions (enforced at review)
 
@@ -219,8 +219,8 @@ If a contract turns out to be genuinely wrong, fix it in Wave 0's code AND updat
 
 ## Integration seams added by the Wave 1 integrator (code against these)
 
-- **Module installation.** `KalakiModules.installAll()` (`Sources/KalakiKit/App/KalakiModules.swift`) is the
-  one hook that fills the windows and registers app-wide seams. It runs from `KalakiApp.init`, from
+- **Module installation.** `KalkiModules.installAll()` (`Sources/KalkiKit/App/KalkiModules.swift`) is the
+  one hook that fills the windows and registers app-wide seams. It runs from `KalkiApp.init`, from
   `AppDelegate.applicationDidFinishLaunching`, and at the top of `--selftest` / `--snapshot`; it is
   idempotent. A new feature module adds **one line** there (`XModule.install()`), nothing else.
 - **Tab content.** A workspace tab kind is filled with
@@ -234,7 +234,7 @@ If a contract turns out to be genuinely wrong, fix it in Wave 0's code AND updat
 - **Verification registration.** Declare `<Area>SelfTests/Snapshots/SmokeSteps` in your own files and
   add them to the three aggregates in `Support/Registry.swift`. `IntegrationTests`
   (`testRegistryAggregatesEveryFeatureArea`) fails if an area exists but is not registered.
-- **Cross-feature proof.** `swift run Kalaki --selftest integration` walks welcome → new connection →
+- **Cross-feature proof.** `swift run Kalki --selftest integration` walks welcome → new connection →
   test → save → connect → workspace tree with live counts, checks the installation hook, and checks
   that a SET-2 change reaches open windows without a restart.
 

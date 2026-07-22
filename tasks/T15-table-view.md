@@ -4,7 +4,7 @@ Wave: 1 · Status: DONE · Owner: T15
 Depends on: T14 (`DocumentsModel`) · Parallel with: T16
 PRD: VIEW-1/2/5/6, CTX-5 (table scope), CTX-6, KEY
 Design: #1a grid — pixel-faithful (28 px rows, header type hints, BSON colors, `{…}` chips)
-Owns: `Sources/Kalaki/Features/Documents/TableView/`
+Owns: `Sources/Kalki/Features/Documents/TableView/`
 
 ## Build
 
@@ -23,8 +23,8 @@ Owns: `Sources/Kalaki/Features/Documents/TableView/`
 
 ## Completion note (T15)
 
-Shipped in `Sources/KalakiKit/Features/Documents/Table/` (the repo uses `KalakiKit`, not the
-`Sources/Kalaki/Features/Documents/TableView/` path written in the header above): design-1a grid,
+Shipped in `Sources/KalkiKit/Features/Documents/Table/` (the repo uses `KalkiKit`, not the
+`Sources/Kalki/Features/Documents/TableView/` path written in the header above): design-1a grid,
 column model + persistence (`TableLayoutStore`), server-side sort, selection + cell focus, CTX-5 /
 CTX-6 menus, and the `DocumentActions` seam that T17 registers into (every mutating item is
 disabled with a truthful tooltip until it does).
@@ -38,5 +38,5 @@ warm 26-row frame in under 4 ms against the 16.7 ms budget.
 
 Not wired yet (integrator-owned `Support/Registry.swift`): `DocumentsTableModule.install()`,
 `DocumentsTableSelfTests.cases`, `DocumentsTableSnapshots.cases`, `DocumentsTableSmokeSteps.cases`.
-Until they land, `swift run Kalaki --selftest table` reports no matching area; the same cases run
+Until they land, `swift run Kalki --selftest table` reports no matching area; the same cases run
 green through `swift test --filter DocumentsTable`.

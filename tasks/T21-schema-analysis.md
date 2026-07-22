@@ -3,7 +3,7 @@
 Wave: 2 · Status: DONE · Owner: T21
 Depends on: T13 (tab host), T03 (sampleDocuments) · Parallel with: T20, T22–T27
 PRD: SCHEMA-1..4, STATE-1/2, design language
-Owns: `Sources/Kalaki/Features/Schema/`
+Owns: `Sources/Kalki/Features/Schema/`
 
 ## Build
 
@@ -21,7 +21,7 @@ Owns: `Sources/Kalaki/Features/Schema/`
 
 ## Completion note — T21
 
-Shipped in `Sources/KalakiKit/Features/Schema/`: `SchemaAnalyzer` (pure, off-main, cancellable walk with
+Shipped in `Sources/KalkiKit/Features/Schema/`: `SchemaAnalyzer` (pure, off-main, cancellable walk with
 honest denominators — presence is values ÷ containers observed, `items[]` reports "N avg" instead of a
 meaningless %), `SchemaAnalysisModel` (`TabActions`, ⌘R = Analyze, progress + cancel), `SchemaView` /
 `SchemaFieldRow` / `SchemaFieldDetail` (24 px outline rows, PRD BSON type colours, mixed-type glyph,
@@ -34,8 +34,8 @@ fields, recounted percentages, `playground.mixed_types` conflict, click-to-query
 real `find` counts, clamp, cancel, 1 000-doc sample under 2 s), 11 snapshots render, 28 XCTest cases pass.
 
 Integrator handoffs: add `SchemaSelfTests.cases`, `SchemaSnapshots.cases`, `SchemaSmokeSteps.cases` to
-`Support/Registry.swift` and `SchemaModule.install()` to `App/KalakiModules.swift` — until then the schema
-cases are invisible to `--selftest` / `--snapshot` / `KALAKI_SMOKE=1`. T14 should call
+`Support/Registry.swift` and `SchemaModule.install()` to `App/KalkiModules.swift` — until then the schema
+cases are invisible to `--selftest` / `--snapshot` / `KALKI_SMOKE=1`. T14 should call
 `SchemaQueryHandoff.seedDocumentsFilter` / `takePending(...)` to receive seeded filters and
 `SchemaCache.completions(...)` for field-name autocomplete; until it does, SCHEMA-4 queues the request,
 opens the Documents tab and copies the filter to the clipboard with a truthful warning toast.

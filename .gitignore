@@ -5,6 +5,6 @@
 *.xcodeproj
 .DS_Store
 dist/
-Kalaki.app/
+Kalki.app/
 *.log
 .artifacts/

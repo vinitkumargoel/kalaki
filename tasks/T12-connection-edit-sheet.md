@@ -4,7 +4,7 @@ Wave: 1 · Status: DONE · Owner: T12
 Depends on: T01, T02, T03 · Parallel with: T10, T11, T13–T18
 PRD: CONN-4, CONN-5, CONN-6, STATE-3/9
 Design: #2d (sheet, Authentication tab shown), #2e (all four test states) — pixel-faithful
-Owns: `Sources/Kalaki/Features/Connections/Editor/`
+Owns: `Sources/Kalki/Features/Connections/Editor/`
 
 ## Build
 
@@ -20,7 +20,7 @@ Owns: `Sources/Kalaki/Features/Connections/Editor/`
 
 ## Completion note (T12)
 
-Shipped in `Sources/KalakiKit/Features/Connections/Edit/` (8 files). The `MongoURI` *is* the storage —
+Shipped in `Sources/KalkiKit/Features/Connections/Edit/` (8 files). The `MongoURI` *is* the storage —
 every typed control is a computed property over its order-preserving option list — so the string ⇄ form
 sync is byte-lossless for SRV, multi-host, percent-encoded-password and unknown-option URIs (11 fixtures,
 asserted both ways). Passwords live only in the Keychain; `connections.json` never sees them.

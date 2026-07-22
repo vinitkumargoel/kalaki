@@ -1,4 +1,4 @@
-// Kalaki dev seed — reproducible e-commerce dataset mirroring the approved design.
+// Kalki dev seed — reproducible e-commerce dataset mirroring the approved design.
 // Run via Scripts/seed.sh (mongosh). Idempotent: drops the databases it owns.
 //
 // Env knobs (read from the shell wrapper):

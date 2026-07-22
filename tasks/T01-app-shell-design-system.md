@@ -3,7 +3,7 @@
 Wave: 0 · Status: DONE · Owner: T01
 Depends on: nothing · Parallel with: T02, T03
 PRD: §3.1 tokens, SHELL-5 (menu skeleton), STATE-4, STATE-5, KEY, NFR-2/5
-Owns: `Sources/Kalaki/App/`, `Sources/Kalaki/UI/`
+Owns: `Sources/Kalki/App/`, `Sources/Kalki/UI/`
 
 ## Goal
 
@@ -11,7 +11,7 @@ Replace the scaffold `main.swift` with the real app entry, and build the design 
 
 ## Build
 
-1. **App entry** (`App/KalakiApp.swift`, `AppDelegate.swift`): SwiftUI `@main` App. Windows: `Window("Welcome")`, `Window("Connections")`, `WindowGroup` for workspaces — all `.windowStyle(.hiddenTitleBar)` (traffic lights overlay content per design). Since we run as a SwiftPM executable: `NSApp.setActivationPolicy(.regular)` + activate on launch so the window and menu bar appear from `swift run`. Route: welcome shows at launch (T10 fills its content; until then a Theme-styled placeholder view is acceptable *in this task only* — T10 must delete it).
+1. **App entry** (`App/KalkiApp.swift`, `AppDelegate.swift`): SwiftUI `@main` App. Windows: `Window("Welcome")`, `Window("Connections")`, `WindowGroup` for workspaces — all `.windowStyle(.hiddenTitleBar)` (traffic lights overlay content per design). Since we run as a SwiftPM executable: `NSApp.setActivationPolicy(.regular)` + activate on launch so the window and menu bar appear from `swift run`. Route: welcome shows at launch (T10 fills its content; until then a Theme-styled placeholder view is acceptable *in this task only* — T10 must delete it).
 2. **`UI/Theme.swift`**: every token from PRD §3.1 as `static let` (Colors from hex, Fonts: `.system(size:)` + `.monospaced` variants, metrics: rowHeight28, sidebarRow24, radii, etc.). BSON color set as an enum-keyed accessor. Accent must read from `SettingsStore` when it exists (T02) — code it as a computed token with a temporary constant fallback.
 3. **Components** (`UI/Components/`): `EnvBadge(env)` (PROD/STG/DEV per tokens) · `ROBadge` · `ViewBadge` · `KeyHint("⌘N")` (mono 10 gray) · `AccentButton`/`SecondaryButton` (design's pill styles, with optional KeyHint inside) · `StatusDot(state)` · `EmptyStateView(icon:title:message:cta:)` · `SkeletonRows(shape:)` (shimmering table-shaped placeholder rows) · `ErrorBanner(text:detail:retry:)` (burnt-orange tone) · `MonoText` helper enforcing middle truncation (`.truncationMode(.middle)`).
 4. **`ToastCenter`** per README contract: top-right stack inside each window (overlay via a `ToastHost` view modifier applied at window root), success/warning auto-dismiss 4 s, error sticky with ×, optional action button ("Reveal"), max 3 visible + collapse counter, slide/fade animation honoring Reduce Motion.
@@ -27,15 +27,15 @@ Replace the scaffold `main.swift` with the real app entry, and build the design 
 
 ## Acceptance
 
-- `swift run Kalaki` opens a hidden-title-bar window with the menu bar and dock icon.
+- `swift run Kalki` opens a hidden-title-bar window with the menu bar and dock icon.
 - Component Gallery demonstrates: all badges, buttons, dots, skeleton, empty state, error banner, 3 toast kinds, destructive confirm (plain / type-to-confirm / prodWeight), unsaved-changes dialog.
 - Zero inline hex outside `Theme.swift`. Warning-clean build.
 
 ## Completion note (T01)
 
-Shipped `Sources/KalakiKit/App/` (KalakiApp four scenes hidden-title-bar, AppDelegate launch/dock/menu surgery, AppActions handler registry, MenuCommands SHELL-5 menu bar, Shortcuts = the single KEY registry, AppIcon, KalakiWindow, WindowChrome) and `Sources/KalakiKit/UI/` (Theme with every PRD §3.1 token incl. amber warning tone and all six BSON colours, Components: badges, buttons, fields, KeyHint, MonoText, StatusDot, Skeleton, EmptyState, Banners, ToastCenter, ConfirmCenter with all four destructive variants, Component Gallery). PRD IDs: §3.1 tokens, SHELL-5, STATE-1…STATE-10, KEY (all 24 bindings), NFR-2/NFR-5.
+Shipped `Sources/KalkiKit/App/` (KalkiApp four scenes hidden-title-bar, AppDelegate launch/dock/menu surgery, AppActions handler registry, MenuCommands SHELL-5 menu bar, Shortcuts = the single KEY registry, AppIcon, KalkiWindow, WindowChrome) and `Sources/KalkiKit/UI/` (Theme with every PRD §3.1 token incl. amber warning tone and all six BSON colours, Components: badges, buttons, fields, KeyHint, MonoText, StatusDot, Skeleton, EmptyState, Banners, ToastCenter, ConfirmCenter with all four destructive variants, Component Gallery). PRD IDs: §3.1 tokens, SHELL-5, STATE-1…STATE-10, KEY (all 24 bindings), NFR-2/NFR-5.
 
-Verified: `swift build` warning-clean over all 28 owned files · `swift test --filter AppShell` 36/36 · `swift run Kalaki --selftest shell` 17/17 (live `mongodb://127.0.0.1:27017`) · 34 shell snapshots rendered · `KALAKI_SMOKE=1 swift run Kalaki` → SMOKE OK.
+Verified: `swift build` warning-clean over all 28 owned files · `swift test --filter AppShell` 36/36 · `swift run Kalki --selftest shell` 17/17 (live `mongodb://127.0.0.1:27017`) · 34 shell snapshots rendered · `KALKI_SMOKE=1 swift run Kalki` → SMOKE OK.
 
 Bug found and fixed by the smoke harness: Save / Close Tab / Close Window were declared in `CommandGroup(replacing: .saveItem)`, a document-app placement that never materialises here — the items and their ⌘S / ⌘W / ⌘⇧W bindings were silently absent from the menu bar. They now live in the `.newItem` group.
 
@@ -50,4 +50,4 @@ Registration symbols for the integrator: `AppShellSelfTests.cases`, `AppShellSna
 - New `UI/AppearanceBridge.swift` mirrors SET-2 (accent, UI text size, row density, data font +
   size) from `SettingsStore` into `ThemeSettings` at launch and on every change; started from
   `AppDelegate.applicationDidFinishLaunching`. T26 needs no extra wiring for those five items.
-- `Theme.color(for: ConnectionColorTag)` added so views never call `Color(kalakiHex:)` directly.
+- `Theme.color(for: ConnectionColorTag)` added so views never call `Color(kalkiHex:)` directly.

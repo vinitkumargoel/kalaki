@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seed the Kalaki dev dataset. Idempotent — drops and recreates shop/analytics/logs/playground.
+# Seed the Kalki dev dataset. Idempotent — drops and recreates shop/analytics/logs/playground.
 #
 #   Scripts/seed.sh                 full design-parity dataset (orders 1.2M, ~5 min)
 #   SCALE=0.05 Scripts/seed.sh      fast smoke dataset (orders 60k, ~20 s)

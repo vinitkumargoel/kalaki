@@ -3,7 +3,7 @@
 Wave: 2 · Status: DONE · Owner: T22
 Depends on: T13 · Parallel with: T20, T21, T23–T27
 PRD: IDX-1..3, STATE-1/2/4, design language (table styled like #2f)
-Owns: `Sources/Kalaki/Features/Indexes/`
+Owns: `Sources/Kalki/Features/Indexes/`
 
 ## Build
 
@@ -20,7 +20,7 @@ Owns: `Sources/Kalaki/Features/Indexes/`
 
 ## Completion note (T22)
 
-Shipped `Sources/KalakiKit/Features/Indexes/` — live `listIndexes` + `$indexStats` + `$collStats` table (IDX-1), the full Create Index sheet with field-name autocomplete sampled live from the collection (IDX-2), and drop / hide / unhide with copy-key-spec (IDX-3); STATE-1/2/4 covered by the only-`_id_` empty state, skeleton + classified error states, and the prod-weighted type-to-confirm drop dialog. Unused-index detection is `usageCount == 0 && !isDefaultIDIndex`; against `shop.orders` (after warm-up queries) it finds exactly `unused_shipping_coupon`. Every mutation ran in scratch `kalaki_test_t22`, which is dropped after each case — `shop` was only ever read.
+Shipped `Sources/KalkiKit/Features/Indexes/` — live `listIndexes` + `$indexStats` + `$collStats` table (IDX-1), the full Create Index sheet with field-name autocomplete sampled live from the collection (IDX-2), and drop / hide / unhide with copy-key-spec (IDX-3); STATE-1/2/4 covered by the only-`_id_` empty state, skeleton + classified error states, and the prod-weighted type-to-confirm drop dialog. Unused-index detection is `usageCount == 0 && !isDefaultIDIndex`; against `shop.orders` (after warm-up queries) it finds exactly `unused_shipping_coupon`. Every mutation ran in scratch `kalki_test_t22`, which is dropped after each case — `shop` was only ever read.
 Green against `mongodb://127.0.0.1:27017`: 25 XCTest cases, 13 self-tests (`SELFTEST SUMMARY: 13 passed, 0 failed`), 19 snapshots rendered non-blank into `.artifacts/snapshots`.
-Integrator wiring needed (Registry.swift is not mine to edit): `IndexesSelfTests.cases` → `Registry.selfTests`, `IndexesSnapshots.cases` → `Registry.snapshots`, `IndexesSmokeSteps.cases` → `Registry.smokeSteps`, `IndexesModule.install()` → `KalakiModules.installAll()`. Until then `swift run Kalaki --selftest indexes` reports "no cases match area 'indexes'" and the two smoke steps never execute; both suites are run from `IndexesSelfTestSuite` / `IndexesSnapshotTests` under `swift test` in the meantime.
+Integrator wiring needed (Registry.swift is not mine to edit): `IndexesSelfTests.cases` → `Registry.selfTests`, `IndexesSnapshots.cases` → `Registry.snapshots`, `IndexesSmokeSteps.cases` → `Registry.smokeSteps`, `IndexesModule.install()` → `KalkiModules.installAll()`. Until then `swift run Kalki --selftest indexes` reports "no cases match area 'indexes'" and the two smoke steps never execute; both suites are run from `IndexesSelfTestSuite` / `IndexesSnapshotTests` under `swift test` in the meantime.
 Notes for whoever touches this next: `ImageRenderer` renders `ScrollView` content as an empty band and AppKit-backed `Picker(.segmented)`/`Stepper`/`TextField` as hazard bars, so the views take a `staticRendering` flag; TTL is gated on a real date field found by `$sample`, and `partialFilterExpression` + `sparse` are refused before the round trip (server error 67).

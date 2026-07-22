@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Scripts/bundle.sh — build Kalaki.app, a double-clickable macOS application bundle.
+# Scripts/bundle.sh — build Kalki.app, a double-clickable macOS application bundle.
 #
-#   ./Scripts/bundle.sh                 # release build → dist/Kalaki.app
+#   ./Scripts/bundle.sh                 # release build → dist/Kalki.app
 #   ./Scripts/bundle.sh --open          # …and launch it
 #   ./Scripts/bundle.sh --out build/out # write the bundle somewhere else
-#   ./Scripts/bundle.sh --skip-build    # reuse the existing .build/release/Kalaki binary
+#   ./Scripts/bundle.sh --skip-build    # reuse the existing .build/release/Kalki binary
 #
 # The bundle contains: the release binary, an Info.plist (bundle id, versions,
 # LSMinimumSystemVersion), and AppIcon.icns generated from the design's accent
@@ -17,8 +17,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-APP_NAME="Kalaki"
-BUNDLE_ID="app.kalaki.Kalaki"            # matches the Keychain service prefix (app.kalaki.secrets)
+APP_NAME="Kalki"
+BUNDLE_ID="app.kalki.Kalki"            # matches the Keychain service prefix (app.kalki.secrets)
 OUT_DIR="dist"
 DO_BUILD=1
 DO_OPEN=0
@@ -34,18 +34,18 @@ while [[ $# -gt 0 ]]; do
 done
 
 # ---------------------------------------------------------------- version ---
-# Marketing version is the single source of truth in Sources/KalakiKit/Support/Launcher.swift.
+# Marketing version is the single source of truth in Sources/KalkiKit/Support/Launcher.swift.
 MARKETING_VERSION="$(sed -n 's/.*static let version = "\([^"]*\)".*/\1/p' \
-  Sources/KalakiKit/Support/Launcher.swift | head -1)"
+  Sources/KalkiKit/Support/Launcher.swift | head -1)"
 if [[ -z "$MARKETING_VERSION" ]]; then
-  echo "bundle.sh: could not read KalakiLauncher.version from Support/Launcher.swift" >&2
+  echo "bundle.sh: could not read KalkiLauncher.version from Support/Launcher.swift" >&2
   exit 1
 fi
 # Build number: seconds since 2026-01-01, so it increases monotonically per build.
 BUILD_NUMBER="$(( ($(date +%s) - 1767225600) / 60 ))"
 MIN_MACOS="14.0"
 
-echo "==> Kalaki $MARKETING_VERSION (build $BUILD_NUMBER)"
+echo "==> Kalki $MARKETING_VERSION (build $BUILD_NUMBER)"
 
 # ------------------------------------------------------------------ build ---
 BIN=".build/release/${APP_NAME}"
@@ -65,8 +65,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # ------------------------------------------------------------------- icon ---
 # Rendered with AppKit so the bundle needs no checked-in binary assets: the mark
 # is drawn from the design tokens themselves.
-ICON_SWIFT="$(mktemp -t kalaki-icon).swift"
-ICONSET="$(mktemp -d -t kalaki-iconset)/AppIcon.iconset"
+ICON_SWIFT="$(mktemp -t kalki-icon).swift"
+ICONSET="$(mktemp -d -t kalki-iconset)/AppIcon.iconset"
 mkdir -p "$ICONSET"
 cat > "$ICON_SWIFT" <<'SWIFT'
 import AppKit
@@ -165,7 +165,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 	<key>NSHighResolutionCapable</key>   <true/>
 	<key>NSSupportsAutomaticTermination</key><false/>
 	<key>NSSupportsSuddenTermination</key>   <false/>
-	<key>NSHumanReadableCopyright</key>  <string>Kalaki — native macOS MongoDB explorer.</string>
+	<key>NSHumanReadableCopyright</key>  <string>Kalki — native macOS MongoDB explorer.</string>
 </dict>
 </plist>
 PLIST

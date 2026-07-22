@@ -3,7 +3,7 @@
 Wave: 2 · Status: DONE · Owner: T25
 Depends on: T13 · Parallel with: T20–T24, T26, T27
 PRD: MON-1/2/3, STATE-1/2/4, design language
-Owns: `Sources/Kalaki/Features/Monitoring/`
+Owns: `Sources/Kalki/Features/Monitoring/`
 
 ## Build
 
@@ -20,7 +20,7 @@ Owns: `Sources/Kalaki/Features/Monitoring/`
 
 ## Completion note (T25)
 
-Shipped 13 files under `Sources/KalakiKit/Features/Monitoring/` plus `Tests/KalakiKitTests/MonitoringTests.swift`.
+Shipped 13 files under `Sources/KalkiKit/Features/Monitoring/` plus `Tests/KalkiKitTests/MonitoringTests.swift`.
 MON-1 info card (`hello`+`buildInfo`+`serverStatus`, standalone/replica-set/sharded, PRIMARY/SECONDARY/other state chips, humanised uptime), MON-2 four sparkline cards derived from real `serverStatus` counter deltas on a hard 2 s floor with a 300 s ring buffer that runs **only** while the tab is visible **and** the window is key (`pollCount` is the observable proof), MON-3 `$currentOp` table (28 px rows, filter field, "only active > 1 s") with Kill Operation behind a `ConfirmCenter.destructive` + prodWeight, read-only blocked at both the UI gate and `MongoSession.killOp`, and STATE-3 per-section permission panels naming `clusterMonitor`/`inprog`.
 Verified live: 15/15 `swift test --filter MonitoringTests`, 11/11 `MonitoringSelfTests` cases against 27017/27018-20/27021 (including a real `$where` scan of `shop.orders` from a second connection that is observed in `$currentOp` and then killed, with the killed client reporting "operation was interrupted"), and 19 snapshot PNGs written to `.artifacts/snapshots/`.
-Handoffs: (1) integrator must add `+ MonitoringSelfTests.cases` / `+ MonitoringSnapshots.cases` / `+ MonitoringSmokeSteps.cases` to `Support/Registry.swift` and `MonitoringModule.install()` to `KalakiModules.installAll()`; (2) T03 should add a `command` summary field to `CurrentOperation` (parsed from `$currentOp`'s `command` document) — the OPERATION column currently synthesises `op + ns` because the service layer does not surface it and `Mongo/` is not T25-owned.
+Handoffs: (1) integrator must add `+ MonitoringSelfTests.cases` / `+ MonitoringSnapshots.cases` / `+ MonitoringSmokeSteps.cases` to `Support/Registry.swift` and `MonitoringModule.install()` to `KalkiModules.installAll()`; (2) T03 should add a `command` summary field to `CurrentOperation` (parsed from `$currentOp`'s `command` document) — the OPERATION column currently synthesises `op + ns` because the service layer does not surface it and `Mongo/` is not T25-owned.

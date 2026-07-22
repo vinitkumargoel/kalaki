@@ -4,11 +4,11 @@ Wave: 1 · Status: DONE · Owner: T14
 Depends on: T13 · Parallel with: T15/T16 once `DocumentsModel` shape is committed (commit it first)
 PRD: QRY-1..7, VIEW-1, STATE-2/3, CTX-7, KEY
 Design: #1a query bar row + view-switcher row — pixel-faithful
-Owns: `Sources/Kalaki/Features/Documents/` (model + bar; T15/T16 add views here — coordinate file names)
+Owns: `Sources/Kalki/Features/Documents/` (model + bar; T15/T16 add views here — coordinate file names)
 
 ## Build
 
-1. **`DocumentsModel`** (@MainActor, per tab): the shared contract for T15/T16/T17 — `@Published var page: QueryPage?`, `count: CountResult?`, `phase: idle/running(elapsed)/error(KalakiError)`, `viewMode: .table/.json/.tree`, `spec: QuerySpec`, selection set, column model hooks. Commit this file before deep work so T15/T16 start.
+1. **`DocumentsModel`** (@MainActor, per tab): the shared contract for T15/T16/T17 — `@Published var page: QueryPage?`, `count: CountResult?`, `phase: idle/running(elapsed)/error(KalkiError)`, `viewMode: .table/.json/.tree`, `spec: QuerySpec`, selection set, column model hooks. Commit this file before deep work so T15/T16 start.
 2. **Query bar** per design: `FILTER` label; mono editor (NSTextView-backed for caret/selection control) seeded `{ }`, live BSON-aware highlighting via `BSONBridge` token colors; `Options ⌄` disclosure; accent `Run ⌘↩`.
 3. **Options panel** (QRY-2): projection / sort / skip / limit / collation / maxTimeMS mono fields with per-field parse validation; non-defaults summarized inline in the bar (`sort placedAt ↓ · limit 50`); "Explain" button here posts to T23's tab (disabled until registered).
 4. **Parse errors** (QRY-3): inline burnt-orange line under the bar with caret position; Run disabled while broken.
@@ -23,16 +23,16 @@ Owns: `Sources/Kalaki/Features/Documents/` (model + bar; T15/T16 add views here 
 
 ## Completion note (T14)
 
-Shipped in `Sources/KalakiKit/Features/Documents/QueryBar/`: `DocumentsModel` (the published
+Shipped in `Sources/KalkiKit/Features/Documents/QueryBar/`: `DocumentsModel` (the published
 page/count/phase/viewMode/selection/column contract T15/T16/T17 consume, plus
 `DocumentResultViewRegistry` for them to register into), `QueryDraft` validation, the
 NSTextView-backed highlighted editor, options panel, results header with paging, ⌘Y history
 popover and the CTX-7 menu, all driven by T03's `MongoSession` against the live 1.2 M-doc
 `shop.orders`.
 
-Verified: `swift run Kalaki --selftest documents` → 18/18 PASS (cancel is proven with
+Verified: `swift run Kalki --selftest documents` → 18/18 PASS (cancel is proven with
 `$currentOp` before/after); `swift test --filter Documents…` → 59/59 PASS; 18 snapshots render
-non-blank; `KALAKI_SMOKE=1 swift run Kalaki` → both documents steps OK. Cancellation needed a
+non-blank; `KALKI_SMOKE=1 swift run Kalki` → both documents steps OK. Cancellation needed a
 second short-lived connection — `killOp` on the tab's own session queues behind the scan it is
 meant to stop.
 

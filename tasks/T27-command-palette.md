@@ -3,7 +3,7 @@
 Wave: 2 · Status: DONE · Owner: T27
 Depends on: T13 · Parallel with: T20–T26
 PRD: PAL-1, KEY, design reference: #1c overlay (styling is normative: 560 pt, 12 px radius, dimmed backdrop, grouped rows, footer hint bar)
-Owns: `Sources/Kalaki/Features/Palette/`
+Owns: `Sources/Kalki/Features/Palette/`
 
 ## Build
 
@@ -22,7 +22,7 @@ Owns: `Sources/Kalaki/Features/Palette/`
 
 ## Completion note (T27)
 
-Shipped `Sources/KalakiKit/Features/Palette/` (14 files): design-1c overlay (560 pt card, 110 pt top
+Shipped `Sources/KalkiKit/Features/Palette/` (14 files): design-1c overlay (560 pt card, 110 pt top
 inset, `rgba(24,24,22,.22)` scrim, 12 px radius, grouped rows capped at 6, footer hint bar), a
 pre-tokenized fuzzy matcher with backward-tightened matches and bold highlight runs, a live
 namespace index fed only by real `listDatabases`/`listCollections` calls (doc counts, VIEW/TS/env/RO
@@ -36,5 +36,5 @@ build: open 2.15–6.45 ms over a 2 001-entry index (budget 100), worst keystrok
 
 Registration symbols for the integrator: `PaletteSelfTests.cases`, `PaletteSnapshots.cases`,
 `PaletteSmokeSteps.cases`, plus `PaletteModule.install()` as the **last** line of
-`KalakiModules.installAll()`. Handoff to T01: fold `PaletteTheme.scrim` / `cardBackground` /
+`KalkiModules.installAll()`. Handoff to T01: fold `PaletteTheme.scrim` / `cardBackground` /
 `cardBorder` / `cardShadow` into `UI/Theme.swift`.

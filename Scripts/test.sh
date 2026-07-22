@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kalaki test runner.
+# Kalki test runner.
 #
 #   Scripts/test.sh          fast suites — the default edit → test loop
 #   Scripts/test.sh heavy    resilience drills + performance budgets only (minutes)
@@ -7,7 +7,7 @@
 #   Scripts/test.sh <Suite>  one suite, e.g. Scripts/test.sh MongoTests
 #
 # The heavy suites start/freeze/kill their own mongod and page through the 1.2M-document
-# shop.orders collection, so they are opt-in via KALAKI_HEAVY_TESTS=1 (see TestSupport.swift).
+# shop.orders collection, so they are opt-in via KALKI_HEAVY_TESTS=1 (see TestSupport.swift).
 # Everything still runs against the live dev servers — there are no mocks in this suite.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,12 +24,12 @@ case "${1:-fast}" in
     ;;
   heavy)
     echo "==> heavy suites: ResilienceTests + PerformanceTests"
-    KALAKI_HEAVY_TESTS=1 swift test --filter ResilienceTests
-    KALAKI_HEAVY_TESTS=1 swift test --filter PerformanceTests
+    KALKI_HEAVY_TESTS=1 swift test --filter ResilienceTests
+    KALKI_HEAVY_TESTS=1 swift test --filter PerformanceTests
     ;;
   all)
     echo "==> everything, including heavy suites"
-    KALAKI_HEAVY_TESTS=1 exec swift test "${@:2}"
+    KALKI_HEAVY_TESTS=1 exec swift test "${@:2}"
     ;;
   *)
     exec swift test --filter "$1" "${@:2}"

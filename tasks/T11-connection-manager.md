@@ -4,7 +4,7 @@ Wave: 1 · Status: DONE · Owner: T11
 Depends on: T01, T02, T03 · Parallel with: T10, T12–T18
 PRD: CONN-3, CONN-9, IMPEX-4/5, CTX-8, STATE-1/4
 Design: #2c — pixel-faithful
-Owns: `Sources/Kalaki/Features/Connections/Manager/`
+Owns: `Sources/Kalki/Features/Connections/Manager/`
 
 ## Build
 
@@ -22,7 +22,7 @@ Owns: `Sources/Kalaki/Features/Connections/Manager/`
 
 ## Completion note — T11
 
-Shipped in `Sources/KalakiKit/Features/Connections/Manager/`: `ConnectionManagerView` (880×580 window, ⌘F search, ⌘N New, ↑↓/↩/⌫ keyboard flow, footer notice, both empty states), `ConnectionRailView` (All / ★ Favorites / GROUPS with live counts + Import / Export… menu over NSOpen/NSSavePanel), `ConnectionRowView` (colour bar, star, env + READ-ONLY badges, live SessionHub dot, mono `redactedURI · replicaSet · SSH tunnel · authMethod`, relative last-used, hover Edit/`Open ↩`), `ConnectionRowMenu` (all seven CTX-8 commands incl. Move to Group ▸ / New Group…), `ConnectionGroupPromptSheet`, `ConnectionFilePanels`, `ConnectionRelativeTime`, `ConnectionManagerModel`, plus fixtures and the three harness case lists.
+Shipped in `Sources/KalkiKit/Features/Connections/Manager/`: `ConnectionManagerView` (880×580 window, ⌘F search, ⌘N New, ↑↓/↩/⌫ keyboard flow, footer notice, both empty states), `ConnectionRailView` (All / ★ Favorites / GROUPS with live counts + Import / Export… menu over NSOpen/NSSavePanel), `ConnectionRowView` (colour bar, star, env + READ-ONLY badges, live SessionHub dot, mono `redactedURI · replicaSet · SSH tunnel · authMethod`, relative last-used, hover Edit/`Open ↩`), `ConnectionRowMenu` (all seven CTX-8 commands incl. Move to Group ▸ / New Group…), `ConnectionGroupPromptSheet`, `ConnectionFilePanels`, `ConnectionRelativeTime`, `ConnectionManagerModel`, plus fixtures and the three harness case lists.
 
 Removal routes through `ConfirmCenter.destructive` with `prodWeight` on prod profiles and purges Keychain secrets (CONN-6); export is proven secret-free (IMPEX-5) and round-trips, and Compass imports report imported/skipped counts (IMPEX-4).
 

@@ -1,8 +1,8 @@
-# Kalaki
+# Kalki
 
 A native macOS MongoDB explorer, written in Swift and SwiftUI.
 
-Kalaki manages many saved connections at once, walks connection → database → collection with live
+Kalki manages many saved connections at once, walks connection → database → collection with live
 counts and sizes, and gives every collection a full toolset: query bar, Table/JSON/Tree result
 views, document CRUD, aggregation pipelines, schema analysis, indexes, validation rules, explain
 plans, import/export, server monitoring, and a command palette.
@@ -11,7 +11,7 @@ plans, import/export, server monitoring, and a command palette.
 data and no dead buttons. If a control is visible it works; if it cannot work right now it is
 disabled and its tooltip says why.
 
-![Kalaki workspace](docs/screenshots/1a-workspace-shell.png)
+![Kalki workspace](docs/screenshots/1a-workspace-shell.png)
 
 ---
 
@@ -32,12 +32,12 @@ pure-Swift MongoDB driver, resolved by SwiftPM. No Xcode project is required.
 ## Quickstart
 
 ```bash
-git clone <this repo> kalaki && cd kalaki
+git clone <this repo> kalki && cd kalki
 
-# 1. Start the local dev servers (plain mongod processes under ~/.kalaki-dev)
+# 1. Start the local dev servers (plain mongod processes under ~/.kalki-dev)
 Scripts/mongo-up.sh              # standalone on 127.0.0.1:27017
 Scripts/mongo-up.sh rs           # optional: 3-node replica set rs0 on 27018/27019/27020
-Scripts/mongo-up.sh auth         # optional: --auth server on 27021 (kalaki/kalaki-pw)
+Scripts/mongo-up.sh auth         # optional: --auth server on 27021 (kalki/kalki-pw)
 Scripts/mongo-up.sh status       # what is listening right now
 
 # 2. Seed the design-parity dataset (shop / analytics / logs / playground)
@@ -46,27 +46,27 @@ Scripts/seed.sh                  # ~5 min full dataset (orders 1.2M, matches the
 
 # 3. Build and run
 swift build                      # debug
-swift run Kalaki                  # launches the welcome window
+swift run Kalki                  # launches the welcome window
 
 # 4. Or produce a double-clickable app bundle
-Scripts/bundle.sh                # → dist/Kalaki.app
-open dist/Kalaki.app
+Scripts/bundle.sh                # → dist/Kalki.app
+open dist/Kalki.app
 ```
 
-On first launch Kalaki shows the welcome window. Press **⌘N**, paste
+On first launch Kalki shows the welcome window. Press **⌘N**, paste
 `mongodb://127.0.0.1:27017`, hit **Test Connection**, then **Save** and **Open**.
 
 Passwords, TLS key passphrases and SSH secrets are stored in the macOS Keychain (service
-`app.kalaki.secrets`), never in the profile file. Profiles, query history and saved queries live in
-`~/Library/Application Support/Kalaki/`; preferences in `UserDefaults`.
+`app.kalki.secrets`), never in the profile file. Profiles, query history and saved queries live in
+`~/Library/Application Support/Kalki/`; preferences in `UserDefaults`.
 
 ### Scripts
 
 | Script | What it does |
 |---|---|
-| `Scripts/mongo-up.sh [standalone\|rs\|auth\|status\|down]` | start/stop the local dev servers. Data under `~/.kalaki-dev`, so `git clean` can never destroy it. |
+| `Scripts/mongo-up.sh [standalone\|rs\|auth\|status\|down]` | start/stop the local dev servers. Data under `~/.kalki-dev`, so `git clean` can never destroy it. |
 | `Scripts/seed.sh [uri]` (env `SCALE`) | idempotent e-commerce dataset: `shop` (carts, customers, inventory, orders, products, reviews + `daily_revenue` view), `analytics` (events + time-series `metrics`), `logs` (capped `app`), `playground` (mixed BSON types, 200-field docs, a ~5 MB monster doc, 40-level nesting, an empty collection). |
-| `Scripts/bundle.sh [--out DIR] [--skip-build] [--open]` | release build → `dist/Kalaki.app` (Info.plist, generated `AppIcon.icns`, ad-hoc signature). |
+| `Scripts/bundle.sh [--out DIR] [--skip-build] [--open]` | release build → `dist/Kalki.app` (Info.plist, generated `AppIcon.icns`, ad-hoc signature). |
 | `Scripts/screenshots.sh [--reuse]` | re-render the snapshot set and publish the nine images the README embeds into `docs/screenshots/`. |
 
 ---
@@ -77,7 +77,7 @@ The app is verified by four harnesses. All four are expected to be green before 
 
 Tests are tiered so the edit loop stays usable. The default run is the fast tier (~50 s, 865 tests,
 no mocks — the integration tests still hit the live servers). Two kinds of test are opt-in behind
-`KALAKI_HEAVY_TESTS=1`: the resilience drills, which start, freeze and `kill -9` their own mongod per
+`KALKI_HEAVY_TESTS=1`: the resilience drills, which start, freeze and `kill -9` their own mongod per
 test, and the performance budgets, which page through the 1.2M-document collection and respawn the
 built binary. Also opt-in are the XCTest wrappers that re-run a whole self-test or snapshot registry
 — those duplicate harnesses 2 and 3 below, so paying for them on every `swift test` is waste, not
@@ -91,14 +91,14 @@ Scripts/test.sh all               # both
 Scripts/test.sh DocumentsTests    # one suite
 
 # 2. Self-tests — each feature end-to-end through its real view models, headless
-swift run Kalaki --selftest all
-swift run Kalaki --selftest documents        # one area; exits 1 on any failure
+swift run Kalki --selftest all
+swift run Kalki --selftest documents        # one area; exits 1 on any failure
 
 # 3. Snapshots — every designed state rendered to PNG
-swift run Kalaki --snapshot .artifacts/snapshots
+swift run Kalki --snapshot .artifacts/snapshots
 
 # 4. Smoke — boot the real windows against the live server
-KALAKI_SMOKE=1 swift run Kalaki     # prints SMOKE OK, exits 0
+KALKI_SMOKE=1 swift run Kalki     # prints SMOKE OK, exits 0
 
 # Release build must be warning-clean
 swift build -c release
@@ -109,7 +109,7 @@ documents, explain, harness, import-export, indexes, integration, interaction, j
 mongo, monitoring, overview, palette, schema, settings, shell, states, table, validation, welcome,
 workspace`.
 
-`KALAKI_WATCHDOG_SECONDS=<n>` tightens the watchdog that caps every headless mode, so an unattended
+`KALKI_WATCHDOG_SECONDS=<n>` tightens the watchdog that caps every headless mode, so an unattended
 run can never wedge.
 
 ---
@@ -118,7 +118,7 @@ run can never wedge.
 
 The approved visual design is `design/Workspace Explorations.dc.html` (open it in a browser); the
 design tokens are tabulated in `PRD.md` §3.1 and implemented once, in
-`Sources/KalakiKit/UI/Theme.swift`. The images below are rendered by the snapshot harness and
+`Sources/KalkiKit/UI/Theme.swift`. The images below are rendered by the snapshot harness and
 published by `Scripts/screenshots.sh`, which holds the figure-number → snapshot-case mapping. Refresh
 them with that script rather than copying files by hand — a hand-copied set silently went stale.
 
@@ -138,19 +138,19 @@ them with that script rather than copying files by hand — a hand-copied set si
 
 ## Architecture map
 
-All application code lives in the **KalakiKit** library so that it is testable and
-snapshot-renderable off-screen; the `Kalaki` executable is a three-line launcher.
+All application code lives in the **KalkiKit** library so that it is testable and
+snapshot-renderable off-screen; the `Kalki` executable is a three-line launcher.
 
 ```
-Package.swift                     SwiftPM: Kalaki (executable) + KalakiKit (library) + tests
+Package.swift                     SwiftPM: Kalki (executable) + KalkiKit (library) + tests
 
-Sources/Kalaki/main.swift          forwards argv to KalakiLauncher.run, nothing else
+Sources/Kalki/main.swift          forwards argv to KalkiLauncher.run, nothing else
 
-Sources/KalakiKit/
-  Support/                        KalakiLauncher (argv → app | --selftest | --snapshot | smoke),
+Sources/KalkiKit/
+  Support/                        KalkiLauncher (argv → app | --selftest | --snapshot | smoke),
                                   SelfTest + SnapshotRunner + Smoke harnesses, Registry (wires
                                   every feature's cases), DevServers (live test URIs)
-  App/                            KalakiApp, AppDelegate, menu bar, shortcut registry, app actions
+  App/                            KalkiApp, AppDelegate, menu bar, shortcut registry, app actions
   UI/                             Theme.swift — every colour, metric, radius and font token
                                   (PRD §3.1); Components/ — badges, buttons, banners, toasts,
                                   confirm dialogs, skeletons, empty states
@@ -168,7 +168,7 @@ Sources/KalakiKit/
     Aggregation/ Schema/ Indexes/ Validation/ Explain/ ImportExport/ Monitoring/
     Settings/ Palette/
 
-Tests/KalakiKitTests/              XCTest: parsing, BSON conversion, query building, store
+Tests/KalkiKitTests/              XCTest: parsing, BSON conversion, query building, store
                                   persistence, error classification, read-only enforcement,
                                   performance and resilience suites
 
