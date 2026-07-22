@@ -1,4 +1,4 @@
-// Mango dev seed — reproducible e-commerce dataset mirroring the approved design.
+// Kalaki dev seed — reproducible e-commerce dataset mirroring the approved design.
 // Run via Scripts/seed.sh (mongosh). Idempotent: drops the databases it owns.
 //
 // Env knobs (read from the shell wrapper):
@@ -246,7 +246,7 @@ print('==> playground.mixed_types + monster docs');
 const pg = db.getSiblingDB('playground');
 
 pg.mixed_types.insertMany([
-  { _id: 'all-types', str: 'hello', int32: 42, int64: NumberLong('9007199254740993'), dbl: 3.14159, dec: NumberDecimal('1234.56789012345678901234'), decNeg: NumberDecimal('-0.000000000000001'), decBig: NumberDecimal('9.999999999999999999999999999999999E+6144'), bool: true, nil: null, date: ISODate('2024-06-01T12:34:56.789Z'), oid: new ObjectId(), arr: [1, 'two', { three: 3 }, [4]], obj: { nested: { deeper: { deepest: 'bottom' } } }, bin: BinData(0, 'aGVsbG8gbWFuZ28='), uuid: UUID('3b241101-e2bb-4255-8caf-4136c566a962'), rex: /^mango.*$/i, ts: Timestamp(1700000000, 1), code: Code('function () { return 1; }'), minK: MinKey(), maxK: MaxKey() },
+  { _id: 'all-types', str: 'hello', int32: 42, int64: NumberLong('9007199254740993'), dbl: 3.14159, dec: NumberDecimal('1234.56789012345678901234'), decNeg: NumberDecimal('-0.000000000000001'), decBig: NumberDecimal('9.999999999999999999999999999999999E+6144'), bool: true, nil: null, date: ISODate('2024-06-01T12:34:56.789Z'), oid: new ObjectId(), arr: [1, 'two', { three: 3 }, [4]], obj: { nested: { deeper: { deepest: 'bottom' } } }, bin: BinData(0, 'aGVsbG8gc2FtcGxl'), uuid: UUID('3b241101-e2bb-4255-8caf-4136c566a962'), rex: /^sample.*$/i, ts: Timestamp(1700000000, 1), code: Code('function () { return 1; }'), minK: MinKey(), maxK: MaxKey() },
   { _id: 'sparse-1', str: 'only a string here' },
   { _id: 'sparse-2', int32: 7, extra: { a: 1 } },
   { _id: 'conflict-type', value: 'string here' },

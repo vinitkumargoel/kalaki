@@ -3,7 +3,7 @@
 Wave: 2 · Status: DONE · Owner: T24
 Depends on: T13 (toolbar/CTX slots), T17 (refresh hooks) · Parallel with: T20–T23, T25–T27
 PRD: IMPEX-1/2/3/5, STATE-2/3/4/5, design language (wizard as sheet)
-Owns: `Sources/Mango/Features/ImportExport/`
+Owns: `Sources/Kalaki/Features/ImportExport/`
 
 ## Build
 
@@ -23,8 +23,8 @@ Owns: `Sources/Mango/Features/ImportExport/`
 
 ## Completion note (T24)
 
-Shipped in `Sources/MangoKit/Features/ImportExport/` (13 files; the header's `Sources/Mango/…`
-path predates the MangoKit split):
+Shipped in `Sources/KalakiKit/Features/ImportExport/` (13 files; the header's `Sources/Kalaki/…`
+path predates the KalakiKit split):
 
 - Streaming export — `ExportDocumentStream` pages the collection (keyset on `_id` when no user
   sort, skip/limit with an `_id` tiebreak when a sort must be honoured), writing through a
@@ -39,7 +39,7 @@ path predates the MangoKit split):
 Verified against `mongodb://127.0.0.1:27017`:
 
 - 21/21 self-tests in area `import-export`, including `roundtrip-50k-canonical-ndjson`: 50 000 real
-  `shop.orders` documents exported to NDJSON, imported into `mango_test_t24`, and compared pairwise as
+  `shop.orders` documents exported to NDJSON, imported into `kalaki_test_t24`, and compared pairwise as
   `RawBSON.encodingDecimal128(doc).makeData()` — byte-equivalent including Decimal128 totals, dates
   and ObjectIds. The scratch DB is dropped by the last case (`listDatabases` confirms it is gone;
   `shop.orders` still has 1 200 000 documents).
@@ -50,11 +50,11 @@ Verified against `mongodb://127.0.0.1:27017`:
 
 Integrator hooks: `ImportExportSelfTests.cases`, `ImportExportSnapshots.cases`,
 `ImportExportSmokeSteps.cases` into `Support/Registry.swift`, and `ImportExportModule.install()` into
-`MangoModules.installAll()` (it installs `DocumentCRUDModule` itself first, then re-registers the
+`KalakiModules.installAll()` (it installs `DocumentCRUDModule` itself first, then re-registers the
 `.documents` tab content, so nothing may install the CRUD module after it).
 
 ## Integrator note (wave "Advanced")
 
 Registered `ImportExport*` self-test, snapshot and smoke cases in `Support/Registry.swift` and
-`ImportExportModule.install()` last among the tab-content modules in `MangoModules.installAll()`,
+`ImportExportModule.install()` last among the tab-content modules in `KalakiModules.installAll()`,
 after `DocumentCRUDModule`, as the module requires.

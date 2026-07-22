@@ -51,7 +51,7 @@ served PROD beat over; (4) `⌫ Delete Selection…` is handed back to the field
 window is editing text, so Backspace in the query bar can never raise a delete-documents dialog.
 Registration: extends `MongoSelfTests` `read-only-blocks-every-mutation` (22 guarded methods) and
 adds `shell-confirm-prod-type-to-confirm` to `AppShellSnapshots`; new
-`Tests/MangoKitTests/SafetyAuditTests.swift` (9 tests, live).
+`Tests/KalakiKitTests/SafetyAuditTests.swift` (9 tests, live).
 Not fixed (reported): destructive confirm labels read "Drop Collection"/"Drop Database" rather than
 naming the object — the object is named in the title, message and type-to-confirm field, and
 changing it would desync five sibling snapshot fixtures.
@@ -99,7 +99,7 @@ Swept every context menu and every KEY binding against the live dev server. Fixe
 Registration symbols: `InteractionAuditSelfTests.cases` (area `interaction`, 16 cases) and
 `ContextMenuSnapshots.cases` (8 new PNGs: `ctx-connection-menu`, `-read-only`, `ctx-database-menu`,
 `-read-only`, `ctx-collection-menu`, `-read-only`, `ctx-view-menu`, `ctx-tab-menu`) — both wired
-into `Registry`. Unit tests: `Tests/MangoKitTests/ShortcutAuditTests.swift`.
+into `Registry`. Unit tests: `Tests/KalakiKitTests/ShortcutAuditTests.swift`.
 
 ## Completion note — T30 close-out (audit integrator)
 
@@ -157,7 +157,7 @@ loop) plus negative limit / non-numeric skip / unparseable sort each landed in a
 the semantically-hostile-but-parseable filters reached the server and came back as classified
 errors with non-empty headlines. A read-only PROD profile was refused at all four service entry
 points tried, and 60 rounds of rapid tab open/close left no orphan tabs and no dangling active tab.
-That session is kept as `Tests/MangoKitTests/HostilePassTests.swift` (3 live tests).
+That session is kept as `Tests/KalakiKitTests/HostilePassTests.swift` (3 live tests).
 
 **Registration**: `AccessibilitySelfTests.cases` grows `a11y/sidebar-tree-is-keyboard-navigable`
 (live, area already wired into `Registry.selfTests` — no registry change needed). New unit tests:
@@ -166,5 +166,5 @@ That session is kept as `Tests/MangoKitTests/HostilePassTests.swift` (3 live tes
 
 **Gate** (all re-run after the last edit, on the live servers):
 `swift build` — clean module rebuild, 0 warnings · `swift test` — 848 tests, 1 skipped, 0 failures ·
-`swift run Mango --selftest all` — 376 passed, 0 failed · `swift run Mango --snapshot` — 378
-written, 0 failed · `MANGO_SMOKE=1 swift run Mango` — SMOKE OK.
+`swift run Kalaki --selftest all` — 376 passed, 0 failed · `swift run Kalaki --snapshot` — 378
+written, 0 failed · `KALAKI_SMOKE=1 swift run Kalaki` — SMOKE OK.

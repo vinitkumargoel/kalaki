@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Mango dev MongoDB servers (no Docker on this machine — plain mongod processes).
+# Kalaki dev MongoDB servers (no Docker on this machine — plain mongod processes).
 #
 #   Scripts/mongo-up.sh              start the standalone on 27017
 #   Scripts/mongo-up.sh rs           start a 3-node replica set rs0 on 27018/27019/27020
-#   Scripts/mongo-up.sh auth         start an --auth server on 27021 (user mango/mango-pw)
+#   Scripts/mongo-up.sh auth         start an --auth server on 27021 (user kalaki/kalaki-pw)
 #   Scripts/mongo-up.sh status       show what is listening
-#   Scripts/mongo-up.sh down         stop everything Mango started
+#   Scripts/mongo-up.sh down         stop everything Kalaki started
 #
-# Data lives under ~/.mango-dev so `git clean` can never nuke it.
+# Data lives under ~/.kalaki-dev so `git clean` can never nuke it.
 set -euo pipefail
 
-ROOT="${HOME}/.mango-dev"
+ROOT="${HOME}/.kalaki-dev"
 MONGOD="$(command -v mongod || echo /opt/homebrew/bin/mongod)"
 mkdir -p "$ROOT/logs"
 
@@ -59,9 +59,9 @@ case "${1:-standalone}" in
               --logpath "$ROOT/logs/authsrv-provision.log" --fork >/dev/null
     mongosh --quiet --port 27021 --eval '
       const admin = db.getSiblingDB("admin");
-      if (admin.getUser("mango") === null) {
-        admin.createUser({user:"mango", pwd:"mango-pw", roles:[{role:"root", db:"admin"}]});
-        print("   created mango/mango-pw (root)");
+      if (admin.getUser("kalaki") === null) {
+        admin.createUser({user:"kalaki", pwd:"kalaki-pw", roles:[{role:"root", db:"admin"}]});
+        print("   created kalaki/kalaki-pw (root)");
       }
       if (admin.getUser("reader") === null) {
         admin.createUser({user:"reader", pwd:"reader-pw", roles:[{role:"read", db:"shop"}]});
@@ -84,9 +84,9 @@ case "${1:-standalone}" in
       echo "   ERROR: 27021 still accepts unauthenticated reads — auth is NOT enforced" >&2
       exit 1
     fi
-    if ! mongosh "mongodb://mango:mango-pw@127.0.0.1:27021/?authSource=admin" --quiet \
+    if ! mongosh "mongodb://kalaki:kalaki-pw@127.0.0.1:27021/?authSource=admin" --quiet \
                  --eval 'db.adminCommand({hello:1}).ok' >/dev/null 2>&1; then
-      echo "   ERROR: 27021 rejects the mango root user" >&2
+      echo "   ERROR: 27021 rejects the kalaki root user" >&2
       exit 1
     fi
     echo "   authsrv up on 127.0.0.1:27021 — auth enforced (verified both ways)"

@@ -1,4 +1,4 @@
-# PRD — Mango, a native macOS MongoDB explorer
+# PRD — Kalaki, a native macOS MongoDB explorer
 
 Version 1.0 · 2026-07-21 · Status: approved for implementation
 
@@ -6,7 +6,7 @@ Version 1.0 · 2026-07-21 · Status: approved for implementation
 
 ## 1. Product statement
 
-Mango is a native macOS application, written in Swift/SwiftUI, for exploring and managing MongoDB deployments. It competes with MongoDB Compass, Studio 3T, and TablePlus, and wins on: **speed, low memory footprint, native Mac feel, information density, and safety**. Everything on screen is live data from a real MongoDB server — **Mango has no mock mode, no placeholder data, and no dead buttons.** If a control is visible, it works.
+Kalaki is a native macOS application, written in Swift/SwiftUI, for exploring and managing MongoDB deployments. It competes with MongoDB Compass, Studio 3T, and TablePlus, and wins on: **speed, low memory footprint, native Mac feel, information density, and safety**. Everything on screen is live data from a real MongoDB server — **Kalaki has no mock mode, no placeholder data, and no dead buttons.** If a control is visible, it works.
 
 ## 2. Goals and non-goals
 
@@ -33,7 +33,7 @@ Two documents govern all UI work, in this order of precedence:
 
 | Token | Value |
 |---|---|
-| App name / brand | **Mango**, "M" glyph on evergreen rounded square |
+| App name / brand | **Kalaki**, "M" glyph on evergreen rounded square |
 | Theme | Light only |
 | Accent (evergreen) | `#0E6B4E` (hover/darker `#0A523C`) |
 | Accent tint (selection) | `rgba(14,107,78,.12)`; selected-row tint `.09` with border `.22` |
@@ -56,11 +56,11 @@ Two documents govern all UI work, in this order of precedence:
 ## 4. Platform and architecture constraints
 
 - **Language/UI**: Swift 5.10+ / SwiftUI (AppKit interop allowed where SwiftUI is insufficient: NSMenu, NSEvent monitors, NSSavePanel, field editors). macOS 14+.
-- **Build**: SwiftPM executable target `Mango` (already scaffolded, builds). No Xcode project required for dev; `swift build` / `swift run Mango`.
+- **Build**: SwiftPM executable target `Kalaki` (already scaffolded, builds). No Xcode project required for dev; `swift build` / `swift run Kalaki`.
 - **Driver**: **MongoKitten 7.9+** (already resolved in `Package.swift`). The official MongoDB Swift driver is EOL — do not use it. No other runtime dependencies without a strong reason.
 - **Concurrency**: all MongoDB I/O in async code off the main thread; UI state via `@MainActor` observable models. Every server operation is cancellable.
 - **Performance budgets**: cold launch → welcome < 1 s; idle RAM with one connection < 150 MB; document page render at 60 fps; sidebar expand of a 200-collection DB < 200 ms after data arrives; no polling loop faster than 2 s.
-- **Persistence**: connection profiles as JSON in `~/Library/Application Support/Mango/connections.json` (secrets excluded); passwords/keys/passphrases in the **macOS Keychain**; settings in `UserDefaults`; query history + saved queries in Application Support JSON.
+- **Persistence**: connection profiles as JSON in `~/Library/Application Support/Kalaki/connections.json` (secrets excluded); passwords/keys/passphrases in the **macOS Keychain**; settings in `UserDefaults`; query history + saved queries in Application Support JSON.
 - **The no-mock rule**: every number, document, and stat rendered in the running app comes from a live server call. Compile-time sample data is allowed ONLY inside SwiftUI `#Preview` blocks.
 
 ## 5. Functional requirements
@@ -70,7 +70,7 @@ Requirement IDs are stable; task files cite them.
 ### CONN — Connections (design: 2a, 2b, 2c, 2d, 2e)
 
 - **CONN-1** Profile model: id, name, URI (secret-stripped), environment (`dev`/`staging`/`prod`/none), color tag, group, favorite, read-only flag, auth method, TLS config, SSH tunnel config, advanced options (replica set, read preference, default database, connect timeout), lastUsedAt.
-- **CONN-2** Welcome window (2a/2b): brand panel left; recent connections (top 5 by lastUsedAt) with env badge, color dot, mono URI, "Connect ↩" on the first/selected row, relative last-used time; footer: ＋ New Connection ⌘N, All connections… ⌘⇧O, Keychain notice. Empty state (2b) with Add Connection, "Paste connection string" (accepts a URI from the pasteboard and pre-fills the edit sheet), and Import from Compass/Studio 3T/Mango export. Shown at launch when no workspace window restores.
+- **CONN-2** Welcome window (2a/2b): brand panel left; recent connections (top 5 by lastUsedAt) with env badge, color dot, mono URI, "Connect ↩" on the first/selected row, relative last-used time; footer: ＋ New Connection ⌘N, All connections… ⌘⇧O, Keychain notice. Empty state (2b) with Add Connection, "Paste connection string" (accepts a URI from the pasteboard and pre-fills the edit sheet), and Import from Compass/Studio 3T/Kalaki export. Shown at launch when no workspace window restores.
 - **CONN-3** Connection manager window (2c): toolbar (title, search ⌘F filtering live, ＋ New ⌘N); left rail: All (count), ★ Favorites (count), GROUPS with per-group counts, Import/Export at bottom; rows: color bar, favorite star (toggle on click), name, env badge, READ-ONLY badge, live "connected" indicator when a session is open, mono summary `URI · replicaSet · authMethod`, relative last-used, hover/selected actions Edit + "Open ↩"; footer Keychain notice. Double-click row = open. Full context menu (CTX-8).
 - **CONN-4** Edit sheet (2d), presented as a macOS sheet: title + env dot + env badge; **connection-string field ⇄ form two-way sync** (editing either updates the other live; parse errors shown inline in burnt orange without destroying form state); password rendered masked in the string. Tabs:
   - *General*: name, environment, color tag, group, favorite, read-only toggle, hosts (multi), srv toggle, default database.
@@ -99,7 +99,7 @@ Requirement IDs are stable; task files cite them.
 - **SHELL-2** Tabs are per-window, typed: Documents(collection), DatabaseOverview(db), Aggregation(collection), Schema(collection), Indexes(collection), Validation(collection), Explain(collection), Monitoring(connection). Tabs preserve their state (query text, page, view mode, scroll) while open. ⌘T duplicate/new, ⌘W close, ⌘⇧] / ⌘⇧[ cycle. Context menu (CTX-4).
 - **SHELL-3** Status bar: left — status dot + `Connected · <name>` + env badge (env badge ALWAYS visible whenever a connection context exists); right — context stats (collection: `orders · 1.2M docs · 6 indexes · 812 MB`; query results: `1–50 of ~1,248,003 · 24 ms`). During background activity show activity indicator; during reconnect show amber dot + "Reconnecting…".
 - **SHELL-4** Multi-window: File ▸ New Window (⌘⇧N on welcome context ⌘N?—see KEY table); each workspace window binds to one connection context at a time but the sidebar can switch/expand any connection.
-- **SHELL-5** Full macOS menu bar: Mango (About, Settings ⌘,, Quit), File (New Connection, New Window, Close Tab/Window), Edit (standard + Copy Document/Copy Field where focused), View (Table/JSON/Tree ⌘1–3, toggle sidebar ⌘0? use ⌘⌥S), Go (Command Palette ⌘K, Next/Prev Tab), Collection (Insert, Import, Export, Refresh), Window, Help.
+- **SHELL-5** Full macOS menu bar: Kalaki (About, Settings ⌘,, Quit), File (New Connection, New Window, Close Tab/Window), Edit (standard + Copy Document/Copy Field where focused), View (Table/JSON/Tree ⌘1–3, toggle sidebar ⌘0? use ⌘⌥S), Go (Command Palette ⌘K, Next/Prev Tab), Collection (Insert, Import, Export, Refresh), Window, Help.
 
 ### QRY — Query bar and execution (design: 1a)
 
@@ -174,7 +174,7 @@ Requirement IDs are stable; task files cite them.
 - **IMPEX-1** Export collection or current results: JSON (relaxed or canonical extended, array or NDJSON) and CSV (field selection + flattening of dot paths); NSSavePanel; progress with cancel; completion toast with Reveal in Finder.
 - **IMPEX-2** Import into collection: file pick (JSON/NDJSON/CSV) → preview + field-mapping step (CSV: column→field, type per column; JSON: passthrough) → target options (insert / upsert on _id) → progress with running count + cancel → summary (inserted/failed with first N errors). Read-only blocked.
 - **IMPEX-3** Streaming: import/export must stream (never load whole file/collection in memory).
-- **IMPEX-4** Connection import/export (manager): Mango JSON format; import also accepts Compass favorites export (best-effort mapping); export excludes secrets and says so in the UI.
+- **IMPEX-4** Connection import/export (manager): Kalaki JSON format; import also accepts Compass favorites export (best-effort mapping); export excludes secrets and says so in the UI.
 - **IMPEX-5** Exported files never contain passwords/keys.
 
 ### MON — Server monitoring (undesigned; follow design language)
@@ -247,7 +247,7 @@ A build is acceptable when, against a real MongoDB (local Docker `mongo:8` and a
 2. Every feature ID above demonstrably works live — every button, menu item, context-menu item, and shortcut does something real or is legitimately disabled (read-only) with a tooltip saying why.
 3. Every STATE surface can be triggered and looks designed (pull the network cable, query a 10 M-doc collection, drop a database, import a broken CSV).
 4. No placeholder text, no "coming soon", no hardcoded data outside `#Preview`.
-5. `swift build` is warning-clean; app runs via `swift run Mango`.
+5. `swift build` is warning-clean; app runs via `swift run Kalaki`.
 
 ## 8. Delivery plan
 

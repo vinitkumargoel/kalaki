@@ -4,7 +4,7 @@ Wave: 1 · Status: DONE · Owner: T17
 Depends on: T15 (selection/cell focus + `DocumentActions` slots) · Parallel with: T16, T18
 PRD: CRUD-1..6, STATE-4/5/9/10, CTX-5 mutation items, KEY (⌘I ⌘E ⌫)
 Design: design language (sheets styled like #2d; editors mono; destructive per tokens)
-Owns: `Sources/MangoKit/Features/Documents/Edit/` (ORCHESTRATION §2 remaps `Sources/Mango/X/` → `Sources/MangoKit/X/`)
+Owns: `Sources/KalakiKit/Features/Documents/Edit/` (ORCHESTRATION §2 remaps `Sources/Kalaki/X/` → `Sources/KalakiKit/X/`)
 
 ## Build
 
@@ -24,25 +24,25 @@ Owns: `Sources/MangoKit/Features/Documents/Edit/` (ORCHESTRATION §2 remaps `Sou
 
 ## Completion note (T17)
 
-Built in `Sources/MangoKit/Features/Documents/Edit/` (16 source files + fixtures, snapshots,
+Built in `Sources/KalakiKit/Features/Documents/Edit/` (16 source files + fixtures, snapshots,
 self-tests and smoke steps). Insert/clone, full-document edit with real optimistic concurrency,
 inline cell edit with type preservation, Change Type ▸, single and multi delete, Update Many… and
 Delete Many… — every one of them writing through `MongoSession` against the live server.
 
 Verified against `mongodb://127.0.0.1:27017`, writing only to the scratch database
-`mango_test_t17` (created per case, collection dropped per case, database dropped by the last
+`kalaki_test_t17` (created per case, collection dropped per case, database dropped by the last
 case; `shop`/`analytics`/`logs`/`playground` untouched — `shop.orders` still holds 1,200,000
 documents):
 
 * `swift build` — clean, no warnings in this task's files.
-* 59 unit tests pass (`Tests/MangoKitTests/DocumentEditTests.swift`).
+* 59 unit tests pass (`Tests/KalakiKitTests/DocumentEditTests.swift`).
 * 29 live self-tests pass — `SELFTEST SUMMARY: 29 passed, 0 failed, 29 total (15473 ms)`.
   The CRUD-2 conflict proof really does shell out to `mongosh` mid-edit.
 * 25 snapshots render non-blank into `.artifacts/snapshots/document-crud-*.png`.
 
 Integrator wiring (Registry.swift is integrator-owned, so this task did not touch it):
 `DocumentEditSelfTests.cases`, `DocumentEditSnapshots.cases`, `DocumentEditSmokeSteps.cases`, and
-`DocumentCRUDModule.install()` in `MangoModules.installAll()` **after** `DocumentsModule.install()`
+`DocumentCRUDModule.install()` in `KalakiModules.installAll()` **after** `DocumentsModule.install()`
 (it re-registers the `.documents` tab content with the editing host wrapped around it).
 
 Handoffs: the STATE-10 row tint needs one line in T15's `DocumentTableRow`

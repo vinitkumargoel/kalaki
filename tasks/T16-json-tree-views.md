@@ -4,7 +4,7 @@ Wave: 1 · Status: DONE · Owner: T16
 Depends on: T14 (`DocumentsModel`) · Parallel with: T15
 PRD: VIEW-1/3/4/5/6, CTX-5 (json/tree scope), KEY (⌘F)
 Design: BSON colors + density tokens; Tree reference = #1b right inspector outline
-Owns: `Sources/Mango/Features/Documents/JSONView/`, `…/TreeView/`
+Owns: `Sources/Kalaki/Features/Documents/JSONView/`, `…/TreeView/`
 
 ## Build
 
@@ -36,6 +36,6 @@ row view, keyboard navigation incl. ⌥→ deep expand capped by SET-4). Covers 
 keyboard, `items[1].sku` / `customer.address.city` paths verified against seeded `shop.orders`).
 Registration is **not** wired: the integrator must add `JSONTreeSelfTests.cases`,
 `JSONTreeSnapshots.cases`, `JSONTreeSmokeSteps.cases` to `Support/Registry.swift` and
-`DocumentJSONModule.install()` / `DocumentTreeModule.install()` to `MangoModules.installAll()`;
-until then `swift run Mango --selftest json-tree` exits 1 with "no cases match" and the harness
-runners in `Tests/MangoKitTests/JSONTreeTests.swift` (`JSONTreeHarnessTests`) run the same lists.
+`DocumentJSONModule.install()` / `DocumentTreeModule.install()` to `KalakiModules.installAll()`;
+until then `swift run Kalaki --selftest json-tree` exits 1 with "no cases match" and the harness
+runners in `Tests/KalakiKitTests/JSONTreeTests.swift` (`JSONTreeHarnessTests`) run the same lists.
