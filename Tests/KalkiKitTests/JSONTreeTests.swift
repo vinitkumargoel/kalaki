@@ -159,6 +159,103 @@ final class JSONSyntaxRendererTests: XCTestCase {
     }
 }
 
+// MARK: - Folding (VIEW-3)
+
+final class JSONFoldTests: XCTestCase {
+
+    private let settings = DisplaySettings()
+
+    /// Fold ranges are derived from real renderer output, not hand-built lines, so the two cannot
+    /// drift apart without this failing.
+    private func render(_ document: BSONDocument) -> [JSONLine] {
+        JSONSyntaxRenderer.render(document: document, settings: settings).lines
+    }
+
+    func testEveryOpenerMapsToItsMatchingCloser() {
+        let document: BSONDocument = [
+            "a": 1,
+            "customer": ["name": "Hiro", "tier": "bronze"] as BSONDocument,
+        ]
+        let lines = render(document)
+        // { / "a" / "customer": { / "name" / "tier" / } / }
+        XCTAssertEqual(lines.count, 7)
+
+        let ranges = JSONFold.ranges(in: lines)
+        XCTAssertEqual(ranges[0], 6, "the document's own braces")
+        XCTAssertEqual(ranges[2], 5, "the customer sub-document")
+        XCTAssertEqual(ranges.count, 2)
+    }
+
+    func testArraysFoldAndNestingDoesNotCrossWires() {
+        let document: BSONDocument = ["items": BSONDocument.array([["sku": "A"] as BSONDocument])]
+        let lines = render(document)
+        let ranges = JSONFold.ranges(in: lines)
+
+        // Each opener closes at its own closer; an inner range never leaks past an outer one.
+        for (opener, closer) in ranges {
+            XCTAssertGreaterThan(closer, opener + 1, "a fold must hide at least one line")
+            XCTAssertEqual(lines[opener].indent, lines[closer].indent, "mismatched depth")
+        }
+        XCTAssertFalse(ranges.isEmpty)
+    }
+
+    func testEmptyContainersOfferNoFold() {
+        // `{}` and `[]` render inline, so there is nothing between an opener and a closer.
+        let document: BSONDocument = ["empty": [:] as BSONDocument, "none": BSONDocument.array([])]
+        let ranges = JSONFold.ranges(in: render(document))
+        XCTAssertEqual(ranges.count, 1, "only the document's own braces fold")
+    }
+
+    func testTruncatedDocumentDoesNotProduceADeadChevron() {
+        // A budgeted render stops mid-structure by design, leaving openers with no closer. Those
+        // must not get a chevron that would do nothing when clicked.
+        var document: BSONDocument = [:]
+        for index in 0 ..< 200 { document["field_\(index)"] = String(repeating: "x", count: 80) }
+        let rendered = JSONSyntaxRenderer.render(
+            document: document,
+            settings: settings,
+            characterBudget: 200
+        )
+        XCTAssertTrue(rendered.isTruncated, "fixture did not actually truncate")
+
+        for (opener, closer) in JSONFold.ranges(in: rendered.lines) {
+            XCTAssertLessThan(opener, rendered.lines.count)
+            XCTAssertLessThan(closer, rendered.lines.count)
+        }
+    }
+
+    func testCollapsingHidesTheBodyButKeepsOpenerAndCloser() {
+        let document: BSONDocument = [
+            "a": 1,
+            "customer": ["name": "Hiro", "tier": "bronze"] as BSONDocument,
+        ]
+        let lines = render(document)
+        let ranges = JSONFold.ranges(in: lines)
+
+        let visible = JSONFold.visibleLines(lines, collapsed: [2], ranges: ranges)
+        XCTAssertEqual(visible.map(\.id), [0, 1, 2, 5, 6])
+    }
+
+    func testAnOuterFoldWinsOverAnInnerOne() {
+        let document: BSONDocument = [
+            "customer": ["address": ["city": "Nairobi"] as BSONDocument] as BSONDocument
+        ]
+        let lines = render(document)
+        let ranges = JSONFold.ranges(in: lines)
+
+        // Fold the document itself and the nested address. Collapsing the outer block must hide
+        // the inner one wholesale rather than consulting its state.
+        let visible = JSONFold.visibleLines(lines, collapsed: [0, 2], ranges: ranges)
+        XCTAssertEqual(visible.map(\.id), [0, lines.count - 1])
+    }
+
+    func testNoCollapsedLinesReturnsEverythingUntouched() {
+        let lines = render(["a": 1, "b": 2])
+        let visible = JSONFold.visibleLines(lines, collapsed: [], ranges: JSONFold.ranges(in: lines))
+        XCTAssertEqual(visible.map(\.id), lines.map(\.id))
+    }
+}
+
 // MARK: - Field paths (VIEW-5)
 
 final class BSONFieldPathTests: XCTestCase {

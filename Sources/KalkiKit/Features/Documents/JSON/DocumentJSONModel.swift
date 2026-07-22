@@ -136,6 +136,9 @@ final class DocumentJSONModel: ObservableObject {
         collapsed.formIntersection(keys)
         fullRenders = fullRenders.filter { keys.contains($0.key) }
         rendering.formIntersection(keys)
+        // Every preview above was re-rendered, so line ids have been reissued: a fold range from
+        // the previous page would hide the wrong lines of this one.
+        invalidateFolds(keeping: keys)
 
         recomputeMatches()
         if find.isPresented { requestFullRendersForFind() }
@@ -181,6 +184,10 @@ final class DocumentJSONModel: ObservableObject {
             self.rendering.remove(key)
             self.renderTasks[key] = nil
             self.fullRenders[key] = rendered
+            // The block now draws the full render instead of the preview, so its line ids — and
+            // therefore its folds — are new.
+            self.foldCache[key] = nil
+            self.collapsedLines[key] = nil
             self.recomputeMatches()
         }
     }
@@ -203,6 +210,53 @@ final class DocumentJSONModel: ObservableObject {
 
     func setAllCollapsed(_ collapsed: Bool) {
         self.collapsed = collapsed ? Set(blocks.map(\.key)) : []
+    }
+
+    // MARK: - Folding within a document (VIEW-3)
+
+    /// Which `{`/`[` lines the user has folded shut, per document.
+    @Published private(set) var collapsedLines: [DocumentKey: Set<Int>] = [:]
+
+    /// Fold ranges are a pure function of a render, so they are derived once per render rather
+    /// than on every line's body — a 4 000-character preview is ~200 lines and SwiftUI asks each
+    /// of them what to draw far more often than the render changes.
+    private var foldCache: [DocumentKey: [Int: Int]] = [:]
+
+    func foldRanges(for key: DocumentKey) -> [Int: Int] {
+        if let cached = foldCache[key] { return cached }
+        let ranges = JSONFold.ranges(in: lines(for: key).lines)
+        foldCache[key] = ranges
+        return ranges
+    }
+
+    /// The lines this block should actually draw, with folded blocks removed.
+    func visibleLines(for key: DocumentKey) -> [JSONLine] {
+        let all = lines(for: key).lines
+        guard let folded = collapsedLines[key], !folded.isEmpty else { return all }
+        return JSONFold.visibleLines(all, collapsed: folded, ranges: foldRanges(for: key))
+    }
+
+    func isLineCollapsed(key: DocumentKey, lineID: Int) -> Bool {
+        collapsedLines[key]?.contains(lineID) ?? false
+    }
+
+    /// Chevron click on a `{`/`[` line inside a document.
+    func toggleLineCollapse(key: DocumentKey, lineID: Int) {
+        var folded = collapsedLines[key] ?? []
+        if folded.contains(lineID) { folded.remove(lineID) } else { folded.insert(lineID) }
+        collapsedLines[key] = folded.isEmpty ? nil : folded
+    }
+
+    /// Drops derived fold state for documents that are no longer on screen, and for any document
+    /// whose render was replaced — a stale fold range would hide the wrong lines.
+    func invalidateFolds(keeping keys: Set<DocumentKey>? = nil) {
+        if let keys {
+            foldCache = foldCache.filter { keys.contains($0.key) }
+            collapsedLines = collapsedLines.filter { keys.contains($0.key) }
+        } else {
+            foldCache = [:]
+            collapsedLines = [:]
+        }
     }
 
     // MARK: - Find (⌘F)

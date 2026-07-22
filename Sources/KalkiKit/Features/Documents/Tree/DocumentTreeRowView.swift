@@ -13,8 +13,11 @@ struct DocumentTreeRowView: View {
     let isSelected: Bool
     let onSelect: () -> Void
 
-    /// Design 1b: 14 pt per nesting level.
-    static let indentStep: CGFloat = 14
+    /// Zebra striping needs to know whether this row is odd or even.
+    var rowIndex: Int = 0
+
+    /// Density-aware indent per nesting level, shared with the JSON view.
+    @MainActor static var indentStep: CGFloat { Theme.documentIndentStep }
     /// Design 1b: 22 pt line height in the document inspector.
     static let rowHeight: CGFloat = 22
     /// Width reserved for the chevron column.
@@ -25,10 +28,21 @@ struct DocumentTreeRowView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            indentGuides
-            chevron
-            label
-            Spacer(minLength: Theme.spacing8)
+            if node.isRoot {
+                // The document header is a heading, not a key/value pair — it spans the row.
+                indentGuides
+                chevron
+                rootLabel
+                Spacer(minLength: Theme.spacing8)
+            } else {
+                keyColumn
+                valueColumn
+                typeColumn
+                // The three lanes sit together at the leading edge. Letting the value lane eat
+                // the whole window instead would push the type badge a thousand points away from
+                // the value it describes on a maximised window.
+                Spacer(minLength: 0)
+            }
         }
         .padding(.horizontal, Theme.spacing12)
         .frame(height: DocumentTreeRowView.rowHeight)
@@ -54,7 +68,7 @@ struct DocumentTreeRowView: View {
         HStack(spacing: 0) {
             ForEach(0 ..< max(0, node.depth), id: \.self) { _ in
                 Rectangle()
-                    .fill(Theme.borderHairline)
+                    .fill(Theme.documentIndentGuide)
                     .frame(width: Theme.hairline)
                     .frame(width: DocumentTreeRowView.indentStep, alignment: .leading)
             }
@@ -85,11 +99,12 @@ struct DocumentTreeRowView: View {
         }
     }
 
-    private var label: some View {
+    /// The document header row: label only, spanning the row.
+    private var rootLabel: some View {
         HStack(spacing: Theme.spacing6) {
-            Text(node.isRoot ? node.label : node.label + ":")
+            Text(node.label)
                 .font(Theme.dataFont())
-                .foregroundColor(node.isRoot ? Theme.textSecondary : Theme.textPrimary)
+                .foregroundColor(Theme.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
 
@@ -98,27 +113,74 @@ struct DocumentTreeRowView: View {
                     .font(Theme.dataFont())
                     .foregroundColor(Theme.textTertiary)
             }
+        }
+    }
 
-            if !node.isRoot {
-                if node.kind.isContainer {
+    // MARK: Columns
+    //
+    // Key, value and type each occupy a fixed lane so a column of values reads straight down the
+    // page. Before this the three ran inline at whatever x the key happened to end at, which made
+    // scanning "what is the status of every row" impossible — the thing an outline view of
+    // documents exists to do.
+
+    private var keyColumn: some View {
+        HStack(spacing: 0) {
+            indentGuides
+            chevron
+            Text(node.label + ":")
+                .font(Theme.dataFont())
+                .foregroundColor(Theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: Theme.spacing6)
+        }
+        .frame(width: Theme.treeKeyColumnWidth, alignment: .leading)
+        // A key truncated by the column still has to be readable somehow.
+        .help(node.path.text)
+    }
+
+    @ViewBuilder
+    private var valueColumn: some View {
+        Group {
+            if node.kind.isContainer {
+                HStack(spacing: Theme.spacing6) {
+                    if let badge = node.kind.badge {
+                        Text(badge)
+                            .font(Theme.dataFont())
+                            .foregroundColor(Theme.textTertiary)
+                    }
                     Text(containerPreview)
                         .font(Theme.dataFont())
                         .foregroundColor(Theme.textQuaternary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                } else {
-                    Text(BSONBridge.display(node.value, settings: settings))
-                        .font(Theme.dataFont())
-                        .italic(BSONBridge.color(node.value).isItalic)
-                        .foregroundColor(Theme.color(for: BSONBridge.color(node.value)))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-
-                    Text(BSONBridge.typeName(node.value))
-                        .font(Theme.monoTiny)
-                        .foregroundColor(Theme.textQuaternary)
                 }
+            } else {
+                Text(BSONBridge.display(node.value, settings: settings))
+                    .font(Theme.dataFont())
+                    .italic(BSONBridge.color(node.value).isItalic)
+                    .foregroundColor(Theme.color(for: BSONBridge.color(node.value)))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
+        }
+        .frame(width: Theme.treeValueColumnWidth, alignment: .leading)
+    }
+
+    /// Right-aligned so the badges form their own edge instead of floating after values of
+    /// varying length.
+    @ViewBuilder
+    private var typeColumn: some View {
+        if node.kind.isContainer {
+            Color.clear
+                .frame(width: Theme.treeTypeColumnWidth, height: 1)
+                .accessibilityHidden(true)
+        } else {
+            Text(BSONBridge.typeName(node.value))
+                .font(Theme.monoTiny)
+                .foregroundColor(Theme.textQuaternary)
+                .lineLimit(1)
+                .frame(width: Theme.treeTypeColumnWidth, alignment: .trailing)
         }
     }
 
@@ -142,6 +204,11 @@ struct DocumentTreeRowView: View {
                 )
         } else if isSelected {
             Theme.accentRowTint
+        } else if rowIndex.isMultiple(of: 2) {
+            // Zebra striping: with key, value and type now in separate lanes there is real
+            // horizontal distance between them, and a tint is what keeps the eye on one row
+            // while crossing it.
+            Theme.treeRowStripe
         } else {
             Color.clear
         }

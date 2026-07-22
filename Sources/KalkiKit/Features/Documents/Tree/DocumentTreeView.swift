@@ -123,7 +123,8 @@ struct DocumentTreeView: View {
                 tree: tree,
                 node: node,
                 isFocused: tree.focusedIndex == index,
-                isSelected: model.selection.contains(node.id.document)
+                isSelected: model.selection.contains(node.id.document),
+                rowIndex: index
             ) {
                 tree.focus(index: index)
                 tree.select(node, in: model)

@@ -110,6 +110,26 @@ enum RowDensity: String, CaseIterable, Identifiable, Sendable {
         case .relaxed: return 32
         }
     }
+
+    /// Line height in the JSON document view. Tighter than ``rowHeight`` because a JSON line is
+    /// read as part of a block of text, not clicked as a row: the leading only has to keep
+    /// descenders clear, and every point spent on it is a line of the document you cannot see.
+    var jsonLineHeight: CGFloat {
+        switch self {
+        case .compact: return 17
+        case .standard: return 19
+        case .relaxed: return 22
+        }
+    }
+
+    /// Indent per nesting level in the JSON and tree views.
+    var indentStep: CGFloat {
+        switch self {
+        case .compact: return 10
+        case .standard: return 12
+        case .relaxed: return 14
+        }
+    }
 }
 
 /// UI text scale (SET-2 "UI text size S/M/L").
@@ -257,6 +277,19 @@ enum Theme {
     /// Hairline, warm variant used between stacked panels.
     static let borderHairlineWarm = Color(kalkiHex: 0xECEAE7)
     static let inputBorder = Color(kalkiHex: 0xD8D6D2)
+
+    // MARK: Document views (VIEW-3)
+
+    /// Indent guide in the JSON and tree views. Lighter than ``borderHairline`` on purpose: at
+    /// depth these stack up — a 14-level document draws 14 of them — and a guide that competes
+    /// with the text it is meant to organise makes the view harder to read, not easier.
+    static let documentIndentGuide = Color(kalkiHex: 0xE9E7E4)
+
+    /// Background behind the JSON line-number gutter.
+    static let jsonGutterBackground = Color(kalkiHex: 0xFAF9F7)
+
+    /// Alternate row tint in the tree view, so the eye can track a wide row from key to value.
+    static let treeRowStripe = Color(kalkiHex: 0xFBFAF8)
 
     // MARK: Environment badges
 
@@ -415,6 +448,37 @@ enum Theme {
 
     /// Density-aware data-row height (SET-2).
     @MainActor static var rowHeight: CGFloat { ThemeSettings.rowDensity.rowHeight }
+
+    // MARK: Document views (VIEW-3)
+
+    /// Density-aware line height in the JSON document view.
+    @MainActor static var jsonLineHeight: CGFloat { ThemeSettings.rowDensity.jsonLineHeight }
+
+    /// Density-aware indent per nesting level, shared by the JSON and tree views so a document
+    /// keeps the same shape when you switch between them.
+    @MainActor static var documentIndentStep: CGFloat { ThemeSettings.rowDensity.indentStep }
+
+    /// Line-number gutter in the JSON view. Wide enough for four digits — past that the number
+    /// truncates rather than shoving the document sideways, since a 10 000-line document is
+    /// already being read by scrolling, not by line number.
+    static let jsonGutterWidth: CGFloat = 34
+
+    /// Fold-chevron column between the gutter and the text.
+    static let jsonFoldColumnWidth: CGFloat = 12
+
+    /// Width of the tree view's key column — indent guides, chevron and field name. Values begin
+    /// at its trailing edge, so a column of them reads straight down the page instead of chasing
+    /// a ragged edge. A key deeper than this truncates rather than pushing the value column out
+    /// of alignment: alignment is the whole point, and the full path is in the row's tooltip and
+    /// its accessibility label either way.
+    static let treeKeyColumnWidth: CGFloat = 300
+
+    /// Width of the tree view's value lane. Bounded rather than greedy so the type badge stays
+    /// beside the value it describes instead of drifting to the far edge of a maximised window.
+    static let treeValueColumnWidth: CGFloat = 460
+
+    /// Type-badge column at the trailing edge of a tree row.
+    static let treeTypeColumnWidth: CGFloat = 44
 
     // Radii (PRD §3.1).
     static let radiusButton: CGFloat = 6
