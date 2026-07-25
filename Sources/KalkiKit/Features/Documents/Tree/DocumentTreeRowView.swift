@@ -33,7 +33,7 @@ struct DocumentTreeRowView: View {
                 indentGuides
                 chevron
                 rootLabel
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
             } else {
                 keyColumn
                 valueColumn
@@ -44,7 +44,7 @@ struct DocumentTreeRowView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: DocumentTreeRowView.rowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(background)
@@ -101,7 +101,7 @@ struct DocumentTreeRowView: View {
 
     /// The document header row: label only, spanning the row.
     private var rootLabel: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapLabel) {
             Text(node.label)
                 .font(Theme.dataFont())
                 .foregroundColor(Theme.textSecondary)
@@ -132,7 +132,7 @@ struct DocumentTreeRowView: View {
                 .foregroundColor(Theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Spacer(minLength: Theme.spacing6)
+            Spacer(minLength: Theme.gapInline)
         }
         .frame(width: Theme.treeKeyColumnWidth, alignment: .leading)
         // A key truncated by the column still has to be readable somehow.
@@ -143,7 +143,7 @@ struct DocumentTreeRowView: View {
     private var valueColumn: some View {
         Group {
             if node.kind.isContainer {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapLabel) {
                     if let badge = node.kind.badge {
                         Text(badge)
                             .font(Theme.dataFont())

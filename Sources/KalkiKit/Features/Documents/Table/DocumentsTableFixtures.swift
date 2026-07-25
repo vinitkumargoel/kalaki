@@ -164,6 +164,44 @@ enum DocumentsTablePreviewFixtures {
         return [full, sparse, conflict]
     }
 
+    /// The shapes the §3.1 truncation rules exist for, on one page.
+    ///
+    /// `note` is far wider than any column may be and proves the 320 pt clamp is the *only* place
+    /// a value is allowed to be cut. `shipTo` leads with an `_id` and then a counter, and `slot`
+    /// is an array-shaped sub-document — between them they are the `{…} 0` / `{…} 1` bug and its
+    /// `{…} ObjectId(…)` twin. `ref` is a full-length ObjectId, the one type that must keep both
+    /// ends.
+    static func awkwardShapes() -> [BSONDocument] {
+        let rows: [(String, Int32, String, String, String)] = [
+            ("Customer asked for the parcel to be left with the concierge on the third floor, not at the front desk", 0, "A. Sørensen", "alpha", "2026-07-19T14:02:11Z"),
+            ("Damaged in transit; replacement dispatched the same afternoon", 1, "M. Okafor", "beta", "2026-07-19T13:47:53Z"),
+            ("Gift wrap requested", 2, "J. Tanaka", "gamma", "2026-07-19T13:12:30Z"),
+            ("Address corrected by the courier after a failed first attempt on Tuesday morning", 3, "P. Gutiérrez", "delta", "2026-07-19T12:58:02Z"),
+            ("Signature waived", 4, "L. Novak", "epsilon", "2026-07-19T12:31:44Z"),
+        ]
+
+        return rows.enumerated().map { index, row in
+            var document: BSONDocument = [:]
+            document["_id"] = ObjectId()
+            document["ref"] = ObjectId()
+            document["note"] = row.0
+            // The stored / `$lookup`-ed shape: `_id` first, then a counter, and only then the
+            // name. Both leading fields are traps — the old rule drew `{…} 0`, `{…} 1`, `{…} 2`
+            // off `seq`, and a first-match-wins rule would draw the raw ObjectId off `_id`.
+            document["shipTo"] = [
+                "_id": ObjectId(),
+                "seq": row.1,
+                "name": row.2,
+                "city": "Oslo",
+            ] as BSONDocument
+            // Array-shaped, so the keys are positions and only the values mean anything.
+            document["slot"] = ["0": row.3, "1": "spare"] as BSONDocument
+            document["placedAt"] = KalkiFormatters.parseISO8601(row.4) ?? Date()
+            document["amount"] = decimal(["12.50", "1240.00", "7.05", "318.40", "96.99"][index])
+            return document
+        }
+    }
+
     /// A 200-field document, the horizontal-virtualisation case.
     static func wideDocument(fields: Int = 200) -> [BSONDocument] {
         var document: BSONDocument = [:]

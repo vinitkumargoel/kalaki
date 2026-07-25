@@ -189,6 +189,42 @@ final class AppShellTests: XCTestCase {
         XCTAssertFalse(AppDelegate.removeDuplicateCloseItem(from: withoutReplacement))
     }
 
+    // MARK: - Quit teardown deadline
+
+    /// Regression for the quit-teardown hang: `applicationShouldTerminate` used to race
+    /// `SessionHub.shared.closeAll()` against ``AppDelegate/terminationGrace`` inside a
+    /// `withTaskGroup`, which does not work — `withTaskGroup` implicitly awaits every remaining
+    /// child before the closure returns, `cancelAll()` or not, and nothing in the real teardown
+    /// chain (`SessionHub.closeAll()`'s serial loop, `Task.detached` kill-cursor tasks,
+    /// MongoKitten's `disconnect()`) ever checks for cancellation. `withDeadline` — what
+    /// `applicationShouldTerminate` now races the teardown against — is the primitive that
+    /// actually bounds this: it resolves from whichever side finishes first and never awaits the
+    /// loser, so a hung operation cannot block the reply.
+    ///
+    /// This proves the primitive itself rather than driving `NSApp.reply` end to end, which would
+    /// need a real, live `.terminateLater` round trip through AppKit — the mechanism under test is
+    /// exactly what closes that gap.
+    func testWithDeadlineBoundsAHungOperationInsteadOfWaitingForIt() async throws {
+        let grace = 150 // ms — stands in for `AppDelegate.terminationGrace`
+        let started = Date()
+        do {
+            try await withDeadline(milliseconds: grace) {
+                // Stands in for a `closeAll()` that never notices it lost the race: a serial
+                // teardown with no cancellation check anywhere on its path, exactly as traced in
+                // `SessionHub.closeAll()` / `MongoSession.teardownCluster()`.
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+            XCTFail("expected the grace period to win the race")
+        } catch is KalkiError {
+            // `.timeout` — the deadline lost the operation's race and is reported, as expected.
+        }
+        let elapsed = Date().timeIntervalSince(started)
+        XCTAssertLessThan(
+            elapsed, 1.0,
+            "withDeadline waited for the hung operation instead of returning at the grace period"
+        )
+    }
+
     @MainActor
     func testMenuAuditFindsDuplicateKeyEquivalents() {
         let main = NSMenu()

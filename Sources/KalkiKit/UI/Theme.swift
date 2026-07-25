@@ -519,19 +519,166 @@ enum Theme {
     static let radiusChip: CGFloat = 4
     static let radiusBrandMark: CGFloat = 13
 
-    // Spacing scale.
-    static let spacing2: CGFloat = 2
-    static let spacing4: CGFloat = 4
-    static let spacing6: CGFloat = 6
-    static let spacing8: CGFloat = 8
-    static let spacing10: CGFloat = 10
-    static let spacing12: CGFloat = 12
-    static let spacing14: CGFloat = 14
-    static let spacing16: CGFloat = 16
-    static let spacing20: CGFloat = 20
+    // MARK: - Spacing scale (visual.html §2.1)
+
+    // One 8pt-derived scale, eight steps. The nine ad-hoc steps it replaces sat between 2 and 20,
+    // which gave every developer a different plausible answer for the same gap and no answer at
+    // all for anything larger than 20 — so hierarchy above "a bit of padding" could not be
+    // expressed. This scale is coarse enough that there is usually one obvious choice, and it
+    // reaches to 64 so a hero composition and a form row are visibly different orders of space.
+    //
+    // Views do not use these directly. They ask for the *role* — `gutter`, `padCard`, `gapRow` —
+    // and the role resolves to a step here, in one place. That indirection is what keeps the
+    // padding consistent across screens, and what makes a density setting or a dark theme a
+    // one-file edit rather than a sweep of 900 call sites.
+
+    /// 4 pt — icon ↔ its label, label ↔ its own field. The smallest gap that still reads as a gap.
+    static let step1: CGFloat = 4
+    /// 8 pt — adjacent controls inside one row.
+    static let step2: CGFloat = 8
+    /// 12 pt — form rows, and the gutter inside dense chrome.
+    static let step3: CGFloat = 12
+    /// 16 pt — the window gutter, and padding inside a card.
+    static let step4: CGFloat = 16
+    /// 24 pt — sheet padding, and the gap between two cards.
+    static let step5: CGFloat = 24
+    /// 32 pt — between labelled form sections.
+    static let step6: CGFloat = 32
+    /// 48 pt — breathing room around an empty state.
+    static let step7: CGFloat = 48
+    /// 64 pt — hero and welcome composition.
+    static let step8: CGFloat = 64
+
+    /// 2 pt — **badge and chip internals only.** Off the scale on purpose: it survives because a
+    /// 9 pt uppercase badge needs a hairline of vertical padding and nothing on the scale is that
+    /// small. It is never a gap between two things the user can point at.
+    static let stepMicro: CGFloat = 2
+    /// 6 pt — **badge and chip internals only.** The horizontal companion to ``stepMicro``: the
+    /// inset inside an env badge or a `{…}` chip. For a *gap* rather than an inset, reach for
+    /// ``gapInline`` (8) or, inside a dense repeating row, ``gapTight`` — never this.
+    static let stepChip: CGFloat = 6
+
+    // MARK: Semantic spacing (visual.html §2.2)
+
+    // Each token below encodes exactly one rule. The doc comment *is* the rule — if a view needs
+    // a value the rules do not cover, the rules are wrong and this file changes, rather than the
+    // view improvising a number.
+
+    /// Content ↔ window edge, everywhere, no exceptions. The toolbar, the table, the status bar
+    /// and the overview all inset by this, and therefore share one left edge down the window.
+    /// A screen that picks its own edge inset is the defect this token exists to prevent.
+    static let gutter: CGFloat = step4
+
+    /// The same content ↔ edge rule inside dense chrome: sidebar rows and the tab strip. Tighter
+    /// than ``gutter`` because these bands are narrow and repeat vertically, so 16 pt would eat
+    /// the row rather than frame it. Dense chrome is the *only* exemption from ``gutter``.
+    static let gutterTight: CGFloat = step3
+
+    /// Sheet body inset, all four sides. A sheet is a document, not a strip of chrome: it gets
+    /// more air than the window gutter so the content reads as lifted off the workspace.
+    static let padSheet: CGFloat = step5
+
+    /// Inside any bordered card. Matches ``gutter`` so a card sitting at the window edge lines its
+    /// content up with the un-carded content above and below it.
+    static let padCard: CGFloat = step4
+
+    /// Between labelled form sections. Large enough that the section label reads as belonging to
+    /// the rows *below* it rather than floating between two groups.
+    static let gapSection: CGFloat = step6
+
+    /// Between form rows. One value for every row gap in a form — the measured 74/80/64/66/48/86
+    /// sequence in the edit sheet was the absence of this token, not a series of decisions.
+    static let gapRow: CGFloat = step3
+
+    /// Between neighbouring controls in a row — button ↔ button, field ↔ its trailing menu.
+    static let gapInline: CGFloat = step2
+
+    /// The same neighbour ↔ neighbour rule inside a dense repeating row: a connection row's dot,
+    /// name and badges; a live-tail event's operation pill and namespace. Tighter than
+    /// ``gapInline`` for the same reason ``gutterTight`` is tighter than ``gutter`` — these rows
+    /// repeat vertically, so 8 pt between every element makes the row read as scattered parts
+    /// rather than one line. Off the scale at 6 pt, like the chip tokens it sits beside: the
+    /// alternative was rows that shipped at 6 pt anyway, spelled ``stepChip``, which said the
+    /// element was a badge when it was a gap.
+    static let gapTight: CGFloat = stepChip
+
+    /// A label and the field it names. Deliberately the smallest step: the pair has to read as one
+    /// object, so the gap inside it must be clearly tighter than ``gapRow`` between pairs.
+    static let gapLabel: CGFloat = step1
+
+    /// Maximum width of a form field. Fields never stretch to fill the sheet — a 1250 pt-wide
+    /// text field is unreadable and leaves a dead area beside it either way. The label+field pair
+    /// is what centres in the available width; the field itself stops here.
+    static let measureForm: CGFloat = 520
+
+    /// Fixed width of a form's label column, **left**-aligned. Fixed so labels of different lengths
+    /// still start their fields at one x; left-aligned because that gives a straight leading edge,
+    /// where right-alignment gives the ragged one the sheets show today.
+    static let labelColumn: CGFloat = 132
 
     /// Hairline thickness.
     static let hairline: CGFloat = 1
+
+    // MARK: Deprecated raw steps
+
+    // The nine original steps, kept working at their **exact current values** so the ~900 call
+    // sites across `Features/` still compile and still lay out identically until each one is
+    // migrated deliberately. Re-pointing them at the nearest new step here would silently move
+    // every screen in the app at once, which is the opposite of a controlled migration — so the
+    // replacement is named in each message and applied at the call site, not here.
+    //
+    // The `@available` attribute is compiled in only under `-DKALKI_STRICT_SPACING`, because
+    // `swift build -c release` must stay warning-clean (README) and switching it on unconditionally
+    // would emit a warning for all ~900 sites today. To work through the migration list:
+    //
+    //     swift build -Xswiftc -DKALKI_STRICT_SPACING 2>&1 | grep deprecated
+    //
+    // Once `Features/` is migrated, delete the `#if` guards, then delete these declarations.
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Badge/chip internals only — use Theme.stepMicro.")
+    #endif
+    static let spacing2: CGFloat = 2
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Use Theme.gapLabel (label ↔ field), else Theme.step1.")
+    #endif
+    static let spacing4: CGFloat = 4
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Chip internals: Theme.stepChip. Dense-row gap: Theme.gapTight. Else: Theme.gapInline (8).")
+    #endif
+    static let spacing6: CGFloat = 6
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Use Theme.gapInline (adjacent controls), else Theme.step2.")
+    #endif
+    static let spacing8: CGFloat = 8
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Off the scale — use Theme.gapInline (8) or Theme.gutterTight (12).")
+    #endif
+    static let spacing10: CGFloat = 10
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Use Theme.gutterTight (dense chrome) or Theme.gapRow (form rows), else Theme.step3.")
+    #endif
+    static let spacing12: CGFloat = 12
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Off the scale — use Theme.gutter (16).")
+    #endif
+    static let spacing14: CGFloat = 14
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Use Theme.gutter (window edge) or Theme.padCard (inside a card), else Theme.step4.")
+    #endif
+    static let spacing16: CGFloat = 16
+
+    #if KALKI_STRICT_SPACING
+    @available(*, deprecated, message: "Off the scale — use Theme.padSheet (24) or Theme.gutter (16).")
+    #endif
+    static let spacing20: CGFloat = 20
 
     // Component sizes.
     static let toastWidth: CGFloat = 330

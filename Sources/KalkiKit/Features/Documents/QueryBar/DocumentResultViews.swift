@@ -106,16 +106,16 @@ struct DocumentResultsArea: View {
                 detail: model.mongoshCommand,
                 retry: error.isRetryable ? { model.retry() } : nil
             )
-            .padding(Theme.spacing12)
+            .padding(Theme.gutterTight)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 SecondaryButton("Copy error") { model.copyError() }
                 if !error.isRetryable {
                     SecondaryButton("Run again") { model.retry() }
                 }
                 Spacer()
             }
-            .padding(.horizontal, Theme.spacing12)
+            .padding(.horizontal, Theme.gutterTight)
 
             Spacer(minLength: 0)
         }

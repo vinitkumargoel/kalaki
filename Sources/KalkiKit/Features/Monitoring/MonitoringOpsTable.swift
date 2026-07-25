@@ -58,7 +58,7 @@ struct MonitoringOpRowView: View {
     let copySummary: () -> Void
 
     var body: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             MonoText(String(row.opid), color: Theme.textSecondary)
                 .frame(width: MonitoringOpsColumns.opid, alignment: .leading)
 
@@ -91,7 +91,7 @@ struct MonitoringOpRowView: View {
             killControl
                 .frame(width: MonitoringOpsColumns.action, alignment: .trailing)
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.dataRowHeight)
         .contentShape(Rectangle())
         .help(row.detail(now: now))
@@ -168,10 +168,10 @@ struct MonitoringOpsTable: View {
     // MARK: Toolbar
 
     private var toolbar: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             SectionLabel("CURRENT OPERATIONS", trailingNote: countNote)
 
-            Spacer(minLength: Theme.spacing12)
+            Spacer(minLength: Theme.gapRow)
 
             Toggle(isOn: $onlyActive) {
                 Text("Only active > 1 s")
@@ -189,7 +189,7 @@ struct MonitoringOpsTable: View {
             )
             .frame(width: 220)
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.toolbarHeight - 12)
         .background(Theme.tableHeaderBackground)
     }
@@ -204,7 +204,7 @@ struct MonitoringOpsTable: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             headerCell("OPID", width: MonitoringOpsColumns.opid)
             headerCell("TYPE", width: MonitoringOpsColumns.type)
             flexibleHeaderCell("NAMESPACE", minWidth: MonitoringOpsColumns.namespaceMinimum)
@@ -213,7 +213,7 @@ struct MonitoringOpsTable: View {
             flexibleHeaderCell("OPERATION", minWidth: MonitoringOpsColumns.summaryMinimum)
             Spacer().frame(width: MonitoringOpsColumns.action)
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.headerRowHeight)
         .background(Theme.tableHeaderBackground)
     }
@@ -384,7 +384,7 @@ struct MonitoringPermissionPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing10) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             if isPermissionProblem {
                 MessageBanner(
                     tone: .error,
@@ -409,7 +409,7 @@ struct MonitoringPermissionPanel: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(Theme.spacing12)
+        .padding(Theme.gutterTight)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

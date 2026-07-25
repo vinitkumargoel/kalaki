@@ -21,7 +21,7 @@ struct MonitoringScreen: View {
             headerBar
             Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)
 
-            VStack(spacing: Theme.spacing12) {
+            VStack(spacing: Theme.gapRow) {
                 MonitoringInfoCard(
                     phase: state.info,
                     hostsFallback: state.hostsFallback,
@@ -41,7 +41,7 @@ struct MonitoringScreen: View {
                 )
                 .frame(maxHeight: .infinity)
             }
-            .padding(Theme.spacing12)
+            .padding(Theme.gutterTight)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Theme.contentBackground)
@@ -50,7 +50,7 @@ struct MonitoringScreen: View {
     // MARK: Header
 
     private var headerBar: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Image(systemName: "waveform.path.ecg")
                 .font(Theme.control)
                 .foregroundColor(Theme.accent)
@@ -67,7 +67,7 @@ struct MonitoringScreen: View {
             MonoText(state.uri, color: Theme.textSecondarySoft, size: 10.5)
                 .frame(maxWidth: 320, alignment: .leading)
 
-            Spacer(minLength: Theme.spacing12)
+            Spacer(minLength: Theme.gapRow)
 
             pollStatus
 
@@ -86,13 +86,13 @@ struct MonitoringScreen: View {
                 action: actions.refresh
             )
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.toolbarHeight)
         .background(Theme.toolbarBackground)
     }
 
     private var pollStatus: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             Circle()
                 .fill(state.isPolling ? Theme.statusConnected : Theme.statusIdle)
                 .frame(width: Theme.statusDotSizeSmall, height: Theme.statusDotSizeSmall)
@@ -133,7 +133,7 @@ struct MonitoringScreen: View {
                         .strokeBorder(Theme.borderMid, lineWidth: Theme.hairline)
                 )
         } else {
-            HStack(alignment: .top, spacing: Theme.spacing10) {
+            HStack(alignment: .top, spacing: Theme.gutter) {
                 ForEach(MonitoringMetric.allCases) { metric in
                     MonitoringChartCard(
                         metric: metric,

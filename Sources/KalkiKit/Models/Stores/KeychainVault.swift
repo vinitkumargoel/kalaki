@@ -148,7 +148,38 @@ enum KeychainVault {
     /// Whether a profile currently has a stored password — drives the masked password field
     /// and the "stored in the macOS Keychain" note.
     static func hasSecret(profileID: UUID, field: Field = .password) -> Bool {
-        secret(for: key(profileID: profileID, field: field)) != nil
+        (try? hasSecretResult(for: key(profileID: profileID, field: field))) ?? false
+    }
+
+    /// Whether an item exists, **without reading it**.
+    ///
+    /// This asks for attributes and explicitly *not* `kSecValueData`. That distinction is not a
+    /// micro-optimisation: requesting the data makes securityd decrypt the item, and decrypting an
+    /// item whose ACL does not already name this binary puts up the "wants to access your
+    /// keychain" panel. A question as small as "is there a password on file?" must never be able
+    /// to raise a dialog — the answer is in the item's presence, not in its contents.
+    ///
+    /// `kSecUseAuthenticationUISkip` closes the other half of the same hole. Without it, a process
+    /// that cannot show or answer that panel — a self-test, a snapshot render, `swift run` — waits
+    /// on securityd forever, and a presence check silently becomes a hang. With it the call
+    /// returns `errSecInteractionNotAllowed`, which ``KeychainError/isAccessDenied`` already
+    /// classifies, so the caller degrades honestly instead of stopping.
+    static func hasSecretResult(for key: String) throws -> Bool {
+        var query = baseQuery(account: key)
+        query[kSecReturnAttributes as String] = true
+        query[kSecReturnData as String] = false
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        query[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUISkip
+
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        switch status {
+        case errSecSuccess:
+            return true
+        case errSecItemNotFound:
+            return false
+        default:
+            throw KeychainError(status: status, operation: "presence check")
+        }
     }
 
     /// Accounts Kalki owns in this service, sorted — used by the self-tests and by

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import MongoKitten
 import XCTest
@@ -669,5 +670,100 @@ final class LiveTailTests: XCTestCase {
             XCTAssertFalse(fault.message.isEmpty, "\(fault) has no explanation")
             XCTAssertFalse(fault.title.hasSuffix("."), "\(fault) headline should not end in a full stop")
         }
+    }
+
+    // MARK: - Zebra striping (must key off the event, not its position)
+
+    /// The list is newest-first and grows at the head, so a stripe derived from an enumerated
+    /// index flips every already-visible row's banding on every arrival. Banding must instead be a
+    /// pure function of the event's own identity, unaffected by anything prepended ahead of it.
+    func testBandingDoesNotChangeWhenEventsArePrependedAheadOfIt() throws {
+        let events = try numberedEvents(6)
+        var ring = LiveTailRing(capacity: 10)
+        ring.append(events[0])
+        let bandBeforeShift = LiveTailBanding.isStriped(for: events[0])
+
+        // Prepending five more events pushes events[0] from newestFirst[0] to newestFirst[5] --
+        // exactly the reshuffle that broke a positional `index.isMultiple(of: 2)`.
+        for event in events[1...] { ring.append(event) }
+        XCTAssertEqual(ring.newestFirst.last?.id, events[0].id, "events[0] should now be the oldest")
+
+        XCTAssertEqual(
+            bandBeforeShift, LiveTailBanding.isStriped(for: events[0]),
+            "banding must stay put for a given event regardless of where new arrivals push it"
+        )
+    }
+
+    /// A degenerate "always striped" (or never-striped) implementation would trivially satisfy
+    /// the stability test above while no longer looking like a zebra table at all.
+    func testBandingStillVariesAcrossDistinctEvents() throws {
+        let events = try numberedEvents(12)
+        let bands = Set(events.map { LiveTailBanding.isStriped(for: $0) })
+        XCTAssertEqual(bands, [true, false], "striping should still alternate across distinct events")
+    }
+
+    // MARK: - Copy watch must not swallow a filter parse error (Finding 3)
+
+    @MainActor
+    private func makeModel(toasts: ToastCenter) -> LiveTailModel {
+        let profile = ConnectionProfile(
+            name: "acme-staging",
+            environment: .staging,
+            uriString: "mongodb://acme-staging.internal:27018/?replicaSet=rs0"
+        )
+        return LiveTailModel(
+            session: MongoSession(profile: profile, secret: nil),
+            profile: profile,
+            target: TabTarget(connectionID: profile.id, database: "shop", collection: "orders"),
+            toasts: toasts
+        )
+    }
+
+    @MainActor
+    func testCopyWatchRefusesToCopyWhileTheFilterCannotParse() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("unrelated clipboard contents", forType: .string)
+
+        let toasts = ToastCenter()
+        let model = makeModel(toasts: toasts)
+        var fixture = LiveTailModel.Fixture()
+        fixture.filter = LiveTailFilter(
+            operations: [.insert],
+            matchText: "{ \"fullDocument.status\": "
+        )
+        fixture.filterError = "unterminated document"
+        model.installFixture(fixture)
+
+        model.copyCommand()
+
+        XCTAssertEqual(
+            NSPasteboard.general.string(forType: .string), "unrelated clipboard contents",
+            "an invalid filter must leave the clipboard untouched rather than copy watch([])"
+        )
+        XCTAssertEqual(toasts.toasts.count, 1)
+        let toast = try? XCTUnwrap(toasts.toasts.first)
+        XCTAssertEqual(toast?.tone, .error)
+        XCTAssertTrue(
+            toast?.message.contains("filter") ?? false,
+            "the toast must say the copy did not happen because of the filter, not report success"
+        )
+    }
+
+    @MainActor
+    func testCopyWatchSucceedsAndReportsSuccessWithAValidFilter() {
+        let toasts = ToastCenter()
+        let model = makeModel(toasts: toasts)
+        var fixture = LiveTailModel.Fixture()
+        fixture.filter = LiveTailFilter(operations: [.insert], matchText: "{ \"fullDocument.status\": \"paid\" }")
+        fixture.filterError = nil
+        model.installFixture(fixture)
+
+        model.copyCommand()
+
+        let copied = NSPasteboard.general.string(forType: .string) ?? ""
+        XCTAssertTrue(copied.contains(".watch("), "should have copied a real watch() command")
+        XCTAssertTrue(copied.contains("fullDocument.status"), "the $match must reach the clipboard")
+        XCTAssertFalse(copied.contains("watch([])"), "a valid filter must not collapse to an empty pipeline")
+        XCTAssertEqual(toasts.toasts.last?.tone, .success)
     }
 }

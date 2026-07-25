@@ -46,11 +46,15 @@ struct WorkspaceContentView: View {
 
     // MARK: Content column
 
+    /// Tab strip *above* the toolbar (visual.html §3). The toolbar's breadcrumb names the active
+    /// tab's database and collection, so drawing it above the strip put the caption above the
+    /// picture. This is a deliberate departure from `design/Workspace Explorations.dc.html`,
+    /// which has the two the other way round.
     private var contentColumn: some View {
         VStack(spacing: 0) {
+            WorkspaceTabStrip(model: model, staticRendering: staticRendering)
             WorkspaceToolbar(model: model, tabActions: model.tabActions)
             banners
-            WorkspaceTabStrip(model: model, staticRendering: staticRendering)
             WorkspaceTabContentHost(model: model, hub: hub)
             WorkspaceStatusBar(model: model)
         }
@@ -58,6 +62,10 @@ struct WorkspaceContentView: View {
     }
 
     /// STATE-6 reconnect strip and STATE-3 connection failure, directly under the toolbar.
+    ///
+    /// The failure strip shares the toolbar's fill, so without a rule of its own the two bands
+    /// merge and the toolbar simply looks taller than its declared 48 pt whenever a connection
+    /// is down. The hairline is what keeps the toolbar's height readable.
     @ViewBuilder
     private var banners: some View {
         if let reconnecting = model.reconnecting {
@@ -69,9 +77,12 @@ struct WorkspaceContentView: View {
                     ? { model.profile(failure.id).map { model.connect($0) } }
                     : nil
             )
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing6)
+            .padding(.horizontal, Theme.gutter)
+            .padding(.vertical, Theme.gapInline)
             .background(Theme.toolbarBackground)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)
+            }
         }
     }
 

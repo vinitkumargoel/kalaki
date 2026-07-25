@@ -13,6 +13,9 @@ enum TableMetrics {
     /// Header row, 26 pt (PRD §3.1 "26–28px header rows").
     static let headerHeight: CGFloat = Theme.headerRowHeight
 
+    /// Grid footer, 26 pt — the same band as the status bar it sits above (visual.html §3).
+    static let footerHeight: CGFloat = Theme.statusBarHeight
+
     /// Row-number gutter, 34 pt, right-aligned with a 10 pt inset.
     static let gutterWidth: CGFloat = 34
     static let gutterTrailingPadding: CGFloat = 10

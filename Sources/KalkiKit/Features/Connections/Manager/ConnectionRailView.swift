@@ -1,5 +1,12 @@
 import SwiftUI
 
+@MainActor
+enum ConnectionRailMetrics {
+    /// Rail width (design 2c). Wide enough for `★ Favorites` plus its count without wrapping, and
+    /// narrow enough that the row list — the thing being read — keeps the window.
+    static let width: CGFloat = 176
+}
+
 /// The 176 pt left rail of design 2c: `All (n)`, `★ Favorites (n)`, a GROUPS section with one row
 /// per user-defined group, and the Import / Export… menu pinned to the bottom.
 struct ConnectionRailView: View {
@@ -17,31 +24,31 @@ struct ConnectionRailView: View {
             railRow(.favorites, symbol: "star.fill")
 
             SectionLabel("GROUPS")
-                .padding(.horizontal, Theme.spacing10)
-                .padding(.top, Theme.spacing12)
-                .padding(.bottom, Theme.spacing4)
+                .padding(.horizontal, Theme.gutterTight)
+                .padding(.top, Theme.gapRow)
+                .padding(.bottom, Theme.gapLabel)
 
             if model.store.allGroups.isEmpty {
                 Text("No groups yet")
                     .font(Theme.caption)
                     .foregroundColor(Theme.textTertiary)
-                    .padding(.horizontal, Theme.spacing10)
-                    .padding(.vertical, Theme.spacing4)
+                    .padding(.horizontal, Theme.gutterTight)
+                    .padding(.vertical, Theme.gapLabel)
             } else {
                 ForEach(model.store.allGroups, id: \.self) { group in
                     railRow(.group(group), symbol: "chevron.right")
                 }
             }
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             Divider().overlay(Theme.borderMid)
 
             importExport
         }
-        .padding(.horizontal, Theme.spacing6)
-        .padding(.vertical, Theme.spacing10)
-        .frame(width: 176, alignment: .leading)
+        .padding(.horizontal, ConnectionRowMetrics.listInset)
+        .padding(.vertical, Theme.gapInline)
+        .frame(width: ConnectionRailMetrics.width, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.railBackground)
         .overlay(alignment: .trailing) {
@@ -61,7 +68,7 @@ struct ConnectionRailView: View {
             model.rail = item
             model.reconcileSelection()
         } label: {
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapTight) {
                 if let symbol {
                     Image(systemName: symbol)
                         .font(Theme.badge)
@@ -72,13 +79,13 @@ struct ConnectionRailView: View {
                     .font(isSelected ? Theme.bodyStrong : Theme.body)
                     .foregroundColor(isSelected ? Theme.accentDark : Theme.textPrimarySoft)
                     .lineLimit(1)
-                Spacer(minLength: Theme.spacing4)
+                Spacer(minLength: Theme.gapInline)
                 Text("\(count)")
                     .font(Theme.monoSmall)
                     .foregroundColor(isSelected ? Theme.accent : Theme.textTertiary)
             }
-            .padding(.horizontal, Theme.spacing10)
-            .frame(height: 26)
+            .padding(.horizontal, Theme.gutterTight)
+            .frame(height: Theme.sidebarGroupRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
@@ -106,8 +113,8 @@ struct ConnectionRailView: View {
     private var importExport: some View {
         if staticRendering {
             importExportLabel
-                .padding(.horizontal, Theme.spacing10)
-                .padding(.vertical, Theme.spacing8)
+                .padding(.horizontal, Theme.gutterTight)
+                .padding(.vertical, Theme.gapInline)
         } else {
             Menu {
                 Button("Import…") { model.runImport() }
@@ -123,15 +130,15 @@ struct ConnectionRailView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .padding(.horizontal, Theme.spacing10)
-            .padding(.vertical, Theme.spacing8)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.vertical, Theme.gapInline)
             .help("Import or export connection profiles")
             .accessibilityLabel("Import or export connections")
         }
     }
 
     private var importExportLabel: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapTight) {
             Image(systemName: "arrow.up.arrow.down")
                 .font(Theme.badge)
                 .accessibilityHidden(true)

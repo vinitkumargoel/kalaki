@@ -26,13 +26,13 @@ struct MonoPanel<Content: View>: View {
         Group {
             if staticRendering {
                 content()
-                    .padding(Theme.spacing8)
+                    .padding(Theme.step2)
                     .frame(maxWidth: .infinity, maxHeight: height, alignment: .topLeading)
                     .clipped()
             } else {
                 ScrollView {
                     content()
-                        .padding(Theme.spacing8)
+                        .padding(Theme.step2)
                 }
                 .frame(maxHeight: height)
             }
@@ -65,7 +65,7 @@ struct DocumentSheetCard<Body: View, Footer: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.spacing10) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                 Text(title)
                     .font(Theme.sheetTitle)
                     .foregroundColor(Theme.textPrimary)
@@ -76,7 +76,7 @@ struct DocumentSheetCard<Body: View, Footer: View>: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 if let trailingBadge {
                     OutlineBadge(text: trailingBadge.text, accessibilityText: trailingBadge.spoken)
@@ -122,7 +122,7 @@ struct DocumentInsertSheet: View {
             subtitle: model.subtitle,
             trailingBadge: model.blockedReason == nil ? nil : DocumentSheetBadges.readOnly
         ) {
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapInline) {
                 BSONEditorBox(
                     text: $model.draft.text,
                     caret: $model.caretRequest,
@@ -134,12 +134,12 @@ struct DocumentInsertSheet: View {
                 BSONParseStatusLine(status: model.status) { model.focusParsePosition($0) }
             }
         } footer: {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Text("ObjectId(…), ISODate(…) and NumberDecimal(…) are accepted.")
                     .font(Theme.caption)
                     .foregroundColor(Theme.textTertiary)
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
                     .keyboardShortcut(.cancelAction)
@@ -173,7 +173,7 @@ struct DocumentEditSheet: View {
             subtitle: model.subtitle,
             trailingBadge: model.blockedReason == nil ? nil : DocumentSheetBadges.readOnly
         ) {
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapInline) {
                 LockedIdentifierLine(text: model.identifierText, typeName: model.identifierTypeName)
 
                 BSONEditorBox(
@@ -188,14 +188,14 @@ struct DocumentEditSheet: View {
                 BSONParseStatusLine(status: model.status) { model.focusParsePosition($0) }
             }
         } footer: {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 if model.isDirty {
                     Text("Unsaved changes")
                         .font(Theme.caption)
                         .foregroundColor(Theme.warningText)
                 }
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
                     .keyboardShortcut(.cancelAction)
@@ -246,8 +246,8 @@ struct DocumentConflictDialog: View {
         ZStack {
             Theme.sheetScrim.opacity(0.55).ignoresSafeArea()
 
-            VStack(alignment: .leading, spacing: Theme.spacing10) {
-                HStack(spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
+                HStack(spacing: Theme.gapInline) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(Theme.warningDot)
                         .accessibilityHidden(true)
@@ -274,7 +274,7 @@ struct DocumentConflictDialog: View {
                         .textSelection(.enabled)
                 }
 
-                HStack(spacing: Theme.spacing8) {
+                HStack(spacing: Theme.gapInline) {
                     Spacer(minLength: 0)
                     SecondaryButton("Cancel", shortcutText: "esc", help: "Keep editing; nothing is written") {
                         resolve(.cancel)
@@ -288,7 +288,7 @@ struct DocumentConflictDialog: View {
                     }
                 }
             }
-            .padding(Theme.spacing16)
+            .padding(Theme.padCard)
             .frame(width: 420)
             .background(Theme.sheetBackground)
             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusSheet, style: .continuous))
@@ -320,7 +320,7 @@ struct DocumentInspectSheet: View {
             subtitle: model.namespaceText,
             trailingBadge: ("READ ONLY", "Read only view of this document")
         ) {
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapInline) {
                 LockedIdentifierLine(text: model.identifierText, typeName: model.identifierTypeName)
                 BSONEditorBox(
                     text: .constant(model.text),
@@ -330,7 +330,7 @@ struct DocumentInspectSheet: View {
                 )
             }
         } footer: {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer(minLength: 0)
                 SecondaryButton("Copy Document", command: .copyDocument) { model.copyDocument() }
                 AccentButton("Done", shortcutText: "esc", prominent: true, action: close)
@@ -353,7 +353,9 @@ struct BulkFilterEcho: View {
     @Environment(\.documentsStaticRendering) private var staticRendering
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        // The label names the panel below it, and the match count is that panel's own reading, so
+        // both sit a `gapLabel` from what they describe rather than floating between the two.
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             SectionLabel("FILTER (FROM THE QUERY BAR)")
 
             MonoPanel(height: 78, background: Theme.tabStripBackground) {
@@ -364,7 +366,7 @@ struct BulkFilterEcho: View {
             }
             .help("Change the filter in the query bar to change what this affects")
 
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapInline) {
                 if isCounting && !staticRendering {
                     ProgressView()
                         .controlSize(.small)
@@ -394,7 +396,7 @@ struct BulkUpdateSheet: View {
             subtitle: model.namespaceText,
             trailingBadge: model.blockedReason == nil ? nil : DocumentSheetBadges.readOnly
         ) {
-            VStack(alignment: .leading, spacing: Theme.spacing12) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 BulkFilterEcho(
                     text: model.filterText,
                     matchText: model.matchText,
@@ -402,7 +404,7 @@ struct BulkUpdateSheet: View {
                     isCounting: model.match.isCounting
                 )
 
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     SectionLabel("UPDATE")
                     BSONEditorBox(
                         text: $model.draft.text,
@@ -417,7 +419,7 @@ struct BulkUpdateSheet: View {
                 }
             }
         } footer: {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer(minLength: 0)
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
                     .keyboardShortcut(.cancelAction)
@@ -445,7 +447,7 @@ struct BulkDeleteSheet: View {
             subtitle: model.namespaceText,
             trailingBadge: model.blockedReason == nil ? nil : DocumentSheetBadges.readOnly
         ) {
-            VStack(alignment: .leading, spacing: Theme.spacing12) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 BulkFilterEcho(
                     text: model.filterText,
                     matchText: model.matchText,
@@ -461,7 +463,7 @@ struct BulkDeleteSheet: View {
                 )
             }
         } footer: {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer(minLength: 0)
                 SecondaryButton("Cancel", shortcutText: "esc", action: close)
                     .keyboardShortcut(.cancelAction)

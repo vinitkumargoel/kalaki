@@ -76,6 +76,19 @@ enum DocumentsTableSnapshots {
                 return frame { DocumentsTableView(model: model, table: table) }
             },
 
+            // The §3.1 rules in one picture: a value long enough to hit the 320 pt clamp beside
+            // columns that have slack and therefore must not truncate at all; an ObjectId keeping
+            // both of its ends; sub-documents previewing a name rather than the counter or the
+            // array index they lead with; and a date drawn to the minute.
+            SnapshotCase(name: "table-truncation-rules", size: gridSize) {
+                let (model, table) = DocumentsTablePreviewFixtures.table(
+                    database: "playground",
+                    collection: "awkward_shapes",
+                    documents: DocumentsTablePreviewFixtures.awkwardShapes()
+                )
+                return frame { DocumentsTableView(model: model, table: table) }
+            },
+
             SnapshotCase(name: "table-empty-page", size: gridSize) {
                 let (model, table) = DocumentsTablePreviewFixtures.table(documents: [])
                 return frame { DocumentsTableView(model: model, table: table) }
@@ -177,11 +190,11 @@ private struct MenuPreview<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapTight) {
             Text(title)
                 .font(Theme.sectionLabel)
                 .foregroundColor(Theme.textTertiary)
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
+            VStack(alignment: .leading, spacing: Theme.step1) {
                 content
             }
             .buttonStyle(.plain)
@@ -189,7 +202,7 @@ private struct MenuPreview<Content: View>: View {
             .foregroundColor(Theme.textPrimary)
             Spacer(minLength: 0)
         }
-        .padding(Theme.spacing12)
+        .padding(Theme.gutterTight)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.contentBackground)
         .environment(\.documentsStaticRendering, true)

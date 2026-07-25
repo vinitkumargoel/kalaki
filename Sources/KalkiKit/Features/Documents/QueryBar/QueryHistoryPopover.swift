@@ -104,7 +104,7 @@ struct QueryHistoryPopover: View {
     }
 
     private var header: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text("Query history")
                 .font(Theme.title)
                 .foregroundColor(Theme.textPrimary)
@@ -115,8 +115,8 @@ struct QueryHistoryPopover: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-        .padding(.horizontal, Theme.spacing12)
-        .padding(.vertical, Theme.spacing10)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.gutterTight)
     }
 
     private func emptyNote(_ text: String) -> some View {
@@ -124,23 +124,23 @@ struct QueryHistoryPopover: View {
             .font(Theme.footnote)
             .foregroundColor(Theme.textSecondarySoft)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing10)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.vertical, Theme.gutterTight)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func sectionLabel(_ text: String) -> some View {
         SectionLabel(text)
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.top, Theme.spacing10)
-            .padding(.bottom, Theme.spacing4)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.top, Theme.gutterTight)
+            .padding(.bottom, Theme.step1)
     }
 
     private func historyRow(_ entry: QueryHistoryEntry) -> some View {
         Button {
             model.apply(entry)
         } label: {
-            HStack(alignment: .top, spacing: Theme.spacing8) {
+            HStack(alignment: .top, spacing: Theme.gapInline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(QueryHistoryFormat.filterText(entry))
                         .font(Theme.monoData)
@@ -152,7 +152,7 @@ struct QueryHistoryPopover: View {
                         .foregroundColor(Theme.textSecondarySoft)
                         .lineLimit(1)
                 }
-                Spacer(minLength: Theme.spacing4)
+                Spacer(minLength: Theme.gapLabel)
                 Button {
                     pinName = QueryHistoryFormat.filterText(entry)
                     pinTarget = entry
@@ -164,8 +164,8 @@ struct QueryHistoryPopover: View {
                 .help("Save this query under a name")
                 .accessibilityLabel("Save this query under a name")
             }
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing6)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.vertical, Theme.gapInline)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -176,7 +176,7 @@ struct QueryHistoryPopover: View {
         Button {
             model.apply(saved)
         } label: {
-            HStack(alignment: .top, spacing: Theme.spacing8) {
+            HStack(alignment: .top, spacing: Theme.gapInline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(saved.name)
                         .font(Theme.controlStrong)
@@ -187,7 +187,7 @@ struct QueryHistoryPopover: View {
                         .foregroundColor(Theme.textSecondarySoft)
                         .lineLimit(1)
                 }
-                Spacer(minLength: Theme.spacing4)
+                Spacer(minLength: Theme.gapLabel)
                 Button {
                     model.removeSavedQuery(id: saved.id)
                 } label: {
@@ -198,8 +198,8 @@ struct QueryHistoryPopover: View {
                 .help("Remove this saved query")
                 .accessibilityLabel("Remove saved query \(saved.name)")
             }
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing6)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.vertical, Theme.gapInline)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -207,7 +207,7 @@ struct QueryHistoryPopover: View {
     }
 
     private var footer: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text("Retention: \(SettingsStore.shared.historyRetention.title)")
                 .font(Theme.caption)
                 .foregroundColor(Theme.textTertiary)
@@ -217,8 +217,8 @@ struct QueryHistoryPopover: View {
                 .disabled(model.collectionHistory.isEmpty)
                 .help("Remove every history entry for \(model.namespaceText)")
         }
-        .padding(.horizontal, Theme.spacing12)
-        .padding(.vertical, Theme.spacing8)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.step2)
         .background(Theme.sheetFooterBackground)
         .overlay(alignment: .top) {
             Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)

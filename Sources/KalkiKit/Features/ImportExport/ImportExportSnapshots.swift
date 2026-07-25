@@ -162,7 +162,7 @@ enum ImportExportSnapshots {
 
     private static func strip(_ progress: TransferProgress, verb: String) -> some View {
         TransferProgressView(progress: progress, verb: verb)
-            .padding(Theme.spacing16)
+            .padding(Theme.padCard)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Theme.sheetBackground)
             .environment(\.documentsStaticRendering, true)

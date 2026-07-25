@@ -139,6 +139,22 @@ public actor MongoSession {
         setState(.connecting)
 
         do {
+            // Checked before anything else touches the network: the bundled driver only performs
+            // SCRAM-SHA-1/-256, so X.509, LDAP, Kerberos and AWS IAM would otherwise either reach
+            // MongoKitten's own opaque `unsupportedAuthenticationMechanism` seconds into a
+            // handshake, or — the worse failure mode — connect without ever authenticating at
+            // all. This is the single chokepoint every connect passes through (``SessionHub``
+            // calls nothing but this), so gating here covers the editor's Test Connection button
+            // and every real connect the same way.
+            if let mechanism = target.unsupportedAuthMechanism {
+                throw KalkiError.auth(
+                    "\(mechanism.title) authentication is not implemented by the bundled "
+                        + "MongoKitten driver, which performs SCRAM-SHA-1 and SCRAM-SHA-256 only. "
+                        + "Nothing was sent to the server. Edit the connection and switch to "
+                        + "Username / Password (SCRAM) to connect today."
+                )
+            }
+
             // The tunnel comes first: everything after this line dials 127.0.0.1, and a tunnel
             // failure must be reported as a tunnel failure rather than as an unreachable server.
             let settings = try await settingsForConnect()
@@ -168,6 +184,12 @@ public actor MongoSession {
         } catch {
             let kalki = MongoErrorClassifier.classify(error)
             await teardownCluster()
+            // `settingsForConnect()` may already have opened the tunnel before the reachability
+            // probe or `loadServerInfo` threw — an authenticated ssh child and its loopback
+            // listener must not survive a failed connect any more than they survive a deliberate
+            // `disconnect()`, or the row sits in `.error` state with production still reachable
+            // through it until something else happens to retry or close it.
+            await teardownTunnel()
             setState(.error(kalki))
             throw kalki
         }
@@ -1759,7 +1781,30 @@ public actor MongoSession {
                     for document in batch.events {
                         guard let event = ChangeEvent(document: document) else { continue }
                         current = current.resuming(after: event.resumeToken)
-                        continuation.yield(event)
+                        if case .dropped = continuation.yield(event) {
+                            // The stream's own buffer, not the consumer, just evicted an event to
+                            // make room for this one — that event never reaches `ingest`, so
+                            // nothing downstream (the ring's `receivedCount`/`droppedCount`) ever
+                            // learns it existed. Ending the tail here through the same
+                            // `continuation.finish(throwing:)` every other unrecoverable failure
+                            // on this path uses is what actually gets that in front of the user,
+                            // instead of leaving the drop count silently short forever.
+                            await closeChangeStream(
+                                cursorID: cursorID,
+                                collection: cursorCollection,
+                                database: database,
+                                connection: connection
+                            )
+                            await noteCursor(nil)
+                            continuation.finish(
+                                throwing: KalkiError.network(
+                                    "Live Tail could not keep up and had to drop buffered events "
+                                        + "before they could be counted. Restart Live Tail to "
+                                        + "resume watching for changes."
+                                )
+                            )
+                            return
+                        }
                         if event.operation.endsTheStream { invalidated = true }
                     }
                     // Even an empty batch moves the cursor forward. Taking the server's

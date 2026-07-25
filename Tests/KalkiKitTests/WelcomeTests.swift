@@ -257,6 +257,64 @@ final class WelcomeTests: XCTestCase {
         XCTAssertTrue(target.uri.contains("authSource=admin"))
     }
 
+    // MARK: - Keychain probe (CONN-6)
+
+    /// Building the window must not block on `securityd`.
+    ///
+    /// `SecretsStore.hasSecret` is a synchronous `SecItemCopyMatching`, and it used to run inside
+    /// `WelcomeViewModel.init`. In a process that cannot be granted Keychain authorisation that
+    /// call never returns, so the whole welcome window — and every `--snapshot` run, whose render
+    /// loop is synchronous and reaches `shell-welcome` — hung there indefinitely.
+    ///
+    /// This pins the fix from both ends: the probe has not happened when `init` returns, and it
+    /// has happened one main-actor turn later.
+    func testTheKeychainIsNotConsultedWhileTheWindowIsBeingBuilt() async {
+        let backend = CountingSecretsBackend()
+        let profile = ConnectionProfile(
+            name: "auth-prod",
+            uriString: "mongodb://reader@127.0.0.1:27021/?authSource=admin",
+            lastUsedAt: Date()
+        )
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kalki-tests-\(UUID().uuidString)", isDirectory: true)
+        let store = ProfilesStore(directory: directory, purgesKeychainOnRemove: false)
+        store.upsert(profile)
+
+        let model = await WelcomeViewModel(
+            profiles: store,
+            secrets: SecretsStore(backend: backend),
+            hub: SessionHub(),
+            toasts: ToastCenter()
+        )
+
+        XCTAssertEqual(backend.reads, 0, "init must not reach the Keychain")
+        await MainActor.run {
+            XCTAssertEqual(model.recents.count, 1, "the rows are ready before the Keychain answers")
+        }
+
+        // One main-actor turn is all the deferred probe needs.
+        await Task.yield()
+        await MainActor.run {
+            XCTAssertTrue(model.hasStoredPassword(profile.id), "the mask must arrive a turn later")
+        }
+        XCTAssertGreaterThan(backend.reads, 0)
+    }
+
+    /// Records how many times the Keychain would have been hit, and always says "yes, there is a
+    /// secret" so the deferred resolution is observable.
+    private final class CountingSecretsBackend: SecretsBackend, @unchecked Sendable {
+        private(set) var reads = 0
+
+        func set(_ secret: String, for key: String) throws {}
+        func secret(for key: String) throws -> String? {
+            reads += 1
+            return "stored"
+        }
+        func delete(for key: String) throws {}
+        @discardableResult func deleteAll() -> Bool { true }
+        func keys() -> [String] { [] }
+    }
+
     // MARK: - Relative time (design 2a)
 
     func testRelativeTimeMatchesTheDesignStamps() {
@@ -274,6 +332,56 @@ final class WelcomeTests: XCTestCase {
         XCTAssertEqual(text(90 * 86_400), "3 mo ago")
         XCTAssertEqual(text(800 * 86_400), "2 y ago")
         XCTAssertEqual(text(-60), "just now", "a clock skewed into the future must not read '-1 min ago'")
+    }
+
+    // MARK: - Row geometry (visual.html §6)
+
+    /// The two fixed tracks are the whole fix for the column jump and the ragged badges. If
+    /// either width can be edited away, the badges stop forming a column and selecting a row
+    /// starts shifting the layout under the pointer again — so both are pinned here.
+    func testTheRecentRowReservesItsBadgeAndActionTracks() {
+        XCTAssertEqual(WelcomeLayout.badgeColumn, 84)
+        XCTAssertEqual(WelcomeLayout.actionColumn, 96)
+        XCTAssertEqual(WelcomeLayout.rowHeight, 44)
+
+        // The action track has to hold the longest thing that ever lands in it. `Connect ↩` at
+        // Theme.control with its accent padding is the widest; the relative stamps are far
+        // shorter, which is why they can share the track without moving anything.
+        XCTAssertGreaterThan(WelcomeLayout.actionColumn, WelcomeLayout.badgeColumn)
+    }
+
+    /// Every stamp the idle row can show has to fit the reserved action track rather than widen
+    /// it — otherwise "3 mo ago" and "4 h ago" would sit at different x positions.
+    func testEveryRelativeStampIsShortEnoughForTheActionTrack() {
+        let now = Date(timeIntervalSince1970: 1_770_000_000)
+        let samples: [TimeInterval] = [5, 90, 3 * 3600, 2 * 86_400, 20 * 86_400, 90 * 86_400, 800 * 86_400]
+        for seconds in samples {
+            let stamp = WelcomeRelativeTime.text(for: now.addingTimeInterval(-seconds), now: now)
+            XCTAssertLessThanOrEqual(
+                stamp.count, 10,
+                "\(stamp) is too long for a \(WelcomeLayout.actionColumn) pt track"
+            )
+        }
+    }
+
+    // MARK: - Snapshot driver
+    //
+    // `testEverySnapshotCaseRendersRealPixels` below renders in memory and asserts the pixels are
+    // not blank. This one *writes the PNGs* to `.artifacts/snapshots`, which is what makes a
+    // layout change reviewable by eye without waiting for `swift run Kalki --snapshot` to walk
+    // every registered area. Mirrors the driver in `OverviewTests`.
+
+    func testWelcomeSnapshotsAreWrittenForReview() throws {
+        let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent(".artifacts", isDirectory: true)
+            .appendingPathComponent("snapshots", isDirectory: true)
+        let result = SnapshotRunner.writeAll(WelcomeSnapshots.cases, to: directory, emit: { _ in })
+        XCTAssertTrue(result.failures.isEmpty, "\(result.failures)")
+        XCTAssertEqual(result.written.count, WelcomeSnapshots.cases.count)
+        for url in result.written {
+            let pixels = try SnapshotRunner.inspect(imageData: try Data(contentsOf: url))
+            XCTAssertFalse(pixels.isBlank, "\(url.lastPathComponent) rendered blank")
+        }
     }
 
     // MARK: - Window policy (CONN-2 / SET-1)

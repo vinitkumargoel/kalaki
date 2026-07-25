@@ -11,35 +11,38 @@ struct BrandPanel: View {
     var width: CGFloat = 236
 
     var body: some View {
+        // visual.html §6: mark, name and tagline sit at the top of the panel and the version
+        // sits on the floor — not the whole block dropped to the bottom, which left the mark
+        // under ~590 pt of empty gradient and read as a layout that had collapsed.
         VStack(alignment: .leading, spacing: 0) {
-            // Room for the traffic lights of the hidden-title-bar window.
-            Spacer().frame(height: Theme.sidebarHeaderHeight - 14)
-
-            Spacer(minLength: 0)
-
             BrandMarkView(side: Theme.brandMarkSize)
 
             Text("Kalki")
                 .font(Theme.brandTitle)
                 .kerning(-0.4)
                 .foregroundColor(Theme.textPrimary)
-                .padding(.top, Theme.spacing14)
+                .padding(.top, Theme.gapRow)
 
             Text("Fast, native MongoDB\nfor the Mac.")
                 .font(Theme.body)
                 .foregroundColor(Theme.brandSubtitle)
                 .lineSpacing(3)
-                .padding(.top, 3)
+                .padding(.top, Theme.gapLabel)
 
             Text("Version \(KalkiLauncher.version)")
                 .font(Theme.caption)
                 .foregroundColor(Theme.brandFootnote)
-                .padding(.top, Theme.spacing14)
+                .padding(.top, Theme.gapSection)
+                // The SwiftUI equivalent of the mock's `margin-top:auto`: this row absorbs the
+                // slack, so the version is pinned to the floor however tall the window gets.
+                .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .padding(.horizontal, Theme.spacing20)
-        .padding(.bottom, 18)
+        .padding(.horizontal, Theme.padSheet)
+        // The vertical step does double duty: it clears the traffic lights of this
+        // hidden-title-bar window at the top, and gives the version its floor at the bottom.
+        .padding(.vertical, Theme.step7)
         .frame(width: width)
-        .frame(maxHeight: .infinity, alignment: .bottom)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(
             LinearGradient(
                 colors: [Theme.brandGradientTop, Theme.brandGradientBottom],
@@ -108,25 +111,25 @@ struct WelcomeSceneRoot: View {
     private var shellPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionLabel("SHELL")
-                .padding(.top, Theme.spacing16)
+                .padding(.top, Theme.gutter)
 
             Text("App shell and design system are installed.")
                 .font(Theme.body)
                 .foregroundColor(Theme.textSecondary)
-                .padding(.top, Theme.spacing8)
+                .padding(.top, Theme.step2)
 
             Text("Connection modules register their own root view through AppSceneContent; until one does, this window shows the shell.")
                 .font(Theme.footnote)
                 .foregroundColor(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Theme.spacing4)
+                .padding(.top, Theme.step1)
 
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapInline) {
                 shellLink("Component Gallery", command: .componentGallery)
                 shellLink("All connections…", command: .connectionManager)
                 shellLink("New window", command: .newWindow)
             }
-            .padding(.top, Theme.spacing16)
+            .padding(.top, Theme.gutter)
 
             Spacer()
 
@@ -135,10 +138,11 @@ struct WelcomeSceneRoot: View {
             Text("Passwords and keys are stored in the macOS Keychain.")
                 .font(Theme.caption)
                 .foregroundColor(Theme.textTertiary)
-                .padding(.top, Theme.spacing12)
+                .padding(.top, Theme.gutterTight)
         }
-        .padding(.horizontal, Theme.spacing20)
-        .padding(.bottom, 18)
+        // Matches the brand panel beside it, so the two halves of the window share one inset.
+        .padding(.horizontal, Theme.padSheet)
+        .padding(.bottom, Theme.padSheet)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -146,7 +150,7 @@ struct WelcomeSceneRoot: View {
         Button {
             actions.perform(command)
         } label: {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Text(title)
                 Spacer()
                 if let hint = Shortcuts.display(for: command) { KeyHint(hint) }

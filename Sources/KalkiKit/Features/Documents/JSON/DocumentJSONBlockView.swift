@@ -24,7 +24,7 @@ struct DocumentJSONBlockView: View {
                 footer
             }
         }
-        .padding(.vertical, Theme.spacing6)
+        .padding(.vertical, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(isSelected ? Theme.accentRowTint : Color.clear)
         .overlay(alignment: .bottom) {
@@ -49,7 +49,7 @@ struct DocumentJSONBlockView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Button {
                 json.toggleCollapse(
                     block.key,
@@ -80,13 +80,13 @@ struct DocumentJSONBlockView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             Text(block.byteText)
                 .font(Theme.monoTiny)
                 .foregroundColor(Theme.textQuaternary)
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.headerRowHeight)
     }
 
@@ -112,7 +112,7 @@ struct DocumentJSONBlockView: View {
                 LazyVStack(alignment: .leading, spacing: 0) { lines }
             }
         }
-        .padding(.trailing, Theme.spacing12)
+        .padding(.trailing, Theme.gutterTight)
     }
 
     // MARK: - Footer (VIEW-6 gate)
@@ -120,17 +120,17 @@ struct DocumentJSONBlockView: View {
     @ViewBuilder
     private var footer: some View {
         if json.isRendering(block.key) {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 ProgressView()
                     .controlSize(.small)
                 Text("Rendering \(block.byteText)…")
                     .font(Theme.footnote)
                     .foregroundColor(Theme.textSecondary)
             }
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.top, Theme.spacing6)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.top, Theme.gapInline)
         } else if json.isGated(block.key) {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 SecondaryButton(
                     "Show full document (\(block.byteText))",
                     help: "Render all \(block.byteText) of this document. Large documents render in the background."
@@ -142,8 +142,8 @@ struct DocumentJSONBlockView: View {
                     .foregroundColor(Theme.textTertiary)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.top, Theme.spacing6)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.top, Theme.gapInline)
         }
     }
 }
@@ -195,7 +195,7 @@ struct JSONLineView: View {
             .foregroundColor(Theme.textQuaternary)
             .lineLimit(1)
             .frame(width: Theme.jsonGutterWidth, alignment: .trailing)
-            .padding(.trailing, Theme.spacing6)
+            .padding(.trailing, Theme.gapInline)
             .frame(minHeight: Self.lineHeight, alignment: .top)
             .background(Theme.jsonGutterBackground)
             .textSelection(.disabled)

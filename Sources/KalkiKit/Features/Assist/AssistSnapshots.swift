@@ -98,7 +98,7 @@ enum AssistSnapshots {
             accept: { _ in },
             sample: {}
         )
-        .padding(Theme.spacing20)
+        .padding(Theme.gutter)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.contentBackground)
         // The list is a `LazyVStack` in a `ScrollView`, which `ImageRenderer` renders as nothing

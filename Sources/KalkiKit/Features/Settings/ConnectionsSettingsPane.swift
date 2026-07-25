@@ -127,13 +127,13 @@ struct ConnectionsSettingsPane: View {
     private var secretsGroup: some View {
         SettingsGroup(title: "Keychain") {
             SettingsBlock(separated: false) {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text(secretStatement)
                         .font(Theme.footnote)
                         .foregroundColor(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    HStack(spacing: Theme.spacing12) {
+                    HStack(spacing: Theme.gapRow) {
                         SettingsDangerButton(
                             title: "Forget all Keychain secrets…",
                             help: storedSecretCount == 0
@@ -185,13 +185,13 @@ struct ConnectionsSettingsPane: View {
     private var profilesGroup: some View {
         SettingsGroup(title: "Connection profiles") {
             SettingsBlock(separated: false) {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text(profileStatement)
                         .font(Theme.footnote)
                         .foregroundColor(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    HStack(spacing: Theme.spacing8) {
+                    HStack(spacing: Theme.gapInline) {
                         SecondaryButton(
                             "Import…",
                             help: "Import connections from a Kalki export or a Compass favorites file"

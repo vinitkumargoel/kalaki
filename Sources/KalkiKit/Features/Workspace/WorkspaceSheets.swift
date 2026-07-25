@@ -48,7 +48,7 @@ struct WorkspaceSheetFrame<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 Text(title)
                     .font(Theme.sheetTitle)
                     .foregroundColor(Theme.textPrimary)
@@ -59,17 +59,17 @@ struct WorkspaceSheetFrame<Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(.horizontal, Theme.spacing20)
-            .padding(.top, Theme.spacing20)
-            .padding(.bottom, Theme.spacing14)
+            .padding(.horizontal, Theme.padSheet)
+            .padding(.top, Theme.padSheet)
+            .padding(.bottom, Theme.gutter)
 
-            VStack(alignment: .leading, spacing: Theme.spacing12) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 content()
             }
-            .padding(.horizontal, Theme.spacing20)
-            .padding(.bottom, Theme.spacing20)
+            .padding(.horizontal, Theme.padSheet)
+            .padding(.bottom, Theme.padSheet)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Cancel", action: cancel)
                     .keyboardShortcut(.cancelAction)
@@ -84,8 +84,8 @@ struct WorkspaceSheetFrame<Content: View>: View {
                 .disabled(!confirmEnabled)
                 .keyboardShortcut(.defaultAction)
             }
-            .padding(.horizontal, Theme.spacing20)
-            .padding(.vertical, Theme.spacing12)
+            .padding(.horizontal, Theme.padSheet)
+            .padding(.vertical, Theme.gapRow)
             .frame(maxWidth: .infinity)
             .background(Theme.sheetFooterBackground)
             .overlay(alignment: .top) {

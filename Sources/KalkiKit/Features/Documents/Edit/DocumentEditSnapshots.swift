@@ -163,7 +163,7 @@ enum DocumentEditSnapshots {
             SnapshotCase(name: "document-crud-inline-edit", size: inlineSize) {
                 frame {
                     InlineCellEditorView(model: DocumentEditFixtures.inlineModel(), commit: {}, cancel: {})
-                        .padding(Theme.spacing12)
+                        .padding(Theme.gutterTight)
                 }
             },
 
@@ -174,7 +174,7 @@ enum DocumentEditSnapshots {
                         commit: {},
                         cancel: {}
                     )
-                    .padding(Theme.spacing12)
+                    .padding(Theme.gutterTight)
                 }
             },
 
@@ -185,7 +185,7 @@ enum DocumentEditSnapshots {
                         commit: {},
                         cancel: {}
                     )
-                    .padding(Theme.spacing12)
+                    .padding(Theme.gutterTight)
                 }
             },
 
@@ -385,7 +385,7 @@ private struct FlashedRowSample: View {
             row(text: "68a1f0c2b41d9e2f3b9e4d1a   pending   249.50", flashing: true)
             row(text: "68a1f0c2b41d9e2f3b9e4d1b   paid      118.00", flashing: false)
         }
-        .padding(Theme.spacing12)
+        .padding(Theme.gutterTight)
         .background(Theme.contentBackground)
         .onAppear { DocumentFlashCenter.shared.flash([Self.key]) }
     }
@@ -394,7 +394,7 @@ private struct FlashedRowSample: View {
         Text(text)
             .font(Theme.dataFont())
             .foregroundColor(Theme.textPrimarySoft)
-            .padding(.horizontal, Theme.spacing8)
+            .padding(.horizontal, Theme.step2)
             .frame(maxWidth: .infinity, minHeight: Theme.dataRowHeight, alignment: .leading)
             .background(flashing ? Theme.accentTint : Color.clear)
             .overlay(alignment: .bottom) {

@@ -170,6 +170,90 @@ final class ConnectionFormSyncTests: XCTestCase {
         XCTAssertEqual(rebuilt.ssh, profile.ssh)
         XCTAssertEqual(rebuilt.tls.keyPath, "/tmp/client.key")
     }
+
+    /// The regression this whole file exists to guard: Test Connection has to probe through the
+    /// same tunnel Connect would use, or a bastion-only host reads as unreachable when it isn't.
+    func testTestTargetCarriesTheSSHConfigurationJustLikeTheSavedProfileDoes() throws {
+        var form = try ConnectionEditProbe.form(uri: "mongodb://10.0.0.5:27017/")
+        form.name = "bastion-only"
+        form.ssh.isEnabled = true
+        form.ssh.host = "bastion.acme.io"
+        form.ssh.port = 2222
+        form.ssh.user = "deploy"
+        form.ssh.authKind = .privateKey
+        form.ssh.privateKeyPath = "/tmp/id_ed25519"
+
+        let expected = form.makeProfile().sshTunnelOptions
+        XCTAssertNotNil(expected, "test setup: the profile itself must carry ssh")
+        XCTAssertEqual(
+            form.testTarget.ssh, expected,
+            "Test Connection must tunnel through the same bastion Connect does"
+        )
+    }
+
+    /// A disabled or incomplete SSH tab must not leave a stray tunnel behind, either.
+    func testTestTargetHasNoSSHWhenTheTunnelIsNotConfigured() throws {
+        var form = try ConnectionEditProbe.form(uri: "mongodb://127.0.0.1:27017/")
+        XCTAssertNil(form.testTarget.ssh)
+
+        // Enabled but missing the host/user the tunnel needs — same "not really configured" case
+        // ``ConnectionProfile/sshTunnelOptions`` already treats as absent.
+        form.ssh.isEnabled = true
+        XCTAssertNil(form.testTarget.ssh)
+    }
+}
+
+// MARK: - Test runner defers to the tunnel (CONN-5)
+
+/// Companion to ``testTestTargetCarriesTheSSHConfigurationJustLikeTheSavedProfileDoes``: even
+/// with `ssh:` threaded through, ``ConnectionTestRunner`` must not probe the real MongoDB host
+/// directly — that host is only reachable through the bastion, so a direct probe is exactly the
+/// wrong question and reports "unreachable" for a connection that works fine through the tunnel.
+final class ConnectionTestRunnerSSHTests: XCTestCase {
+
+    func testRunnerSkipsTheDirectHostProbeAndDefersToTheTunnelWhenSSHIsConfigured() async throws {
+        try XCTSkipUnless(
+            FileManager.default.isExecutableFile(atPath: ProcessTunnel.executablePath),
+            "no /usr/bin/ssh on this machine"
+        )
+
+        var form = ConnectionForm()
+        form.name = "bastion-only"
+        // A black-holed address: a direct TCP probe hangs until connectTimeoutMS, then reports
+        // that host, by name, as unreachable (see MongoReachabilityProbe). A host that is only
+        // reachable through the tunnel looks exactly like this from the Mac.
+        form.hostRows = [ConnectionHostRow(host: "10.255.255.1", port: "27017")]
+        form.connectTimeoutText = "3000"
+        form.ssh.isEnabled = true
+        form.ssh.host = "127.0.0.1"
+        form.ssh.user = "nobody-\(UUID().uuidString.prefix(8))"
+        form.ssh.authKind = .privateKey
+
+        let target = form.testTarget
+        XCTAssertNotNil(target.ssh, "test setup: the fix in ConnectionForm.testTarget must hold")
+
+        let result = await ConnectionTestRunner.run(
+            target: target,
+            secret: nil,
+            hosts: form.hostRows.compactMap(\.entry),
+            isSRV: false,
+            onPhase: { _ in }
+        )
+
+        XCTAssertFalse(result.succeeded)
+        // The pre-fix bug returned this from its own TCP pre-probe, at `.connecting`, without
+        // ever attempting the tunnel. Reaching `.resolving` here means the runner instead handed
+        // off to `MongoSession.test()`, whose own SSH-tunnel attempt is what actually failed.
+        XCTAssertEqual(
+            result.phaseReached, .resolving,
+            "the runner still resolved this through its own direct probe instead of the tunnel"
+        )
+        let description = String(describing: result.error)
+        XCTAssertFalse(
+            description.contains("10.255.255.1"),
+            "the failure still names the real host directly: \(description)"
+        )
+    }
 }
 
 // MARK: - Driver capability gating (GAPS.md §1.2 / §1.3)

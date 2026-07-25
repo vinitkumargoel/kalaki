@@ -20,14 +20,14 @@ struct AboutSettingsPane: View {
     private var identityGroup: some View {
         SettingsGroup(title: "Kalki") {
             SettingsBlock(separated: false) {
-                HStack(alignment: .top, spacing: Theme.spacing16) {
+                HStack(alignment: .top, spacing: Theme.step4) {
                     Image(nsImage: AppIcon.image(side: 128))
                         .resizable()
                         .interpolation(.high)
                         .frame(width: 64, height: 64)
                         .accessibilityLabel("Kalki app icon")
 
-                    VStack(alignment: .leading, spacing: Theme.spacing4) {
+                    VStack(alignment: .leading, spacing: Theme.gapLabel) {
                         Text("Kalki")
                             .font(Theme.brandTitle)
                             .foregroundColor(Theme.textPrimary)
@@ -56,7 +56,7 @@ struct AboutSettingsPane: View {
     private var sourceGroup: some View {
         SettingsGroup(title: "Source") {
             SettingsBlock(separated: false) {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text(
                         "Kalki has no published repository yet, so this build points at the "
                         + "checkout it was compiled from rather than inventing a URL."
@@ -94,14 +94,14 @@ struct AboutSettingsPane: View {
         ) {
             ForEach(Array(KalkiVersions.acknowledgements.enumerated()), id: \.element.id) { index, package in
                 SettingsBlock(separated: index > 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: Theme.spacing12) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.gapRow) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(package.name)
                                 .font(Theme.control)
                                 .foregroundColor(Theme.textPrimarySoft)
                             MonoText(package.url, color: Theme.textQuaternary, size: 10)
                         }
-                        Spacer(minLength: Theme.spacing8)
+                        Spacer(minLength: Theme.gapInline)
                         MonoText(package.version, color: Theme.textSecondarySoft, size: 11)
                         Button {
                             if let url = URL(string: package.url) { SettingsActions.open(url) }

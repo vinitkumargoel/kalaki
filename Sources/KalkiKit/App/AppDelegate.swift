@@ -54,13 +54,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         didBeginTermination = true
 
         Task { @MainActor in
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask { await SessionHub.shared.closeAll() }
-                group.addTask {
-                    try? await Task.sleep(nanoseconds: UInt64(AppDelegate.terminationGrace * 1_000_000_000))
-                }
-                await group.next()
-                group.cancelAll()
+            // `withTaskGroup` cannot bound this: it implicitly awaits every remaining child
+            // before the closure returns, `cancelAll()` or not, and nothing in `closeAll()`'s own
+            // teardown chain (a serial loop, `Task.detached` kill-cursor tasks, MongoKitten's
+            // `disconnect()`) ever checks for cancellation. `withDeadline` — the same
+            // race-a-continuation primitive `MongoSession` uses to bound a stuck server call — is
+            // what actually lets the timeout child win: the loser keeps running as a best-effort
+            // reap, but the reply fires the moment the deadline does.
+            try? await withDeadline(milliseconds: Int(AppDelegate.terminationGrace * 1_000)) {
+                await SessionHub.shared.closeAll()
             }
             NSApp.reply(toApplicationShouldTerminate: true)
         }

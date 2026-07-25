@@ -14,7 +14,7 @@ struct SavePipelinePrompt: View {
     @Environment(\.documentsStaticRendering) private var staticRendering
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             Text("Save pipeline")
                 .font(Theme.sheetTitle)
                 .foregroundColor(Theme.textPrimary)
@@ -43,7 +43,7 @@ struct SavePipelinePrompt: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -59,7 +59,7 @@ struct SavePipelinePrompt: View {
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(Theme.spacing20)
+        .padding(Theme.padSheet)
         .frame(width: 400)
         .background(Theme.sheetBackground)
     }
@@ -88,7 +88,7 @@ struct CreateViewPrompt: View {
     @Environment(\.documentsStaticRendering) private var staticRendering
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             Text("Create view")
                 .font(Theme.sheetTitle)
                 .foregroundColor(Theme.textPrimary)
@@ -120,7 +120,7 @@ struct CreateViewPrompt: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -136,7 +136,7 @@ struct CreateViewPrompt: View {
                 .disabled(!isNameValid)
             }
         }
-        .padding(Theme.spacing20)
+        .padding(Theme.padSheet)
         .frame(width: 440)
         .background(Theme.sheetBackground)
     }

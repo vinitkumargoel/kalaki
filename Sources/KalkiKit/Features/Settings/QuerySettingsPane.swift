@@ -150,7 +150,7 @@ struct QuerySettingsPane: View {
             }
 
             SettingsBlock {
-                HStack(spacing: Theme.spacing12) {
+                HStack(spacing: Theme.gapRow) {
                     SettingsDangerButton(
                         title: "Clear history now…",
                         help: history.entries.isEmpty

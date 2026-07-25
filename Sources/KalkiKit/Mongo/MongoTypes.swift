@@ -167,6 +167,55 @@ extension MongoTarget: MongoConnectionDescribing {
     public var mongoTarget: MongoTarget { self }
 }
 
+// MARK: - Authentication mechanisms the driver cannot perform
+
+/// A `mongodb://` URI's `authMechanism` when it names one the vendored driver never implements.
+///
+/// Read from `.build/checkouts/MongoKitten/Sources/MongoClient/Authenticate.swift:7–44`:
+/// `authenticate(to:serverHandshake:with:)` switches over `ConnectionSettings.Authentication` and
+/// only handles `.auto`, `.scramSha1`, `.scramSha256` and `.mongoDBCR` — everything else throws
+/// `MongoAuthenticationError(reason: .unsupportedAuthenticationMechanism)` partway through a
+/// handshake that never had a chance. `MongoSession.connect()` is the chokepoint that checks this
+/// *before* that handshake is attempted (CONN-6), so the failure is honest and immediate instead
+/// of an opaque driver error or, worse, a silent unauthenticated connection.
+///
+/// Deliberately keyed on the raw URI mechanism string rather than the connection editor's
+/// `AuthMethod`: `MongoTarget` only ever carries the rendered URI (T02 and the service layer are
+/// built in parallel on purpose, see ``MongoConnectionDescribing``), and a hand-typed connection
+/// string can set `authMechanism` without the form ever being involved.
+public enum UnsupportedAuthMechanism: String, Sendable {
+    case x509 = "MONGODB-X509"
+    case ldap = "PLAIN"
+    case kerberos = "GSSAPI"
+    case awsIAM = "MONGODB-AWS"
+
+    /// How a user-facing sentence names this mechanism.
+    public var title: String {
+        switch self {
+        case .x509: return "X.509"
+        case .ldap: return "LDAP"
+        case .kerberos: return "Kerberos"
+        case .awsIAM: return "AWS IAM"
+        }
+    }
+
+    init?(uriMechanism: String) {
+        self.init(rawValue: uriMechanism.uppercased())
+    }
+}
+
+extension MongoTarget {
+    /// The mechanism this profile's URI asks for, when it is one the bundled driver cannot
+    /// perform. `nil` for SCRAM/none or a URI that will not even parse — an unparsable string
+    /// gets its own, more specific error from the normal connect path, so this only has to answer
+    /// "would the driver silently misbehave on this one".
+    public var unsupportedAuthMechanism: UnsupportedAuthMechanism? {
+        guard let parsed = try? MongoURI(parsing: uri),
+              let mechanism = parsed.options["authMechanism"] else { return nil }
+        return UnsupportedAuthMechanism(uriMechanism: mechanism)
+    }
+}
+
 // MARK: - Session state (CONN-7)
 
 /// Lifecycle of one live connection, published over ``MongoSession/stateStream()``.

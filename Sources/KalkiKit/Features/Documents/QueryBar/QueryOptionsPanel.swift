@@ -16,23 +16,23 @@ struct QueryOptionsPanel: View {
     private let numberFields: [QueryField] = [.skip, .limit, .maxTimeMS]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing10) {
-            HStack(alignment: .top, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
+            HStack(alignment: .top, spacing: Theme.gapRow) {
                 ForEach(documentFields) { field in
                     documentField(field)
                 }
             }
-            HStack(alignment: .top, spacing: Theme.spacing12) {
+            HStack(alignment: .top, spacing: Theme.gapRow) {
                 ForEach(numberFields) { field in
                     numberField(field)
                 }
-                Spacer(minLength: Theme.spacing12)
+                Spacer(minLength: Theme.gapRow)
                 explainButton
             }
         }
-        .padding(.horizontal, Theme.spacing12)
-        .padding(.top, Theme.spacing2)
-        .padding(.bottom, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.top, Theme.stepMicro)
+        .padding(.bottom, Theme.gutterTight)
         .background(Theme.contentBackgroundAlt)
         .overlay(alignment: .top) {
             Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
@@ -44,7 +44,7 @@ struct QueryOptionsPanel: View {
     // MARK: Fields
 
     private func documentField(_ field: QueryField) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             label(field)
             QueryEditorField(
                 text: binding(for: field),
@@ -60,7 +60,7 @@ struct QueryOptionsPanel: View {
     }
 
     private func numberField(_ field: QueryField) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             label(field)
             if staticRendering {
                 // `ImageRenderer` cannot rasterise an editor; the snapshot shows the same chrome

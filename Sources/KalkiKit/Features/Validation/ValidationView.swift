@@ -55,21 +55,21 @@ struct ValidationView: View {
     private var content: some View {
         switch model.phase {
         case .idle, .loading:
-            VStack(alignment: .leading, spacing: Theme.spacing12) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 Text("Reading the validator on \(model.namespace)…")
                     .font(Theme.footnote)
                     .foregroundColor(Theme.textSecondary)
                 SkeletonRows(shape: .list, rows: 6)
             }
-            .padding(Theme.spacing16)
+            .padding(Theme.padCard)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
         case .failed(let message):
-            VStack(spacing: Theme.spacing12) {
+            VStack(spacing: Theme.gapRow) {
                 ErrorBanner(text: message, retry: { model.refresh() })
                 Spacer(minLength: 0)
             }
-            .padding(Theme.spacing16)
+            .padding(Theme.padCard)
 
         case .noValidator:
             EmptyStateView(
@@ -96,7 +96,7 @@ private struct ValidationHeaderView: View {
     @ObservedObject var model: ValidationModel
 
     var body: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text(model.namespace)
                 .font(Theme.title)
                 .foregroundColor(Theme.textPrimary)
@@ -105,7 +105,7 @@ private struct ValidationHeaderView: View {
                 Text("UNSAVED")
                     .font(Theme.badgeSmall)
                     .foregroundColor(Theme.warningText)
-                    .padding(.horizontal, Theme.spacing6)
+                    .padding(.horizontal, Theme.stepChip)
                     .padding(.vertical, 2)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusBadgeSmall, style: .continuous)
@@ -118,7 +118,7 @@ private struct ValidationHeaderView: View {
                 Text("READ-ONLY")
                     .font(Theme.badgeSmall)
                     .foregroundColor(Theme.textSecondary)
-                    .padding(.horizontal, Theme.spacing6)
+                    .padding(.horizontal, Theme.stepChip)
                     .padding(.vertical, 2)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusBadgeSmall, style: .continuous)
@@ -134,7 +134,7 @@ private struct ValidationHeaderView: View {
                     .foregroundColor(Theme.textTertiary)
             }
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             Button("Revert") { model.requestRevert() }
                 .buttonStyle(.kalkiQuiet)
@@ -148,7 +148,10 @@ private struct ValidationHeaderView: View {
             Button {
                 model.requestSave()
             } label: {
-                HStack(spacing: Theme.spacing6) {
+                // `stepChip` is reserved for a chip's own interior padding, not the gap between
+                // adjacent elements — the label and its key hint are adjacent controls, so this
+                // is `gapInline` even though the hint itself reads as a small pill.
+                HStack(spacing: Theme.gapInline) {
                     Text("Save")
                     KeyHint(.save, onAccent: true)
                 }
@@ -158,8 +161,8 @@ private struct ValidationHeaderView: View {
             .help(model.saveBlockedReason ?? "Apply these rules with collMod (⌘S)")
             .accessibilityLabel("Save validation rules")
         }
-        .padding(.horizontal, Theme.spacing16)
-        .padding(.vertical, Theme.spacing10)
+        .padding(.horizontal, Theme.gutter)
+        .padding(.vertical, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.toolbarBackground)
     }
@@ -188,7 +191,7 @@ private struct ValidationEditorView: View {
     }
 
     private var sections: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             if let error = model.saveError {
                 ErrorBanner(
                     text: error,
@@ -214,7 +217,7 @@ private struct ValidationEditorView: View {
 
             ValidationSampleCheckView(model: model)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Text(model.collModText)
                     .font(Theme.monoTiny)
                     .foregroundColor(Theme.textTertiary)
@@ -229,7 +232,7 @@ private struct ValidationEditorView: View {
             // then stretches past its own height. A `ScrollView` never has slack.
             if staticRendering { Spacer(minLength: 0) }
         }
-        .padding(Theme.spacing16)
+        .padding(Theme.padCard)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -240,7 +243,7 @@ private struct ValidationEditorView: View {
                 .font(Theme.monoSmall)
                 .foregroundColor(Theme.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(Theme.spacing10)
+                .padding(Theme.padCard)
                 .frame(height: ValidationLayout.editorHeight, alignment: .topLeading)
                 .background(
                     RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)
@@ -275,8 +278,12 @@ private struct ValidationControlsView: View {
     let staticRendering: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.spacing20) {
-            VStack(alignment: .leading, spacing: Theme.spacing6) {
+        // Level and Action are two distinct labelled sections sitting side by side rather than
+        // stacked, so the gap between them is the same between-sections role `gapSection` plays
+        // vertically elsewhere; the gap from each label to its own controls is `gapRow`, same as
+        // `EditFormSection`.
+        HStack(alignment: .top, spacing: Theme.gapSection) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 SectionLabel("VALIDATION LEVEL")
                 if staticRendering {
                     ValidationSegments(
@@ -304,7 +311,7 @@ private struct ValidationControlsView: View {
                     .frame(width: ValidationLayout.controlColumnWidth, alignment: .leading)
             }
 
-            VStack(alignment: .leading, spacing: Theme.spacing6) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 SectionLabel("VALIDATION ACTION")
                 if staticRendering {
                     ValidationSegments(
@@ -351,7 +358,7 @@ private struct ValidationSegments: View {
                     .font(Theme.body)
                     .foregroundColor(title == selected ? Theme.textPrimary : Theme.textSecondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, Theme.spacing4)
+                    .padding(.vertical, Theme.step1)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusBadge, style: .continuous)
                             .fill(title == selected ? Theme.contentBackground : Color.clear)
@@ -378,10 +385,10 @@ private struct ValidationSampleCheckView: View {
     @ObservedObject var model: ValidationModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             SectionLabel("SAMPLE CHECK", trailingNote: "— run these rules as a filter over the stored documents")
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Button(ValidationQueryHandoff.Request.Kind.matching.buttonTitle) {
                     model.showDocuments(.matching)
                 }
@@ -412,7 +419,7 @@ private struct ValidationSampleCheckView: View {
             }
 
             if let check = model.sampleCheck {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapInline) {
                     Image(systemName: check.kind == .failing && check.count > 0
                         ? "exclamationmark.triangle.fill"
                         : "info.circle.fill")

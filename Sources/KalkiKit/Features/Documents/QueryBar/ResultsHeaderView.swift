@@ -8,7 +8,7 @@ struct ResultsHeaderView: View {
     @ObservedObject var model: DocumentsModel
 
     var body: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             viewSwitcher
 
             Text("⌘1–3")
@@ -16,13 +16,15 @@ struct ResultsHeaderView: View {
                 .foregroundColor(Theme.shortcutHint)
                 .accessibilityHidden(true)
 
-            Spacer(minLength: Theme.spacing12)
+            Spacer(minLength: Theme.gapRow)
 
             rangeText
 
             pagingControls
         }
-        .padding(.horizontal, Theme.spacing12)
+        // §3's caption names the view switcher as one of the edges that must share the window
+        // gutter. `.rhead` is drawn at `--gutter` in the mock for exactly that reason.
+        .padding(.horizontal, Theme.gutter)
         .frame(height: 32)
         .background(Theme.contentBackground)
         .overlay(alignment: .bottom) {
@@ -55,7 +57,7 @@ struct ResultsHeaderView: View {
             Text(mode.title)
                 .font(Theme.uiFixed(11, .semibold))
                 .foregroundColor(isSelected ? Theme.textPrimary : Theme.textSecondary)
-                .padding(.horizontal, Theme.spacing12)
+                .padding(.horizontal, Theme.gutterTight)
                 .padding(.vertical, 3)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -111,7 +113,7 @@ struct ResultsHeaderView: View {
     }
 
     private var pagingControls: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Button(action: model.previousPage) {
                 Image(systemName: "chevron.left").font(Theme.control)
             }

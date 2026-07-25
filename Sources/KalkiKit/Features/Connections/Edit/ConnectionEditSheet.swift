@@ -19,8 +19,13 @@ struct ConnectionEditSheet: View {
 
     @Environment(\.connectionEditorStaticRendering) private var isStatic
 
-    /// Sheet body width from the design (720 pt card minus its 30 pt scrim padding).
-    static let width: CGFloat = 660
+    /// Sheet width (visual.html §4).
+    ///
+    /// Narrow rather than wide, deliberately. At 660 the 132 pt label track plus a field column
+    /// capped at 520 left ~150 pt of nothing down the right-hand side of every row, and a form that
+    /// does not reach its own container's edge reads as broken. At 640 the field column resolves to
+    /// 452 pt — inside the measure, with no slack to float in.
+    static let width: CGFloat = ConnectionEditMetrics.sheetWidth
 
     var body: some View {
         stack
@@ -45,10 +50,9 @@ struct ConnectionEditSheet: View {
         let content = VStack(alignment: .leading, spacing: 0) {
             header
             stringSection
+            noticeSection
             tabStrip
             formSection
-            testSection
-            duplicateSection
             footer
         }
 
@@ -64,7 +68,7 @@ struct ConnectionEditSheet: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             Text(model.title)
                 .font(Theme.sheetTitle)
                 .foregroundColor(Theme.textPrimary)
@@ -78,7 +82,7 @@ struct ConnectionEditSheet: View {
                 badge
             }
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             if let hint = Shortcuts.display(for: .closeTab) {
                 Text("\(hint) to cancel")
@@ -87,8 +91,8 @@ struct ConnectionEditSheet: View {
                     .accessibilityLabel("Press \(KeyHint.spoken(hint)) to cancel")
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
+        .padding(.horizontal, Theme.padSheet)
+        .padding(.top, Theme.padSheet)
     }
 
     // MARK: Connection string
@@ -99,53 +103,37 @@ struct ConnectionEditSheet: View {
             errorMessage: model.connectionStringError?.message,
             caretOffset: model.connectionStringErrorPosition
         )
-        .padding(.horizontal, 18)
-        .padding(.top, 12)
+        .padding(.horizontal, Theme.padSheet)
+        .padding(.top, Theme.gapRow)
     }
 
     // MARK: Tabs
 
     private var tabStrip: some View {
         ConnectionEditTabStrip(selection: $model.tab)
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
+            .padding(.horizontal, Theme.padSheet)
+            .padding(.top, Theme.gapRow)
     }
 
     @ViewBuilder
     private var formSection: some View {
         let form = ConnectionEditTabContent(model: model)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 16)
+            .padding(Theme.padSheet)
 
         if isStatic {
             // `ImageRenderer` rasterises a `ScrollView` as an empty box, so snapshots lay the
             // same content out directly. Nothing else about the section changes.
-            form.frame(minHeight: 208, alignment: .topLeading)
+            form.frame(minHeight: ConnectionEditMetrics.tabBodyMinHeight, alignment: .topLeading)
         } else {
             ScrollView(.vertical) { form }
-                .frame(minHeight: 208, maxHeight: 320)
+                .frame(
+                    minHeight: ConnectionEditMetrics.tabBodyMinHeight,
+                    maxHeight: ConnectionEditMetrics.tabBodyMaxHeight
+                )
         }
     }
 
-    // MARK: Test row
-
-    private var testSection: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)
-            ConnectionTestRow(
-                state: model.test,
-                isEnabled: model.canTest,
-                disabledReason: model.testBlockedReason,
-                run: { model.runTest() },
-                cancel: { model.cancelTest() },
-                detailsExpanded: detailsExpanded
-            )
-            .padding(.vertical, 12)
-        }
-        .padding(.horizontal, 18)
-    }
-
-    // MARK: Duplicates (CONN-1)
+    // MARK: Notices (CONN-1)
 
     /// Advisory only — neither notice disables Save.
     ///
@@ -154,8 +142,12 @@ struct ConnectionEditSheet: View {
     /// warns and steps aside. A name collision is resolved automatically; this says so up front,
     /// because a rename the user only discovers afterwards in the sidebar is worse than the
     /// collision.
+    ///
+    /// Sits under the connection string rather than in its own divided strip above the footer:
+    /// both notices are about the connection as a whole, not about the tab you happen to be on,
+    /// and the strip was one of the two false footers this sheet used to have.
     @ViewBuilder
-    private var duplicateSection: some View {
+    private var noticeSection: some View {
         if let existing = model.duplicateOfExistingProfile {
             banner(
                 tone: .warning,
@@ -172,43 +164,43 @@ struct ConnectionEditSheet: View {
         text: String,
         action: (title: String, run: () -> Void)?
     ) -> some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)
-            MessageBanner(
-                tone: tone,
-                text: text,
-                retryTitle: action?.title ?? "",
-                retry: action?.run
-            )
-            .padding(.vertical, 10)
-        }
-        .padding(.horizontal, 18)
+        MessageBanner(
+            tone: tone,
+            text: text,
+            retryTitle: action?.title ?? "",
+            retry: action?.run
+        )
+        .padding(.horizontal, Theme.padSheet)
+        .padding(.top, Theme.gapRow)
     }
 
     // MARK: Footer
 
+    /// One footer, not two (visual.html §4).
+    ///
+    /// *Test Connection* used to sit in its own divided strip directly above this bar, which read
+    /// as a second footer and put the test's result a full band away from the button that produced
+    /// it. Here the test is what it always was — a secondary action — so it takes the leading edge,
+    /// its result lands immediately beside it, and Cancel/Save keep the trailing edge.
     private var footer: some View {
-        HStack(spacing: Theme.spacing8) {
-            Spacer(minLength: 0)
-
-            if isStatic {
-                staticButton("Cancel", accent: false)
-                staticButton("Save", accent: true, hint: Shortcuts.display(for: .save))
-            } else {
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .keyboardShortcut(.cancelAction)
-                    .help("Close without saving")
-
-                AccentButton("Save", command: .save, help: model.saveBlockedReason ?? "Save this connection") {
-                    if model.save() { dismiss() }
-                }
-                .disabled(!model.canSave)
-                .keyboardShortcut("s", modifiers: .command)
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
+            // A failure is a wrapped paragraph with a disclosure and a Retry, not a badge. Squeezed
+            // into the gap between Test Connection and Cancel it wraps to five lines; on its own
+            // line it reads in two. This is still one footer — one band, one divider, the buttons
+            // on the line they have always been on.
+            if model.test.isFailure {
+                ConnectionTestResultView(
+                    state: model.test,
+                    cancel: { model.cancelTest() },
+                    retry: { model.runTest() },
+                    detailsExpanded: detailsExpanded
+                )
             }
+
+            actionLine
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 11)
+        .padding(.horizontal, Theme.padSheet)
+        .padding(.vertical, Theme.gapRow)
         .frame(maxWidth: .infinity)
         .background(Theme.sheetFooterBackground)
         .overlay(alignment: .top) {
@@ -226,8 +218,47 @@ struct ConnectionEditSheet: View {
         }
     }
 
+    /// Secondary action and its result on the left, primary actions on the right.
+    private var actionLine: some View {
+        HStack(spacing: Theme.gapInline) {
+            ConnectionTestButton(
+                isEnabled: model.canTest,
+                disabledReason: model.testBlockedReason,
+                run: { model.runTest() }
+            )
+
+            // Idle draws nothing, and the two compact outcomes — the in-flight chip and the success
+            // pill — land right beside the button that produced them.
+            if !model.test.isFailure {
+                ConnectionTestResultView(
+                    state: model.test,
+                    cancel: { model.cancelTest() },
+                    retry: { model.runTest() }
+                )
+            }
+
+            Spacer(minLength: Theme.gapInline)
+
+            if isStatic {
+                staticButton("Cancel", accent: false)
+                staticButton("Save", accent: true, hint: Shortcuts.display(for: .save))
+            } else {
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                    .help("Close without saving")
+
+                AccentButton("Save", command: .save, help: model.saveBlockedReason ?? "Save this connection") {
+                    if model.save() { dismiss() }
+                }
+                .disabled(!model.canSave)
+                .keyboardShortcut("s", modifiers: .command)
+            }
+        }
+    }
+
     private func staticButton(_ title: String, accent: Bool, hint: String? = nil) -> some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapTight) {
             Text(title)
                 .font(accent ? Theme.controlStrong : Theme.control)
                 .foregroundColor(accent ? .white : Theme.textPrimarySoft)
@@ -237,6 +268,9 @@ struct ConnectionEditSheet: View {
                     .foregroundColor(Color.white.opacity(0.75))
             }
         }
+        // Mirrors `AccentButton` / `SecondaryButtonStyle` so the snapshot buttons are the same
+        // size as the live ones. `fixedSize` keeps them out of the footer's flexible middle.
+        .fixedSize()
         .padding(.horizontal, accent ? 14 : 12)
         .padding(.vertical, 5)
         .background(
@@ -274,7 +308,7 @@ struct ConnectionEditSheetHost: View {
                 if await model.requestClose() { onDismiss() }
             }
         }
-        .padding(20)
+        .padding(ConnectionEditMetrics.scrimInset)
         .background(Theme.sheetScrim.opacity(0.001))
     }
 }
@@ -353,6 +387,6 @@ extension View {
         request: ConnectionEditRequest(profile: profile),
         onDismiss: {}
     )
-    .padding(26)
+    .padding(ConnectionEditMetrics.scrimInset)
     .background(Theme.sheetScrim)
 }

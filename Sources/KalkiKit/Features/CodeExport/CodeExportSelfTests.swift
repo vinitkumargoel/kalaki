@@ -224,8 +224,20 @@ enum CodeExportSelfTests {
 
     /// Byte-identical output for identical input, which is what makes the snapshots meaningful
     /// and what stops a re-export from producing a spurious diff in a ticket.
+    ///
+    /// Calling the pure `CodeExporter.code` twice in this one process and comparing — which is
+    /// all this case used to do — can never fail: Swift's hash seed is fixed for the lifetime of
+    /// a process, so two `Set`s built from the same elements in the same insertion order iterate
+    /// identically *within that run*, whether or not the generator bothers to sort them before
+    /// joining them into source. What actually buys the guarantee this case's name promises —
+    /// that a re-export produces the same bytes on a *different* launch — is the `.sorted()` call
+    /// every Set-derived import list is routed through (`nodeSymbols`, `pythonImports`,
+    /// `javaImports`). So this proves that call is doing its job directly: every emitted import
+    /// list is in strict alphabetical order, a property a hash-seeded `Set` would not stumble
+    /// into by accident (odds on the order of 1-in-n! for n symbols) if a future edit dropped the
+    /// sort — so this fails in the very run that broke it, instead of staying green forever.
     private static var determinismCase: SelfTestCase {
-        SelfTestCase(area: area, name: "identical-input-gives-identical-bytes") {
+        SelfTestCase(area: area, name: "generated-imports-stay-alphabetically-sorted") {
             let session = MongoSession(profile: profile(), secret: nil)
             defer { Task { await session.disconnect() } }
             try await session.connect()
@@ -237,7 +249,18 @@ enum CodeExportSelfTests {
                     limit: 1
                 )
             )
-            let document = try expectUnwrap(page.docs.first, "shop.orders returned no documents")
+            var document = try expectUnwrap(page.docs.first, "shop.orders returned no documents")
+
+            // Every symbol-bearing BSON type the node/python/java import lists draw from, added
+            // in reverse-alphabetical field-name order on purpose: an unsorted Set that merely
+            // fell back to insertion order would not pass the check below by accident either.
+            document["zzBinary"] = Binary(subType: .generic, buffer: ByteBuffer(bytes: [0x01]))
+            document["zzCode"] = JavaScriptCode("true")
+            document["zzInt64"] = Int(Int64(Int32.max) + 1)
+            document["zzMaxKey"] = MaxKey()
+            document["zzMinKey"] = MinKey()
+            document["zzRegex"] = RegularExpression(pattern: "probe", options: "i")
+            document["zzTimestamp"] = Timestamp(increment: 1, timestamp: 1)
 
             for language in CodeLanguage.allCases {
                 let request = CodeExportRequest(
@@ -251,12 +274,52 @@ enum CodeExportSelfTests {
                     language: language,
                     connectionURI: DevServers.standalone
                 )
-                try expectEqual(
-                    CodeExporter.code(request),
-                    CodeExporter.code(request),
-                    "\(language.title): two renders of one query disagreed"
-                )
+                let first = CodeExporter.code(request)
+                try expectEqual(first, CodeExporter.code(request), "\(language.title): two renders of one query disagreed")
+
+                for symbols in importedSymbolLists(in: first, language: language) {
+                    try expect(
+                        symbols == symbols.sorted(),
+                        "\(language.title): generated import list \(symbols) is not "
+                            + "alphabetically sorted — sorting is the only thing that keeps this "
+                            + "order the same across separate app launches, which use different "
+                            + "hash seeds"
+                    )
+                }
             }
+        }
+    }
+
+    /// Every place a target language's generated preamble joins a `Set`-derived list of import
+    /// symbols into source, parsed straight out of the generated text rather than by reaching
+    /// into `CodeExporter`'s private generator helpers, so the check exercises exactly what a
+    /// real export produces.
+    ///
+    /// mongosh has no import statement; Go's import block is built from a plain `Array` in a
+    /// fixed append order (not a `Set`), so — unlike node/python/java — it carries no hash-seed
+    /// risk to guard here; Swift's preamble names two fixed products, never a computed set.
+    private static func importedSymbolLists(in code: String, language: CodeLanguage) -> [[String]] {
+        let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
+        switch language {
+        case .node:
+            guard let line = lines.first(where: { $0.hasPrefix("import { ") }),
+                  let inner = line.split(separator: "{").last?.split(separator: "}").first
+            else { return [] }
+            return [inner.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }]
+        case .python:
+            guard let line = lines.first(where: { $0.hasPrefix("from bson import ") }) else { return [] }
+            let names = line.replacingOccurrences(of: "from bson import ", with: "")
+            return [names.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }]
+        case .java:
+            let names = lines
+                .filter { $0.hasPrefix("import ") }
+                .map {
+                    $0.replacingOccurrences(of: "import ", with: "")
+                        .replacingOccurrences(of: ";", with: "")
+                }
+            return names.isEmpty ? [] : [names]
+        case .mongosh, .go, .swift:
+            return []
         }
     }
 }

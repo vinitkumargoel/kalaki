@@ -40,7 +40,7 @@ struct SettingsPage<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 Text(title)
                     .font(Theme.heading)
                     .foregroundColor(Theme.textPrimary)
@@ -49,9 +49,9 @@ struct SettingsPage<Content: View>: View {
                     .foregroundColor(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, Theme.spacing20)
-            .padding(.top, Theme.spacing16)
-            .padding(.bottom, Theme.spacing12)
+            .padding(.horizontal, Theme.gutter)
+            .padding(.top, Theme.gutter)
+            .padding(.bottom, Theme.gutterTight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -71,10 +71,10 @@ struct SettingsPage<Content: View>: View {
     }
 
     private var column: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing16) {
+        VStack(alignment: .leading, spacing: Theme.step4) {
             content
         }
-        .padding(Theme.spacing20)
+        .padding(Theme.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -87,7 +87,7 @@ struct SettingsGroup<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             SectionLabel(title.uppercased(), trailingNote: note)
 
             VStack(alignment: .leading, spacing: 0) {
@@ -123,14 +123,14 @@ struct SettingsRow<Control: View>: View {
                     .fill(Theme.borderHairline)
                     .frame(height: Theme.hairline)
             }
-            HStack(alignment: .firstTextBaseline, spacing: Theme.spacing14) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                 Text(label)
                     .font(Theme.body)
                     .foregroundColor(Theme.textSecondary)
                     .frame(width: 168, alignment: .trailing)
                     .fixedSize(horizontal: false, vertical: true)
 
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     control
                     if let caption {
                         Text(caption)
@@ -141,8 +141,8 @@ struct SettingsRow<Control: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, Theme.spacing16)
-            .padding(.vertical, Theme.spacing12)
+            .padding(.horizontal, Theme.gutter)
+            .padding(.vertical, Theme.gutterTight)
         }
         .accessibilityElement(children: .contain)
     }
@@ -162,8 +162,8 @@ struct SettingsBlock<Content: View>: View {
                     .frame(height: Theme.hairline)
             }
             content
-                .padding(.horizontal, Theme.spacing16)
-                .padding(.vertical, Theme.spacing12)
+                .padding(.horizontal, Theme.gutter)
+                .padding(.vertical, Theme.gutterTight)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -179,7 +179,7 @@ struct SettingsExample: View {
     var lineLimit: Int = 1
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.spacing6) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
             Text(label)
                 .font(Theme.caption)
                 .foregroundColor(Theme.textQuaternary)
@@ -191,8 +191,8 @@ struct SettingsExample: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         }
-        .padding(.horizontal, Theme.spacing8)
-        .padding(.vertical, Theme.spacing4)
+        .padding(.horizontal, Theme.step2)
+        .padding(.vertical, Theme.step1)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusChip, style: .continuous)
                 .fill(Theme.chipBackground)
@@ -219,7 +219,7 @@ struct KalkiSwitch: View {
         Button {
             isOn.toggle()
         } label: {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule()
                         .fill(isOn ? Theme.accent : Theme.segmentedBackground)
@@ -269,7 +269,7 @@ struct KalkiSegmented<Option: Hashable>: View {
                     Text(title(option))
                         .font(selected ? Theme.controlStrong : Theme.control)
                         .foregroundColor(selected ? Theme.accentDark : Theme.textPrimarySoft)
-                        .padding(.horizontal, Theme.spacing10)
+                        .padding(.horizontal, Theme.stepChip)
                         .padding(.vertical, 4)
                         .frame(minWidth: 44)
                         .background(
@@ -317,13 +317,13 @@ struct KalkiRadioGroup<Option: Hashable>: View {
     var detail: (Option) -> String = { _ in "" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             ForEach(options, id: \.self) { option in
                 let selected = option == selection
                 Button {
                     selection = option
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                         ZStack {
                             Circle()
                                 .strokeBorder(
@@ -392,18 +392,18 @@ struct KalkiPopup<Option: Hashable>: View {
         Button {
             isPresented.toggle()
         } label: {
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapInline) {
                 Text(title(selection))
                     .font(Theme.control)
                     .foregroundColor(Theme.textPrimarySoft)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Spacer(minLength: Theme.spacing6)
+                Spacer(minLength: Theme.gapInline)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(Theme.monoTiny)
                     .foregroundColor(Theme.textTertiary)
             }
-            .padding(.horizontal, Theme.spacing10)
+            .padding(.horizontal, Theme.gutterTight)
             .padding(.vertical, 5)
             .frame(width: width, alignment: .leading)
             .background(
@@ -431,7 +431,7 @@ struct KalkiPopup<Option: Hashable>: View {
                         selection = option
                         isPresented = false
                     } label: {
-                        HStack(spacing: Theme.spacing6) {
+                        HStack(spacing: Theme.gapInline) {
                             Image(systemName: "checkmark")
                                 .font(Theme.monoTiny)
                                 .foregroundColor(selected ? Theme.accent : Color.clear)
@@ -440,7 +440,7 @@ struct KalkiPopup<Option: Hashable>: View {
                                 .foregroundColor(Theme.textPrimarySoft)
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, Theme.spacing10)
+                        .padding(.horizontal, Theme.gutterTight)
                         .padding(.vertical, 5)
                         .frame(width: width, alignment: .leading)
                         .background(selected ? Theme.accentTint : Color.clear)
@@ -452,7 +452,7 @@ struct KalkiPopup<Option: Hashable>: View {
                     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 }
             }
-            .padding(.vertical, Theme.spacing4)
+            .padding(.vertical, Theme.step1)
         }
         .frame(width: width, height: min(CGFloat(options.count) * 26 + 8, 280))
     }

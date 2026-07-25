@@ -622,6 +622,10 @@ struct ConnectionForm: Equatable {
 
     /// The target a live connection test uses — built from what is on screen right now, not from
     /// the saved profile (CONN-5).
+    ///
+    /// Must carry `ssh:` exactly as the real profile does (``makeProfile()`` nine lines above),
+    /// or Test Connection probes the bare MongoDB host instead of going through the bastion — a
+    /// bastion-only host would then read as "unreachable" when Connect works fine.
     var testTarget: MongoTarget {
         MongoTarget(
             id: id,
@@ -632,7 +636,8 @@ struct ConnectionForm: Equatable {
             defaultDatabase: defaultDatabase.isEmpty ? nil : defaultDatabase,
             connectTimeoutMS: connectTimeoutMS ?? 10_000,
             socketTimeoutMS: socketTimeoutMS ?? 30_000,
-            applicationName: appName.isEmpty ? "Kalki" : appName
+            applicationName: appName.isEmpty ? "Kalki" : appName,
+            ssh: makeProfile().sshTunnelOptions
         )
     }
 }

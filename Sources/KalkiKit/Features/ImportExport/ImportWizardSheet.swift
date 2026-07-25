@@ -31,7 +31,7 @@ struct ImportWizardSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             if model.step.isWizard { stepIndicator }
             switch model.step {
             case .file: fileStep
@@ -42,13 +42,13 @@ struct ImportWizardSheet: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, Theme.spacing4)
+        .padding(.top, Theme.step1)
     }
 
     private var stepIndicator: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             ForEach(Array(ImportModel.Step.wizardSteps.enumerated()), id: \.element.id) { index, step in
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapInline) {
                     Text("\(index + 1)")
                         .font(Theme.badge)
                         .foregroundColor(step == model.step ? Theme.envProdText : Theme.textSecondary)
@@ -75,8 +75,8 @@ struct ImportWizardSheet: View {
     // MARK: Step ① file
 
     private var fileStep: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing10) {
-            HStack(spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
+            HStack(spacing: Theme.gapInline) {
                 SecondaryButton("Choose file…", help: "Pick a JSON, NDJSON or CSV file") {
                     model.chooseFile()
                 }
@@ -102,7 +102,7 @@ struct ImportWizardSheet: View {
             }
 
             if model.fileURL != nil {
-                HStack(spacing: Theme.spacing12) {
+                HStack(spacing: Theme.gapRow) {
                     SegmentedChoice(
                         title: "Format",
                         selection: $model.options.format,
@@ -126,7 +126,7 @@ struct ImportWizardSheet: View {
                 ImportExportPanel(height: ImportExportMetrics.previewHeight) {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(model.previewRows.enumerated()), id: \.offset) { index, row in
-                            HStack(alignment: .top, spacing: Theme.spacing8) {
+                            HStack(alignment: .top, spacing: Theme.gapInline) {
                                 Text(String(index + 1))
                                     .font(Theme.monoTiny)
                                     .foregroundColor(Theme.textQuaternary)
@@ -162,7 +162,7 @@ struct ImportWizardSheet: View {
     }
 
     private var csvMapping: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             HStack {
                 SectionLabel("COLUMN → FIELD")
                 Spacer()
@@ -176,7 +176,7 @@ struct ImportWizardSheet: View {
             }
 
             ImportExportPanel(height: 250) {
-                VStack(alignment: .leading, spacing: Theme.spacing4) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     ForEach(model.options.mappings) { mapping in
                         mappingRow(mapping)
                     }
@@ -186,7 +186,7 @@ struct ImportWizardSheet: View {
     }
 
     private func mappingRow(_ mapping: CSVColumnMapping) -> some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             Toggle(isOn: Binding(
                 get: { !mapping.isSkipped },
                 set: { _ in model.toggleSkip(column: mapping.column) }
@@ -242,7 +242,7 @@ struct ImportWizardSheet: View {
     }
 
     private var jsonPassthrough: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing10) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             SectionLabel("MAPPING")
             MessageBanner(
                 tone: .neutral,
@@ -260,7 +260,7 @@ struct ImportWizardSheet: View {
             ImportExportPanel(height: 190) {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(model.previewRows.enumerated()), id: \.offset) { index, row in
-                        HStack(alignment: .top, spacing: Theme.spacing8) {
+                        HStack(alignment: .top, spacing: Theme.gapInline) {
                             Text(String(index + 1))
                                 .font(Theme.monoTiny)
                                 .foregroundColor(Theme.textQuaternary)
@@ -279,12 +279,12 @@ struct ImportWizardSheet: View {
     // MARK: Step ③ options
 
     private var optionsStep: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             if model.isReadOnly {
                 MessageBanner(tone: .warning, text: ConnectionContextMenu.readOnlyHelp)
             }
 
-            VStack(alignment: .leading, spacing: Theme.spacing6) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 SectionLabel("TARGET")
                 SegmentedChoice(
                     title: "Mode",
@@ -298,7 +298,7 @@ struct ImportWizardSheet: View {
                     .foregroundColor(Theme.textSecondary)
             }
 
-            VStack(alignment: .leading, spacing: Theme.spacing6) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 SectionLabel("BATCH SIZE")
                 SegmentedChoice(
                     title: "Batch size",
@@ -309,7 +309,7 @@ struct ImportWizardSheet: View {
                 )
             }
 
-            VStack(alignment: .leading, spacing: Theme.spacing6) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 SectionLabel("WHEN A ROW FAILS")
                 SegmentedChoice(
                     title: "Error policy",
@@ -320,7 +320,7 @@ struct ImportWizardSheet: View {
                 )
             }
 
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 ImportExportStat(label: "File", value: model.fileURL?.path ?? "—")
                 ImportExportStat(label: "Format", value: model.options.format.title)
                 ImportExportStat(label: "Target", value: model.namespaceText)
@@ -331,7 +331,7 @@ struct ImportWizardSheet: View {
     // MARK: Running
 
     private var runningStep: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing16) {
+        VStack(alignment: .leading, spacing: Theme.step4) {
             TransferProgressView(progress: model.progress, verb: "Importing into \(model.namespaceText)")
             ImportExportStat(label: "File", value: model.fileURL?.lastPathComponent ?? "—")
             Text("Cancelling stops after the batch in flight. Documents already written stay written — "
@@ -340,7 +340,7 @@ struct ImportWizardSheet: View {
                 .foregroundColor(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.top, Theme.spacing12)
+        .padding(.top, Theme.gutterTight)
     }
 
     // MARK: Summary
@@ -348,16 +348,16 @@ struct ImportWizardSheet: View {
     @ViewBuilder
     private var summaryStep: some View {
         if let error = model.runError {
-            VStack(alignment: .leading, spacing: Theme.spacing12) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 ErrorBanner(
                     text: error.errorDescription ?? error.headline,
                     detail: String(describing: error),
                     retry: { model.start() }
                 )
             }
-            .padding(.top, Theme.spacing12)
+            .padding(.top, Theme.gutterTight)
         } else if let summary = model.summary {
-            VStack(alignment: .leading, spacing: Theme.spacing10) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 if summary.wasCancelled {
                     MessageBanner(tone: .warning, text: "Cancelled — \(summary.headline)")
                 } else if summary.failed > 0 {
@@ -366,7 +366,7 @@ struct ImportWizardSheet: View {
                     SuccessPill(text: summary.headline)
                 }
 
-                VStack(alignment: .leading, spacing: Theme.spacing4) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     ImportExportStat(label: "Rows read", value: ShortCount.exact(Int64(summary.rowsRead)))
                     ImportExportStat(label: "Inserted", value: ShortCount.exact(Int64(summary.inserted)))
                     ImportExportStat(label: "Upserted", value: ShortCount.exact(Int64(summary.upserted)))
@@ -392,7 +392,7 @@ struct ImportWizardSheet: View {
                     ImportExportPanel(height: 128, background: Theme.errorBackground) {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(summary.errors.prefix(20)) { error in
-                                HStack(alignment: .top, spacing: Theme.spacing8) {
+                                HStack(alignment: .top, spacing: Theme.gapInline) {
                                     Text("row \(error.row)")
                                         .font(Theme.monoTiny)
                                         .foregroundColor(Theme.errorTextSoft)
@@ -408,7 +408,7 @@ struct ImportWizardSheet: View {
                     .textSelection(.enabled)
                 }
             }
-            .padding(.top, Theme.spacing8)
+            .padding(.top, Theme.step2)
         } else {
             EmptyStateView(
                 icon: "doc.text.magnifyingglass",
@@ -424,7 +424,7 @@ struct ImportWizardSheet: View {
     private var footer: some View {
         switch model.step {
         case .file, .mapping:
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 if let reason = model.nextBlockingReason {
                     Text(reason)
                         .font(Theme.caption)
@@ -442,7 +442,7 @@ struct ImportWizardSheet: View {
                 .disabled(!model.canGoNext)
             }
         case .options:
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 if let reason = model.runBlockingReason {
                     Text(reason)
                         .font(Theme.caption)
@@ -462,12 +462,12 @@ struct ImportWizardSheet: View {
                 .disabled(!model.canRun)
             }
         case .running:
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Cancel", help: "Stop after the batch in flight") { model.cancel() }
             }
         case .summary:
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Import another file", help: "Start the wizard again") { model.startOver() }
                 AccentButton("Done", prominent: true, action: close)

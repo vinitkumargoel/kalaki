@@ -205,6 +205,13 @@ enum ConnectionTestState: Equatable, Sendable {
         if case .testing = self { return true }
         return false
     }
+
+    /// A failure is the one outcome that is a paragraph rather than a badge, so the footer gives
+    /// it its own line instead of the sliver beside the button.
+    var isFailure: Bool {
+        if case .failure = self { return true }
+        return false
+    }
 }
 
 // MARK: - Runner
@@ -225,11 +232,16 @@ enum ConnectionTestRunner {
     /// Runs a full test. Never throws; cancellation returns a `.cancelled` result.
     ///
     /// - Parameters:
-    ///   - hosts: hosts to probe, in URI order. Empty (or `isSRV`) skips the TCP pre-probe.
+    ///   - hosts: hosts to probe, in URI order. Empty (or `isSRV`, or an SSH-tunnelled target)
+    ///     skips the TCP pre-probe.
+    ///   - sshSecret: the SSH password or key passphrase currently on screen, unsaved. Passed
+    ///     through so a tunnel can open using it without a round trip through the Keychain, for a
+    ///     profile that has never been saved (or whose secret just changed).
     ///   - onPhase: called on every phase transition, before the work of that phase starts.
     static func run(
         target: MongoTarget,
         secret: String?,
+        sshSecret: String? = nil,
         hosts: [(host: String, port: Int?)],
         isSRV: Bool,
         onPhase: @Sendable @escaping (ConnectionTestProgress) -> Void
@@ -263,8 +275,13 @@ enum ConnectionTestRunner {
             return TestResult(succeeded: false, phaseReached: .resolving, elapsedMS: elapsed(), error: .cancelled)
         }
 
-        // Phase 2 — DNS + TCP. Skipped for SRV, whose real hosts only the driver knows.
-        if !isSRV {
+        // Phase 2 — DNS + TCP. Skipped for SRV, whose real hosts only the driver knows, and for
+        // an SSH-tunnelled target: the reachable endpoint there is the bastion, not the hosts in
+        // the URI, and only `session.test()` (via its own tunnel-aware reachability probe) knows
+        // how to reach it. Pre-probing the real hosts directly would report the bastion-only host
+        // as unreachable even though the tunnel would have gotten there fine (the exact class of
+        // lie CONN-4 exists to fix).
+        if !isSRV, target.ssh == nil {
             var lastFailure = KalkiError.network("No host could be reached.")
             var reachable = false
             for index in hosts.indices {
@@ -295,7 +312,7 @@ enum ConnectionTestRunner {
                 )
             }
         } else {
-            onPhase(ConnectionTestProgress(phase: .connecting, target: label(0), isSRV: true))
+            onPhase(ConnectionTestProgress(phase: .connecting, target: label(0), isSRV: isSRV))
         }
 
         if Task.isCancelled {
@@ -304,7 +321,7 @@ enum ConnectionTestRunner {
 
         // Phase 3 — the real thing.
         onPhase(ConnectionTestProgress(phase: .authenticating, target: label(0), isSRV: isSRV))
-        let session = MongoSession(target: target, secret: secret)
+        let session = MongoSession(target: target, secret: secret, sshSecret: sshSecret)
         let result = await session.test()
         await session.disconnect()
         return refiningTLSFailure(result, tcpProbed: !isSRV, target: target)

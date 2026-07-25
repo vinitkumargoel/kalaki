@@ -20,7 +20,11 @@ final class SafeModeTests: XCTestCase {
         total: Int64?,
         isProduction: Bool = false,
         matchesWholeCollection: Bool = false,
-        countFailure: KalkiError? = nil
+        countFailure: KalkiError? = nil,
+        /// `true` builds `affected` the way a real capped count comes back once the true count
+        /// hits `MongoSession.cappedCountLimit`: `isEstimate` set and `strategy == .capped`, so a
+        /// test can drive the gate and the copy with a count that is a floor, not the truth.
+        affectedIsCappedEstimate: Bool = false
     ) -> WriteImpact {
         WriteImpact(
             operation: operation,
@@ -28,7 +32,14 @@ final class SafeModeTests: XCTestCase {
             collection: "orders",
             isProduction: isProduction,
             matchesWholeCollection: matchesWholeCollection,
-            affected: affected.map { CountResult(value: $0, isEstimate: false, strategy: .exact, elapsedMS: 9) },
+            affected: affected.map {
+                CountResult(
+                    value: $0,
+                    isEstimate: affectedIsCappedEstimate,
+                    strategy: affectedIsCappedEstimate ? .capped : .exact,
+                    elapsedMS: 9
+                )
+            },
             total: total.map { CountResult(value: $0, isEstimate: false, strategy: .exact, elapsedMS: 3) },
             countFailure: countFailure,
             filterText: matchesWholeCollection ? "{ }" : "{ status: \"pending\" }"
@@ -283,6 +294,76 @@ final class SafeModeTests: XCTestCase {
         XCTAssertTrue(store.writeAuditLogEnabled)
     }
 
+    // MARK: - Capped / estimated counts (SAFE-1)
+    //
+    // The finding, reproduced as a test: `MongoSession.countDocuments` degrades to a capped
+    // pipeline (`$match`, `$limit: cappedCountLimit`, `$count`) when the exact count times out,
+    // and `WriteImpactThresholdSetting.hundredThousand` is exactly that same cap. A gate that
+    // compares the capped value against the threshold with plain `>` therefore reads a
+    // 5,000,000-document match as "100,000, not above 100,000" and lets it through with no typed
+    // confirmation. These tests fail on the old `affected > threshold` comparison and pass once a
+    // non-exact count escalates unconditionally.
+
+    func testCappedCountAtTheCapDemandsTheNameEvenAtTheMatchingThreshold() {
+        let threshold = Int64(MongoSession.cappedCountLimit)
+        let gate = policy(threshold: threshold, prod: false)
+        let capped = impact(affected: threshold, total: 5_000_000, affectedIsCappedEstimate: true)
+
+        // Sanity: the raw arithmetic this bug relied on really does read as "not above it".
+        XCTAssertFalse(capped.affectedCount! > gate.typedConfirmationThreshold)
+
+        XCTAssertTrue(
+            capped.requiresTypedConfirmation(policy: gate),
+            "a capped count sitting exactly at the cap must escalate — the real match count here "
+                + "is 5,000,000, not 100,000"
+        )
+        XCTAssertEqual(capped.typeToConfirm(policy: gate), "orders")
+    }
+
+    func testCappedCountEscalatesHoweverGenerousTheThreshold() {
+        // The "at least the cap" rule is a floor, not a threshold-relative one: it must escalate
+        // even when the configured threshold would never be crossed by the shown number.
+        let generous = policy(threshold: .max, prod: false)
+        let capped = impact(
+            affected: Int64(MongoSession.cappedCountLimit),
+            total: 5_000_000,
+            affectedIsCappedEstimate: true
+        )
+        XCTAssertTrue(capped.requiresTypedConfirmation(policy: generous))
+    }
+
+    func testExactCountAtTheSameValueAndThresholdDoesNotEscalate() {
+        // The control: the same number, at the same threshold, without the estimate flag is a
+        // single click — proving the escalation above is about non-exactness, not the value.
+        let threshold = Int64(MongoSession.cappedCountLimit)
+        let gate = policy(threshold: threshold, prod: false)
+        XCTAssertNil(impact(affected: threshold, total: 5_000_000).typeToConfirm(policy: gate))
+    }
+
+    func testCappedCountIsPresentedAsAFloorNotAnExactNumber() {
+        let capped = impact(
+            affected: Int64(MongoSession.cappedCountLimit),
+            total: 5_000_000,
+            affectedIsCappedEstimate: true
+        )
+        XCTAssertEqual(capped.impactLine, "Will delete at least 100,000 of 5,000,000 documents (\u{2265}2%).")
+        XCTAssertEqual(capped.confirmLabel, "Delete At Least 100,000 Documents")
+        XCTAssertTrue(capped.affectedIsLowerBound)
+        XCTAssertEqual(capped.tone, .warning, "an unresolved floor is never a quiet, neutral write")
+        XCTAssertTrue(
+            capped.message.contains("floor, not the true count"),
+            "the prose has to say the number is a lower bound, not just the mono line"
+        )
+    }
+
+    func testCappedCountPercentIsNeverRoundedUpPastWhatIsGuaranteed() {
+        // A floor of 900 out of a 100,000-document collection is <1% by the ordinary rounding
+        // rule; since the true fraction could still be far higher, this must not print a number
+        // (misleadingly precise) or round the guaranteed floor upward past what is actually known.
+        let capped = impact(affected: 900, total: 100_000, affectedIsCappedEstimate: true)
+        XCTAssertNil(capped.percentText, "a floor under 1% says nothing worth printing as a percent")
+    }
+
     // MARK: - Redaction
 
     func testFilterShapeKeepsFieldNamesAndOperatorsButNoValues() {
@@ -526,6 +607,87 @@ final class SafeModeTests: XCTestCase {
 
         _ = await audit.entries()
         XCTAssertNotNil(audit.lastError, "an unreadable line has to reach a user-visible surface")
+        await audit.removeFiles()
+    }
+
+    /// Locks a file to owner-read-only and hands back the flag to restore. Root bypasses POSIX
+    /// permission bits entirely, so the caller has to skip when the permission trick would not
+    /// actually deny anything.
+    private func chmod(_ path: String, _ mode: Int16) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: mode)],
+            ofItemAtPath: path
+        )
+    }
+
+    @MainActor
+    func testAppendThatCannotOpenTheFileForWritingThrowsRatherThanOverwritingIt() async throws {
+        try XCTSkipIf(getuid() == 0, "root bypasses POSIX permission bits, so this cannot be forced")
+        let (audit, directory) = scratchAudit("locked-append")
+        defer {
+            try? chmod(audit.fileURL.path, 0o644)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        audit.record(entry(affected: 1))
+        await audit.flush()
+        let before = try String(contentsOf: audit.fileURL, encoding: .utf8)
+        XCTAssertFalse(before.isEmpty)
+
+        // The directory stays writable — only the file itself becomes unopenable for writing,
+        // exactly the case `FileHandle(forWritingAtPath:)` cannot tell apart from "does not exist
+        // yet" without an explicit existence check.
+        try chmod(audit.fileURL.path, 0o400)
+
+        audit.record(entry(affected: 2))
+        await audit.flush()
+
+        try chmod(audit.fileURL.path, 0o644)
+        let after = try String(contentsOf: audit.fileURL, encoding: .utf8)
+        XCTAssertEqual(
+            after, before,
+            "an append that could not open the file for writing must not silently replace it"
+        )
+        XCTAssertNotNil(
+            audit.lastError,
+            "a failed append has to reach a user-visible surface, never succeed quietly"
+        )
+        await audit.removeFiles()
+    }
+
+    @MainActor
+    func testStatusReportsAWholeFileReadFailureRatherThanZeroWrites() async throws {
+        try XCTSkipIf(getuid() == 0, "root bypasses POSIX permission bits, so this cannot be forced")
+        let (audit, directory) = scratchAudit("locked-read")
+        defer {
+            try? chmod(audit.fileURL.path, 0o644)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        audit.record(entry(affected: 1))
+        audit.record(entry(affected: 2))
+        await audit.flush()
+        let before = await audit.status()
+        XCTAssertEqual(before.entryCount, 2)
+        XCTAssertEqual(before.unreadableGenerations, 0)
+
+        try chmod(audit.fileURL.path, 0o000)
+
+        let status = await audit.status()
+        XCTAssertTrue(status.exists, "the file itself is still there — only its content is unreadable")
+        XCTAssertGreaterThan(status.byteCount, 0, "on-disk size comes from file attributes, not a read")
+        XCTAssertEqual(status.entryCount, 0, "nothing could be decoded from a file that could not be opened")
+        XCTAssertEqual(
+            status.unreadableGenerations, 1,
+            "a whole-file read failure must be counted, not indistinguishable from an empty file"
+        )
+        XCTAssertNotNil(
+            audit.lastError,
+            "the Safety pane must not read '0 writes recorded' next to a nonzero size with no explanation"
+        )
+        XCTAssertTrue(audit.lastError?.contains("could not be read at all") == true)
+
+        try chmod(audit.fileURL.path, 0o644)
         await audit.removeFiles()
     }
 

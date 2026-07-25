@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // MARK: - Grid helper
@@ -46,7 +47,9 @@ struct OverviewTableHeader: View {
             Color.clear.frame(width: OverviewLayout.actionsWidth, height: 1)
         }
         .padding(.horizontal, OverviewLayout.rowPadding)
-        .frame(height: Theme.dataRowHeight)
+        // 26 pt, not the 28 pt data-row height it used to borrow (visual.html §2.3): the header
+        // is chrome, and reading fractionally tighter than the rows is what marks it as such.
+        .frame(height: Theme.headerRowHeight)
         .frame(maxWidth: .infinity)
         .background(Theme.tableHeaderBackground)
         .overlay(alignment: .bottom) {
@@ -68,8 +71,8 @@ struct OverviewTableHeader: View {
 
 // MARK: - Row (DBOV-3, CTX-9)
 
-/// One collection or view. Hovering reveals `Open` and `⋯`; right-clicking anywhere opens the
-/// full CTX-9 menu.
+/// One collection or view. The whole row opens the collection; right-clicking anywhere opens the
+/// full CTX-9 menu, and hovering reveals the same menu's `⋯` affordance.
 struct OverviewRow: View {
 
     @ObservedObject var model: DatabaseOverviewModel
@@ -84,8 +87,13 @@ struct OverviewRow: View {
 
     var body: some View {
         HStack(spacing: OverviewLayout.columnGap) {
-            ForEach(OverviewColumn.allCases) { column in
-                overviewCell(column) { cell(column) }
+            overviewCell(.name) { nameCell }
+            if info.isView {
+                viewNote
+            } else {
+                ForEach(OverviewColumn.allCases.filter(\.isNumeric)) { column in
+                    overviewCell(column) { numericCell(column) }
+                }
             }
             actions
                 .frame(width: OverviewLayout.actionsWidth, alignment: .trailing)
@@ -97,54 +105,90 @@ struct OverviewRow: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
         }
+        // Selection is a tint *and* an inset border (visual.html §3.1). The tint alone is 9 %
+        // accent, which on the row above or below a hovered row is not a reliable difference.
+        .overlay {
+            if isSelected {
+                Rectangle()
+                    .strokeBorder(Theme.accentRowBorder, lineWidth: Theme.hairline)
+            }
+        }
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { model.open(info) }
-        .onTapGesture { model.selectedCollection = info.name }
-        .onHover { isHovered = $0 }
+        // The row is the target, not a pill inside it: a collection name is what you are aiming
+        // at, so aiming at it should be what opens it (visual.html §5). `open` selects as it
+        // goes, so a single click still leaves the row marked.
+        .onTapGesture { model.open(info) }
+        .onHover { hovering in
+            isHovered = hovering
+            // The pointing hand is the only part of "this row is clickable" that arrives before
+            // the click. Balanced by the `onDisappear` below, so a row scrolled away mid-hover
+            // cannot leave the cursor stuck.
+            if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+        .onDisappear {
+            if isHovered {
+                NSCursor.pop()
+                isHovered = false
+            }
+        }
         .contextMenu { OverviewRowMenu(model: model, info: info) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel)
-        // NFR-2: the row is actionable (↩ / double-click opens it) and carries the outline's
-        // selection, so VoiceOver has to announce both.
+        // NFR-2: the row is actionable (↩ / click opens it) and carries the outline's selection,
+        // so VoiceOver has to announce both.
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     // MARK: Cells
 
-    @ViewBuilder
-    private func cell(_ column: OverviewColumn) -> some View {
-        if column == .name {
-            HStack(spacing: 7) {
-                Text(info.name)
-                    .font(Theme.bodyStrong)
-                    .foregroundColor(Theme.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if info.isView { ViewBadge() }
-                if info.kind == .timeseries {
-                    OutlineBadge(
-                        text: "TIME SERIES",
-                        accessibilityText: "Time-series collection",
-                        help: "A time-series collection — measurements bucketed by time"
-                    )
-                }
-                if info.statsError != nil {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(Theme.ui(9))
-                        .foregroundColor(Theme.warningDot)
-                        .help(info.statsError ?? "Statistics unavailable")
-                        .accessibilityLabel("Statistics unavailable")
-                }
+    private var nameCell: some View {
+        HStack(spacing: Theme.gapTight) {
+            Text(info.name)
+                .font(Theme.bodyStrong)
+                .foregroundColor(Theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if info.isView { ViewBadge() }
+            if info.kind == .timeseries {
+                OutlineBadge(
+                    text: "TIME SERIES",
+                    accessibilityText: "Time-series collection",
+                    help: "A time-series collection — measurements bucketed by time"
+                )
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            MonoText(
-                column.text(for: info),
-                color: emphasises(column) ? Theme.textPrimarySoft : Theme.textSecondarySoft,
-                alignment: .trailing
-            )
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            if info.statsError != nil {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(Theme.ui(9))
+                    .foregroundColor(Theme.warningDot)
+                    .help(info.statsError ?? "Statistics unavailable")
+                    .accessibilityLabel("Statistics unavailable")
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func numericCell(_ column: OverviewColumn) -> some View {
+        MonoText(
+            column.text(for: info),
+            color: emphasises(column) ? Theme.textPrimarySoft : Theme.textSecondarySoft,
+            alignment: .trailing
+        )
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// A view row says why it has no numbers, across the span the numbers would have occupied.
+    ///
+    /// The six em-dashes this replaces were indistinguishable from the `—` a refused `$collStats`
+    /// leaves behind, so a perfectly healthy view looked like six failed reads (visual.html §5).
+    /// It is sized to ``OverviewLayout/numericSpanWidth`` rather than allowed to fill, so the
+    /// view's name stays in the same column as every other name.
+    private var viewNote: some View {
+        Text(OverviewFormat.viewStatsNote)
+            .font(Theme.footnote)
+            .foregroundColor(Theme.textTertiary)
+            .lineLimit(1)
+            .frame(width: OverviewLayout.numericSpanWidth, alignment: .leading)
+            .accessibilityHidden(true)
     }
 
     /// The design alternates cell weight: counts and sizes that matter are darker than the
@@ -158,12 +202,15 @@ struct OverviewRow: View {
 
     // MARK: Hover actions
 
+    /// The `⋯` menu, revealed on hover or selection.
+    ///
+    /// The `Open` pill that used to sit beside it is gone: the row itself opens the collection
+    /// now, and a 44 pt button offering the same thing inside a 32 pt row you can already click
+    /// is a smaller target for an action you already have. Its track is reserved on every row, so
+    /// revealing it moves nothing.
     @ViewBuilder
     private var actions: some View {
-        HStack(spacing: Theme.spacing6) {
-            Button("Open") { model.open(info) }
-                .buttonStyle(OverviewRowActionStyle())
-                .help("Open \(info.namespace) in a Documents tab")
+        Group {
             if staticRendering {
                 Text("⋯")
                     .font(Theme.bodyStrong)
@@ -202,6 +249,7 @@ struct OverviewRow: View {
         var parts = [info.name]
         if info.isView {
             parts.append("view")
+            parts.append(OverviewFormat.viewStatsNote)
         } else if let stats = info.stats {
             parts.append("\(GroupedCount.text(stats.documentCount)) documents")
             parts.append("\(ByteCount.text(stats.dataSize)) data")
@@ -213,33 +261,46 @@ struct OverviewRow: View {
     }
 }
 
-/// The small bordered pill the design uses for the hover-revealed row actions.
-struct OverviewRowActionStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        StyleBody(configuration: configuration)
+// MARK: - Footer (DBOV-1, visual.html §5)
+
+/// The totals row that closes the table.
+///
+/// Its first job is structural: a six-row listing used to end at row six and hand the remaining
+/// ~650 pt of the tab to unstyled white, which reads as a rendering fault rather than as the end
+/// of the data. Its second is arithmetic — this is the only place the *exact* document total
+/// appears, since the toolbar summary compacts it to `1.57M`, and a total you cannot check
+/// against the column above it is not much of a total.
+struct OverviewTableFooter: View {
+
+    let totals: OverviewTotals
+
+    var body: some View {
+        HStack(spacing: Theme.gapInline) {
+            Text(totals.footerCountText)
+                .font(Theme.controlStrong)
+                .foregroundColor(Theme.textPrimarySoft)
+                .lineLimit(1)
+
+            Spacer(minLength: Theme.gapInline)
+
+            MonoText(totals.footerTotalsText, color: Theme.textSecondarySoft, size: 11)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, OverviewLayout.rowPadding)
+        .frame(height: OverviewLayout.footerHeight)
+        .frame(maxWidth: .infinity)
+        .background(Theme.tableHeaderBackground)
+        .overlay(alignment: .top) {
+            Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
     }
 
-    private struct StyleBody: View {
-        @Environment(\.isEnabled) private var isEnabled
-        let configuration: Configuration
-
-        var body: some View {
-            configuration.label
-                .font(Theme.footnote)
-                .foregroundColor(Theme.textPrimarySoft)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 2)
-                .background(
-                    RoundedRectangle(cornerRadius: OverviewLayout.actionPillRadius, style: .continuous)
-                        .fill(configuration.isPressed ? Theme.tabStripBackground : Theme.contentBackground)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: OverviewLayout.actionPillRadius, style: .continuous)
-                        .strokeBorder(Theme.inputBorder, lineWidth: Theme.hairline)
-                )
-                .opacity(isEnabled ? 1 : 0.45)
-                .contentShape(Rectangle())
-        }
+    private var accessibilityLabel: String {
+        let totalsText = totals.footerTotalsText
+        guard !totalsText.isEmpty else { return "Totals: \(totals.footerCountText)" }
+        return "Totals: \(totals.footerCountText), \(totalsText)"
     }
 }
 
@@ -255,7 +316,7 @@ struct OverviewOperationStrip: View {
     var staticRendering = false
 
     var body: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             if staticRendering {
                 StaticProgressBar(fraction: operation.fraction)
                     .frame(width: 160)
@@ -276,7 +337,7 @@ struct OverviewOperationStrip: View {
                 .foregroundColor(Theme.textPrimarySoft)
                 .lineLimit(1)
             MonoText(operation.detailText, color: Theme.textSecondarySoft, size: 10.5)
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
             Button("Cancel", action: cancel)
                 .buttonStyle(.kalkiQuiet)
                 .help("Stop waiting for this copy. The server may have copied part of it already.")

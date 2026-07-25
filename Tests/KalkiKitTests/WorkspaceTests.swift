@@ -1,4 +1,7 @@
+import AppKit
+import CoreGraphics
 import Foundation
+import ImageIO
 import SwiftUI
 import XCTest
 
@@ -531,6 +534,104 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertNotNil(AppSceneContent.workspace)
     }
 
+    // MARK: - Chrome geometry (visual.html §2.3, §3)
+
+    /// The three chrome bands, measured off a real render rather than asserted from the same
+    /// constants the views use — a `.frame(height:)` that something else then pads is exactly
+    /// the failure visual.html §2.3 asks us to guard against, and only pixels can catch it.
+    ///
+    /// It also pins the band *order*: the tab strip is above the toolbar (visual.html §3), so
+    /// the breadcrumb sits with the tab it describes. Reverting that order fails here.
+    func testChromeBandsMeasureTheirDeclaredHeightsInTheRightOrder() throws {
+        let bands = try chromeBands(of: "workspace-frame-loaded")
+        try assertChromeGeometry(bands, in: "workspace-frame-loaded")
+    }
+
+    /// STATE-3: the failure strip shares the toolbar's fill, so without a rule of its own the two
+    /// merge and the toolbar reads as roughly 90 pt. Measuring proves the toolbar keeps its 48
+    /// while a banner is showing.
+    func testTheConnectionErrorStripDoesNotInflateTheToolbar() throws {
+        let bands = try chromeBands(of: "workspace-frame-connection-error")
+        try assertChromeGeometry(bands, in: "workspace-frame-connection-error")
+    }
+
+    private func assertChromeGeometry(
+        _ bands: [ChromeBand],
+        in caseName: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let strip = try XCTUnwrap(bands.first, file: file, line: line)
+        XCTAssertTrue(
+            strip.colour.matches(Theme.tabStripBackground),
+            "\(caseName): the tab strip must be the first band in the content column, "
+                + "so the toolbar's breadcrumb sits with the tab it describes — found \(strip.colour)",
+            file: file, line: line
+        )
+        XCTAssertEqual(strip.height, Theme.tabStripHeight, accuracy: 0.5,
+                       "\(caseName): tab strip", file: file, line: line)
+
+        let toolbar = try XCTUnwrap(bands.dropFirst().first, file: file, line: line)
+        XCTAssertTrue(
+            toolbar.colour.matches(Theme.toolbarBackground),
+            "\(caseName): the toolbar must follow the strip — found \(toolbar.colour)",
+            file: file, line: line
+        )
+        XCTAssertEqual(toolbar.height, Theme.toolbarHeight, accuracy: 0.5,
+                       "\(caseName): toolbar — nothing may add padding on top of a fixed height",
+                       file: file, line: line)
+
+        let status = try XCTUnwrap(bands.last, file: file, line: line)
+        XCTAssertTrue(status.colour.matches(Theme.toolbarBackground), file: file, line: line)
+        XCTAssertEqual(status.height, Theme.statusBarHeight, accuracy: 0.5,
+                       "\(caseName): status bar", file: file, line: line)
+    }
+
+    /// One run of flat colour down a column of the rendered frame.
+    private struct ChromeBand {
+        let colour: SampleRGB
+        /// Points, not pixels — the render is 2x. The flat run plus the one hairline every band
+        /// rules itself with (the toolbar and the strip along their bottom edge, the status bar
+        /// along its top), which is the height the eye reads.
+        let height: CGFloat
+    }
+
+    private func chromeBands(of caseName: String) throws -> [ChromeBand] {
+        let snapshot = try XCTUnwrap(
+            WorkspaceSnapshots.cases.first { $0.name == caseName },
+            "no snapshot case named \(caseName)"
+        )
+        let pixels = try SamplePixels(pngData: SnapshotRunner.renderPNG(snapshot))
+        let scale = SnapshotRunner.defaultScale
+
+        // Right of the sidebar and the breadcrumb, left of the toolbar's action buttons: a
+        // column that crosses every band and no glyph in any of them.
+        let x = Int((Theme.sidebarWidth + Theme.workspaceWidth) / 2 * scale)
+
+        // Collect flat runs, then keep only the ones thick enough to be a band. A hairline or an
+        // antialiased glyph edge is at most a point; the shortest real band is the 26 pt status
+        // bar, so `gutter` is a safe floor and needs no number of its own.
+        var runs: [(colour: SampleRGB, start: Int, end: Int)] = []
+        var start = 0
+        var colour = pixels.rgb(x: x, y: 0)
+        for y in 1..<pixels.height where pixels.rgb(x: x, y: y) != colour {
+            runs.append((colour, start, y))
+            start = y
+            colour = pixels.rgb(x: x, y: y)
+        }
+        runs.append((colour, start, pixels.height))
+
+        let floor = Int(Theme.gutter * scale)
+        return runs
+            .filter { $0.end - $0.start >= floor }
+            .map {
+                ChromeBand(
+                    colour: $0.colour,
+                    height: CGFloat($0.end - $0.start) / scale + Theme.hairline
+                )
+            }
+    }
+
     // MARK: - Snapshots
 
     func testEverySnapshotCaseRendersRealPixels() throws {
@@ -614,5 +715,88 @@ final class WorkspaceTests: XCTestCase {
             "an open workspace must follow the connection the user just opened"
         )
         XCTAssertTrue(harness.model.sidebar.isExpanded(connection: second.id))
+    }
+}
+
+// MARK: - Pixel sampling
+
+/// One pixel, in the same device-RGB space `SnapshotRunner` measures in.
+struct SampleRGB: Equatable, CustomStringConvertible {
+    let red: UInt8
+    let green: UInt8
+    let blue: UInt8
+
+    var description: String { String(format: "#%02X%02X%02X", red, green, blue) }
+
+    /// Device RGB and sRGB agree to within a count or two on this display path, and a fill can
+    /// pick up a rounding step on the way through `ImageRenderer`. A band's identity is never in
+    /// doubt at this tolerance — the chrome fills are 6 counts apart at their closest
+    /// (`#F7F6F5` toolbar against `#F1F0EE` tab strip).
+    func matches(_ colour: Color, tolerance: Int = 2) -> Bool {
+        guard let expected = SampleRGB(colour) else { return false }
+        return abs(Int(red) - Int(expected.red)) <= tolerance
+            && abs(Int(green) - Int(expected.green)) <= tolerance
+            && abs(Int(blue) - Int(expected.blue)) <= tolerance
+    }
+
+    init(red: UInt8, green: UInt8, blue: UInt8) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    init?(_ colour: Color) {
+        guard let srgb = NSColor(colour).usingColorSpace(.sRGB) else { return nil }
+        self.init(
+            red: UInt8((srgb.redComponent * 255).rounded()),
+            green: UInt8((srgb.greenComponent * 255).rounded()),
+            blue: UInt8((srgb.blueComponent * 255).rounded())
+        )
+    }
+}
+
+/// A decoded snapshot, redrawn into the same RGBA8 buffer `SnapshotRunner.inspect` uses so a
+/// sampled colour means the same thing in both places.
+struct SamplePixels {
+    let width: Int
+    let height: Int
+    private let bytes: [UInt8]
+
+    enum Failure: Error { case notDecodable, noContext }
+
+    init(pngData: Data) throws {
+        guard let source = CGImageSourceCreateWithData(pngData as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            throw Failure.notDecodable
+        }
+        width = image.width
+        height = image.height
+        bytes = try Self.redraw(image, width: width, height: height)
+    }
+
+    private static func redraw(_ image: CGImage, width: Int, height: Int) throws -> [UInt8] {
+        var buffer = [UInt8](repeating: 0, count: width * 4 * height)
+        try buffer.withUnsafeMutableBytes { raw -> Void in
+            guard let base = raw.baseAddress,
+                  let context = CGContext(
+                    data: base,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: width * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  ) else {
+                throw Failure.noContext
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return buffer
+    }
+
+    /// `y` counts down from the top of the image, the way the layout does.
+    func rgb(x: Int, y: Int) -> SampleRGB {
+        let offset = y * width * 4 + x * 4
+        return SampleRGB(red: bytes[offset], green: bytes[offset + 1], blue: bytes[offset + 2])
     }
 }

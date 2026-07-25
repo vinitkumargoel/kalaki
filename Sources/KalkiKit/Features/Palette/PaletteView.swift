@@ -80,7 +80,7 @@ struct PaletteCardView: View {
     // MARK: Search row
 
     private var searchRow: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             Image(systemName: "magnifyingglass")
                 .font(Theme.uiFixed(PaletteTheme.searchFontSize - 1))
                 .foregroundColor(Theme.textTertiary)
@@ -177,7 +177,7 @@ struct PaletteCardView: View {
     }
 
     private var emptyState: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             Text(model.query.isEmpty
                  ? "Connect to a server to search its collections."
                  : "No matches for “\(model.query)”.")
@@ -194,11 +194,11 @@ struct PaletteCardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, PaletteTheme.rowPaddingH + PaletteTheme.listPaddingH)
-        .padding(.vertical, Theme.spacing16)
+        .padding(.vertical, Theme.gutter)
     }
 
     private func inlineError(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.spacing6) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
             Image(systemName: MessageTone.error.symbol)
                 .font(Theme.uiFixed(10))
                 .foregroundColor(Theme.errorText)
@@ -263,7 +263,7 @@ struct PaletteRowView: View {
 
     var body: some View {
         Button(action: onActivate) {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Image(systemName: entry.symbol)
                     .font(Theme.uiFixed(PaletteTheme.rowFontSize - 1))
                     .foregroundColor(isSelected ? Theme.accent : Theme.textTertiary)
@@ -288,10 +288,10 @@ struct PaletteRowView: View {
                     PaletteBadgeView(badge: badge)
                 }
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 if isBusy {
-                    HStack(spacing: Theme.spacing6) {
+                    HStack(spacing: Theme.gapInline) {
                         if staticRendering {
                             Image(systemName: "arrow.triangle.2.circlepath")
                                 .font(Theme.uiFixed(10))

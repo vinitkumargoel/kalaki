@@ -15,6 +15,29 @@ enum ConnectionRowTokens {
     static var connectedLabel: Color { Theme.successText }
 }
 
+/// The fixed tracks that make a list of rows read as a table rather than as a stack of sentences
+/// (visual.html §1, "ragged badges" and "column jump").
+@MainActor
+enum ConnectionRowMetrics {
+
+    /// The trailing track that holds either the relative timestamp or the Edit / Open buttons.
+    ///
+    /// A *minimum* rather than a fixed width: it guarantees the timestamp and the buttons occupy
+    /// the same column, so selecting a row no longer shifts the layout under the cursor, while a
+    /// wider connecting or failure chip is still allowed to grow. Sized to the label column so the
+    /// manager and the editor are measured with the same ruler.
+    static var actionColumn: CGFloat { Theme.labelColumn }
+
+    /// Outer inset of the list. Added to the row's own ``Theme/gutterTight`` it makes
+    /// ``Theme/gutter``, so the row text starts on the same x as the toolbar and the footer while
+    /// the selection tint still stands slightly proud of it.
+    static var listInset: CGFloat { Theme.gutter - Theme.gutterTight }
+
+    /// The connect-failure popover. Wide enough for a wrapped driver message, narrow enough that it
+    /// still reads as a note about one row rather than a panel of its own.
+    static let failureDetailWidth: CGFloat = 320
+}
+
 // MARK: - Row
 
 /// One connection row from design 2c.
@@ -38,24 +61,24 @@ struct ConnectionRowView: View {
     private var showsActions: Bool { isSelected || isHovering || forceActions }
 
     var body: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             colorBar
             favoriteButton
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Theme.stepMicro) {
                 titleLine
                 MonoText(model.summary(for: profile), color: Theme.textSecondarySoft, size: 10.5)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minWidth: 0, alignment: .leading)
-
-            Spacer(minLength: Theme.spacing8)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
             trailing
+                .frame(minWidth: ConnectionRowMetrics.actionColumn, alignment: .trailing)
         }
-        .padding(.horizontal, Theme.spacing12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusRow, style: .continuous)
@@ -98,22 +121,31 @@ struct ConnectionRowView: View {
         .accessibilityLabel(profile.isFavorite ? "Favorite. Click to remove from favorites" : "Not a favorite. Click to add to favorites")
     }
 
+    /// Name and live status lead; the badges are pushed to the trailing edge of the text column.
+    ///
+    /// Badges used to trail the name, so their x depended on how long the connection was called and
+    /// they landed at three different places down a list of three rows. Pinned to the right they
+    /// form a column, which is the only reason a badge is scannable at all.
     private var titleLine: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: Theme.gapTight) {
             Text(profile.name)
                 .font(Theme.bodyStrong)
                 .foregroundColor(Theme.textPrimary)
                 .lineLimit(1)
 
-            if let badge = EnvBadge(rawEnvironment: profile.environment.rawValue) {
-                badge
-            }
+            statusIndicator
 
+            Spacer(minLength: Theme.gapInline)
+
+            // Environment badge last, so it is the one that lands on the outer edge: every row has
+            // one and only some are read-only, so it is the badge that actually forms the column.
             if profile.isReadOnly {
                 ReadOnlyBadge(expanded: true)
             }
 
-            statusIndicator
+            if let badge = EnvBadge(rawEnvironment: profile.environment.rawValue) {
+                badge
+            }
         }
     }
 
@@ -123,7 +155,7 @@ struct ConnectionRowView: View {
         case .idle, .failed:
             EmptyView()
         case .connected:
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapLabel) {
                 StatusDot(.connected, size: Theme.statusDotSizeSmall)
                 Text("connected")
                     .font(Theme.caption)
@@ -132,7 +164,7 @@ struct ConnectionRowView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Connected")
         case .connecting:
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapLabel) {
                 StatusDot(.connecting, size: Theme.statusDotSizeSmall)
                 Text("connecting…")
                     .font(Theme.caption)
@@ -141,7 +173,7 @@ struct ConnectionRowView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Connecting")
         case .reconnecting(let attempt):
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapLabel) {
                 StatusDot(.reconnecting, size: Theme.statusDotSizeSmall)
                 Text("reconnecting \(attempt)")
                     .font(Theme.caption)
@@ -172,7 +204,7 @@ struct ConnectionRowView: View {
     }
 
     private var connectingChip: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapTight) {
             // AppKit's ProgressView rasterises as a placeholder glyph in the snapshot pass, so the
             // shared pure-SwiftUI spinner is used instead.
             InlineSpinner(size: 12)
@@ -183,8 +215,8 @@ struct ConnectionRowView: View {
                 .buttonStyle(.kalkiQuiet)
                 .help("Stop connecting to \(profile.name)")
         }
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.vertical, Theme.spacing4)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.gapLabel)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                 .fill(Theme.tabStripBackground)
@@ -196,7 +228,7 @@ struct ConnectionRowView: View {
     }
 
     private func failureChip(headline: String, detail: String) -> some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapTight) {
             Text("✕ \(headline)")
                 .font(Theme.controlStrong)
                 .foregroundColor(Theme.errorText)
@@ -214,8 +246,8 @@ struct ConnectionRowView: View {
             .help("Dismiss this error")
             .accessibilityLabel("Dismiss this error")
         }
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.vertical, Theme.spacing4)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.gapLabel)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                 .fill(Theme.errorBackground)
@@ -225,7 +257,7 @@ struct ConnectionRowView: View {
                 .strokeBorder(Theme.errorBorder, lineWidth: Theme.hairline)
         )
         .popover(isPresented: $showsFailureDetail, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapInline) {
                 Text(headline)
                     .font(Theme.bodyStrong)
                     .foregroundColor(Theme.errorText)
@@ -239,15 +271,15 @@ struct ConnectionRowView: View {
                     model.open(profile)
                 }
             }
-            .padding(Theme.spacing14)
-            .frame(width: 320)
+            .padding(Theme.padCard)
+            .frame(width: ConnectionRowMetrics.failureDetailWidth)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Error. \(headline). \(detail)")
     }
 
     private var actions: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             SecondaryButton(
                 "Edit",
                 help: model.canEditConnection

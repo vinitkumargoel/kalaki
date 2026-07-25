@@ -26,7 +26,6 @@ struct DatabaseOverviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            StalenessNote(text: model.stalenessText) { model.refresh() }
             if let operation = model.operation {
                 OverviewOperationStrip(
                     operation: operation,
@@ -53,8 +52,14 @@ struct DatabaseOverviewView: View {
 
     // MARK: - Header (DBOV-1)
 
+    /// DBOV-1 plus the staleness stamp DBOV-2 used to give its own strip.
+    ///
+    /// The strip below this bar carried `Stats refreshed 4 min ago —` and a `refresh` link that
+    /// ran the same load as the ⟳ sitting a few points to the right of it. Folding the stamp in
+    /// beside that button keeps the information, drops the duplicate control, and returns 24 pt
+    /// of vertical space to the table (visual.html §5).
     private var header: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             Text(model.database)
                 .font(Theme.bodyStrong)
                 .foregroundColor(Theme.textPrimary)
@@ -63,15 +68,22 @@ struct DatabaseOverviewView: View {
             MonoText(model.summaryText, color: Theme.textSecondarySoft, size: 11)
                 .layoutPriority(1)
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
+
+            Text(model.stalenessText)
+                .font(Theme.footnote)
+                .foregroundColor(Theme.textTertiary)
+                .lineLimit(1)
+                .help("How old these numbers are. Use ⟳ to read them again.")
+                .accessibilityLabel("Statistics \(model.stalenessText)")
+
+            refreshControl
 
             AccentButton("＋ New Collection", command: .newCollection) {
                 model.sheet = .createCollection
             }
             .disabled(model.isReadOnly)
             .help(model.mutationHelp("Create a collection in \(model.database)"))
-
-            refreshControl
         }
         .padding(.horizontal, OverviewLayout.rowPadding)
         .frame(height: Theme.toolbarHeight)
@@ -167,11 +179,18 @@ struct DatabaseOverviewView: View {
         .background(Theme.contentBackgroundAlt)
     }
 
+    /// Header, rows, and a totals row that gives the table a bottom edge.
+    ///
+    /// Without the footer a six-row listing ended at row six and the remaining ~650 pt of the tab
+    /// was unstyled white with nothing to say whether that was the end of the data or the start of
+    /// a rendering fault. The footer is pinned below the scroll area, not appended to the rows, so
+    /// it closes the table whether the listing is short or scrolled (visual.html §5).
     private var table: some View {
         VStack(spacing: 0) {
             OverviewTableHeader(model: model)
             rows
                 .background(Theme.contentBackgroundAlt)
+            OverviewTableFooter(totals: model.totals)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

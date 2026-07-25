@@ -89,6 +89,7 @@ Scripts/test.sh                   # fast suites — ~50 s, the edit loop
 Scripts/test.sh heavy             # resilience drills + performance budgets — minutes
 Scripts/test.sh all               # both
 Scripts/test.sh DocumentsTests    # one suite
+Scripts/test.sh style             # the spacing-token audit — no server, no app build
 
 # 2. Self-tests — each feature end-to-end through its real view models, headless
 swift run Kalki --selftest all
@@ -175,7 +176,8 @@ Tests/KalkiKitTests/              XCTest: parsing, BSON conversion, query buildi
                                   persistence, error classification, read-only enforcement,
                                   performance and resilience suites
 
-Scripts/                          mongo-up.sh, seed.sh + seed.js, bundle.sh
+Scripts/                          mongo-up.sh, seed.sh + seed.js, bundle.sh, test.sh,
+                                  screenshots.sh, style-audit.sh
 design/                           the approved design document (pixel truth) + its runtime
 docs/screenshots/                 the fidelity screenshot set, produced by --snapshot
 PRD.md                            normative requirements and design tokens
@@ -188,6 +190,10 @@ tasks/                            the task decomposition used to build the app
   cancellable.
 - No colour or font literal outside `UI/Theme.swift`. Missing token → add it to `Theme` with the
   PRD §3.1 value.
+- No raw spacing step outside `UI/Theme.swift` either. A view asks for the *role* — `Theme.gutter`,
+  `Theme.padSheet`, `Theme.gapRow` — never a bare step, so padding stays consistent and a density
+  or theme change is a one-file edit. `Scripts/style-audit.sh` enforces this over `Features/`
+  (`Scripts/test.sh style` runs the same check); `--summary` prints what is left to migrate.
 - No force-unwraps, `try!` or `as!` outside `#Preview` blocks and tests.
 - No swallowed errors: every failure reaches a user-visible surface — banner, toast or inline note.
   Burnt orange `#8A3D10` is the error tone; red `#C92C1E` is reserved for destructive intent only.

@@ -48,9 +48,9 @@ struct SafetySettingsPane: View {
     private var impactGroup: some View {
         SettingsGroup(title: "Write impact") {
             SettingsBlock(separated: false) {
-                VStack(alignment: .leading, spacing: Theme.spacing10) {
+                VStack(alignment: .leading, spacing: Theme.gapRow) {
                     ForEach(Self.alwaysOn, id: \.self) { line in
-                        HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(Theme.control)
                                 .foregroundColor(Theme.successText)
@@ -143,7 +143,7 @@ struct SafetySettingsPane: View {
             }
 
             SettingsBlock {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text(statusText)
                         .font(Theme.caption)
                         .foregroundColor(Theme.textTertiary)
@@ -156,7 +156,7 @@ struct SafetySettingsPane: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    HStack(spacing: Theme.spacing8) {
+                    HStack(spacing: Theme.gapInline) {
                         SecondaryButton(
                             "Reveal in Finder",
                             help: status.exists
@@ -176,7 +176,7 @@ struct SafetySettingsPane: View {
             }
 
             SettingsBlock {
-                VStack(alignment: .leading, spacing: Theme.spacing10) {
+                VStack(alignment: .leading, spacing: Theme.gapRow) {
                     Text("What a line contains")
                         .font(Theme.controlStrong)
                         .foregroundColor(Theme.textPrimarySoft)
@@ -188,7 +188,7 @@ struct SafetySettingsPane: View {
                     Text("What a line never contains")
                         .font(Theme.controlStrong)
                         .foregroundColor(Theme.textPrimarySoft)
-                        .padding(.top, Theme.spacing4)
+                        .padding(.top, Theme.step1)
 
                     ForEach(Self.notRecorded, id: \.self) { line in
                         statement(line, symbol: "xmark.circle.fill", color: Theme.errorText)
@@ -204,7 +204,7 @@ struct SafetySettingsPane: View {
     }
 
     private func statement(_ text: String, symbol: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
             Image(systemName: symbol)
                 .font(Theme.control)
                 .foregroundColor(color)

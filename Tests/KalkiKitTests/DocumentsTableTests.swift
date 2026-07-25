@@ -6,7 +6,7 @@ import XCTest
 
 // MARK: - Column ordering (VIEW-2 / CTX-6)
 
-final class TableColumnLayoutTests: XCTestCase {
+final class DocumentsTableColumnLayoutTests: XCTestCase {
 
     private func columns(_ fields: [String]) -> [DocumentColumn] {
         fields.map { DocumentColumn(field: $0, typeHint: $0 == "_id" ? "oid" : "str") }
@@ -58,6 +58,8 @@ final class TableColumnLayoutTests: XCTestCase {
         )
     }
 
+    /// The per-type table is now only the fallback for a column nothing has been measured for
+    /// yet — the first frame after a tab opens. It is still pinned, because that frame is real.
     func testDefaultWidthsAreTheDesignsColumnSizes() {
         XCTAssertEqual(TableColumnWidths.standardWidth(for: DocumentColumn(field: "_id", typeHint: "oid")), 150)
         XCTAssertEqual(TableColumnWidths.standardWidth(for: DocumentColumn(field: "status", typeHint: "str")), 96)
@@ -89,9 +91,324 @@ final class TableColumnLayoutTests: XCTestCase {
     }
 }
 
+// MARK: - Content-aware column widths (visual.html §3.1)
+
+/// The percentile arithmetic, on its own, against the cases that break naive implementations.
+final class DocumentsTableSizerPercentileTests: XCTestCase {
+
+    func testTheNearestRankIndexLeavesExactlyFivePercentOverflowing() {
+        // 200 samples, p95 → index 189, the 190th smallest: ten values may overflow, no more.
+        XCTAssertEqual(TableColumnSizer.percentileIndex(count: 200, percentile: 0.95), 189)
+        XCTAssertEqual(TableColumnSizer.percentileIndex(count: 100, percentile: 0.95), 94)
+        XCTAssertEqual(TableColumnSizer.percentileIndex(count: 20, percentile: 0.95), 18)
+    }
+
+    func testSmallSamplesDegenerateToTheMaximum() {
+        // Below n = 20 the 95th percentile *is* the last element: discarding a value out of five
+        // is not a percentile, it is throwing away 20 % of the evidence.
+        for count in 1 ... 19 {
+            XCTAssertEqual(
+                TableColumnSizer.percentileIndex(count: count, percentile: 0.95),
+                count - 1,
+                "n = \(count)"
+            )
+        }
+    }
+
+    func testAnEmptySampleCannotProduceANegativeIndex() {
+        XCTAssertEqual(TableColumnSizer.percentileIndex(count: 0, percentile: 0.95), 0)
+        XCTAssertEqual(TableColumnSizer.percentile(of: [], 0.95), 0)
+        XCTAssertEqual(TableColumnSizer.percentile(ofSorted: [], 0.95), 0)
+    }
+
+    func testThePercentileReadsTheSortedValueNotThePosition() {
+        let sample: [CGFloat] = (1 ... 100).map { CGFloat($0) }.shuffled()
+        XCTAssertEqual(TableColumnSizer.percentile(of: sample, 0.95), 95)
+        XCTAssertEqual(TableColumnSizer.percentile(of: sample, 0.5), 50)
+        XCTAssertEqual(TableColumnSizer.percentile(of: sample, 1.0), 100)
+    }
+
+    func testTheIndexNeverRunsOffTheEnd() {
+        XCTAssertEqual(TableColumnSizer.percentileIndex(count: 7, percentile: 1.0), 6)
+        XCTAssertEqual(TableColumnSizer.percentileIndex(count: 7, percentile: 2.0), 6)
+        XCTAssertEqual(TableColumnSizer.percentileIndex(count: 7, percentile: 0), 0)
+    }
+}
+
+/// The width rule against the adversarial column shapes.
+final class DocumentsTableSizerWidthTests: XCTestCase {
+
+    private let header: CGFloat = 100
+
+    func testAColumnWithSlackNeverTruncates() {
+        // 200 values of 150 pt in a column whose clamp allows 320: the column takes 150, not the
+        // 96 pt type default that produced `"ful…lled"`.
+        let width = TableColumnSizer.width(header: 60, cells: Array(repeating: 150, count: 200))
+        XCTAssertEqual(width, 150)
+    }
+
+    func testOneFiveThousandCharacterValueDoesNotDecideTheColumn() {
+        // 199 short values and one enormous one. Under `max` the column would be pinned at the
+        // 320 pt clamp and push everything after it off screen; under p95 the outlier is the one
+        // that truncates.
+        var cells = Array(repeating: CGFloat(120), count: 199)
+        cells.append(33_000)
+        let width = TableColumnSizer.width(header: header, cells: cells.shuffled())
+        XCTAssertEqual(width, 120)
+    }
+
+    func testTenOutliersInTwoHundredAreStillInsideTheBudget() {
+        // Exactly 5 % may overflow, so ten wide values out of 200 must not move the column…
+        var cells = Array(repeating: CGFloat(120), count: 190)
+        cells.append(contentsOf: Array(repeating: CGFloat(300), count: 10))
+        XCTAssertEqual(TableColumnSizer.width(header: header, cells: cells.shuffled()), 120)
+
+        // …but eleven do: at that point they are no longer the tail of the distribution.
+        var eleven = Array(repeating: CGFloat(120), count: 189)
+        eleven.append(contentsOf: Array(repeating: CGFloat(300), count: 11))
+        XCTAssertEqual(TableColumnSizer.width(header: header, cells: eleven.shuffled()), 300)
+    }
+
+    func testTwoHundredIdenticalValuesGiveExactlyThatWidth() {
+        XCTAssertEqual(TableColumnSizer.width(header: 60, cells: Array(repeating: 137.2, count: 200)), 138)
+    }
+
+    func testAnAllEmptyColumnFallsBackToItsHeaderAndThenToTheFloor() {
+        // Every cell empty (only the trailing gap): the header decides…
+        XCTAssertEqual(TableColumnSizer.width(header: 210, cells: Array(repeating: 10, count: 200)), 210)
+        // …and a short header cannot make a column narrower than the floor.
+        XCTAssertEqual(TableColumnSizer.width(header: 34, cells: Array(repeating: 10, count: 200)), TableColumnSizer.minimumWidth)
+    }
+
+    func testAColumnOfNullsIsSizedByTheWordNullNotByTheType() {
+        // "null" plus the trailing gap is far under the floor, so the column is the floor — not
+        // the 90 pt the `null` type default used to hand out.
+        let nullWidth = TableColumnSizer.width(header: 62, cells: Array(repeating: 38, count: 40))
+        XCTAssertEqual(nullWidth, TableColumnSizer.minimumWidth)
+    }
+
+    func testAColumnWithNoSamplesAtAllIsSizedByItsHeader() {
+        XCTAssertEqual(TableColumnSizer.width(header: 190, cells: []), 190)
+        XCTAssertEqual(TableColumnSizer.width(header: 12, cells: []), TableColumnSizer.minimumWidth)
+    }
+
+    func testTheClampIsTheOnlyPlaceAColumnIsAllowedToTruncate() {
+        XCTAssertEqual(TableColumnSizer.width(header: 60, cells: [5_000]), TableColumnSizer.maximumWidth)
+        XCTAssertEqual(TableColumnSizer.width(header: 5_000, cells: [10]), TableColumnSizer.maximumWidth)
+        XCTAssertEqual(TableColumnSizer.clamp(80), 80)
+        XCTAssertEqual(TableColumnSizer.clamp(320), 320)
+        XCTAssertEqual(TableColumnSizer.clamp(120.1), 121, "a fractional advance rounds up, never down")
+    }
+
+    func testTheHeaderIsAFloorNotAnAverage() {
+        XCTAssertEqual(TableColumnSizer.width(header: 200, cells: [90, 90, 90]), 200)
+        XCTAssertEqual(TableColumnSizer.width(header: 90, cells: [200, 200, 200]), 200)
+    }
+}
+
+/// Sampling limits and the wide-character allowance.
+final class DocumentsTableSizerSamplingTests: XCTestCase {
+
+    func testTheSampleStopsAtTwoHundredRows() {
+        XCTAssertEqual(TableColumnSizer.sampleRowCount(rows: 1_000_000, columns: 8), 200)
+        XCTAssertEqual(TableColumnSizer.sampleRowCount(rows: 12, columns: 8), 12)
+        XCTAssertEqual(TableColumnSizer.sampleRowCount(rows: 0, columns: 8), 0)
+        XCTAssertEqual(TableColumnSizer.sampleRowCount(rows: 12, columns: 0), 0)
+    }
+
+    func testAVeryWideDocumentShedsRowsRatherThanBlocking() {
+        // 200 × 200 is exactly the ceiling; 2 000 columns sheds rows to stay under it.
+        XCTAssertEqual(TableColumnSizer.sampleRowCount(rows: 500, columns: 200), 200)
+        XCTAssertEqual(TableColumnSizer.sampleRowCount(rows: 500, columns: 2_000), 20)
+        XCTAssertGreaterThanOrEqual(TableColumnSizer.sampleRowCount(rows: 500, columns: 100_000), 1)
+    }
+
+    func testOnlyTheExpensiveShapesLeaveTheMainThread() {
+        // Design 1a's orders page — 12 rows, 9 columns — is measured inline, which is what makes
+        // the snapshots deterministic.
+        XCTAssertTrue(TableColumnSizer.fitsSynchronousBudget(rows: 12, columns: 9))
+        XCTAssertTrue(TableColumnSizer.fitsSynchronousBudget(rows: 50, columns: 12))
+        XCTAssertTrue(TableColumnSizer.fitsSynchronousBudget(rows: 1, columns: 200))
+        XCTAssertFalse(TableColumnSizer.fitsSynchronousBudget(rows: 200, columns: 200))
+        XCTAssertFalse(TableColumnSizer.fitsSynchronousBudget(rows: 200, columns: 20))
+    }
+
+    func testEastAsianGlyphsCountAsTwoCells() {
+        XCTAssertEqual(TableColumnSizer.displayColumns(of: "fulfilled"), 9)
+        XCTAssertEqual(TableColumnSizer.displayColumns(of: ""), 0)
+        XCTAssertEqual(TableColumnSizer.displayColumns(of: "A. Sørensen"), 11, "Latin-1 stays single width")
+        XCTAssertEqual(TableColumnSizer.displayColumns(of: "東京都"), 6)
+        XCTAssertEqual(TableColumnSizer.displayColumns(of: "東京 tokyo"), 10)
+        XCTAssertEqual(TableColumnSizer.displayColumns(of: "한국어"), 6)
+    }
+}
+
+/// The whole pass, over documents.
+final class DocumentsTableSizerPassTests: XCTestCase {
+
+    /// One point per character, no chip, so the arithmetic in the assertions is legible.
+    private func ruler(headers: [String: CGFloat]) -> TableTextRuler {
+        TableTextRuler(advance: 1, chipWidth: 0, headerWidths: headers)
+    }
+
+    private func columns(_ pairs: [(String, String)]) -> [DocumentColumn] {
+        pairs.map { DocumentColumn(field: $0.0, typeHint: $0.1) }
+    }
+
+    func testEachColumnIsSizedByItsOwnContent() throws {
+        // A ten-point advance, so the two columns separate above the 80 pt floor and the
+        // arithmetic stays legible: `"fulfilled"` is 11 characters with its quotes.
+        let documents: [BSONDocument] = (0 ..< 40).map { index in
+            ["status": "fulfilled", "paid": index.isMultiple(of: 2)]
+        }
+        let widths = try XCTUnwrap(
+            TableColumnSizer.widths(
+                documents: documents,
+                columns: columns([("status", "str"), ("paid", "bool")]),
+                settings: DisplaySettings(),
+                ruler: TableTextRuler(advance: 10, chipWidth: 0, headerWidths: ["status": 70, "paid": 60])
+            )
+        )
+        XCTAssertEqual(widths["status"], 110 + TableMetrics.cellTrailingPadding)
+        XCTAssertEqual(
+            widths["paid"],
+            TableColumnSizer.minimumWidth,
+            "`true` / `false` is 50 pt of glyphs — a boolean column is the floor, not 96 pt of nothing"
+        )
+        XCTAssertEqual(widths.count, 2)
+    }
+
+    func testALongColumnIsSizedByItsContentAndAShortOneIsNot() throws {
+        let long = String(repeating: "x", count: 150)
+        let documents: [BSONDocument] = (0 ..< 40).map { _ in ["note": long, "n": Int32(7)] }
+        let widths = try XCTUnwrap(
+            TableColumnSizer.widths(
+                documents: documents,
+                columns: columns([("note", "str"), ("n", "int")]),
+                settings: DisplaySettings(),
+                ruler: ruler(headers: ["note": 60, "n": 60])
+            )
+        )
+        // 150 characters plus the two quotes at one point each, plus the trailing gap.
+        XCTAssertEqual(widths["note"], 152 + TableMetrics.cellTrailingPadding)
+        XCTAssertEqual(widths["n"], TableColumnSizer.minimumWidth)
+    }
+
+    func testAValueTooLongForAnyColumnStopsAtTheClamp() throws {
+        let documents: [BSONDocument] = (0 ..< 40).map { _ in ["note": String(repeating: "x", count: 5_000)] }
+        let widths = try XCTUnwrap(
+            TableColumnSizer.widths(
+                documents: documents,
+                columns: columns([("note", "str")]),
+                settings: DisplaySettings(),
+                ruler: TableTextRuler(advance: 7, chipWidth: 0, headerWidths: ["note": 60])
+            )
+        )
+        XCTAssertEqual(widths["note"], TableColumnSizer.maximumWidth)
+    }
+
+    func testRowsMissingTheFieldDoNotDragASparseColumnToNothing() throws {
+        // 190 rows without `note` and 10 with a long one. Counting the absent cells as
+        // zero-width samples would put p95 at zero and truncate every value the column has.
+        var documents: [BSONDocument] = (0 ..< 190).map { _ in ["status": "ok"] }
+        documents.append(contentsOf: (0 ..< 10).map { _ in
+            ["status": "ok", "note": String(repeating: "y", count: 120)] as BSONDocument
+        })
+        let widths = try XCTUnwrap(
+            TableColumnSizer.widths(
+                documents: documents,
+                columns: columns([("status", "str"), ("note", "str")]),
+                settings: DisplaySettings(),
+                ruler: ruler(headers: ["status": 60, "note": 60])
+            )
+        )
+        XCTAssertEqual(
+            widths["note"],
+            122 + TableMetrics.cellTrailingPadding,
+            "the ten rows that carry the field are what sizes it"
+        )
+    }
+
+    func testCancellationDiscardsThePassRatherThanReturningHalfOfIt() {
+        let documents: [BSONDocument] = (0 ..< 50).map { _ in ["a": "value"] }
+        let widths = TableColumnSizer.widths(
+            documents: documents,
+            columns: columns([("a", "str")]),
+            settings: DisplaySettings(),
+            ruler: ruler(headers: ["a": 60]),
+            isCancelled: { true }
+        )
+        XCTAssertNil(widths, "a cancelled pass must not be applied to the grid that replaced it")
+    }
+
+    func testAnEmptyColumnSetIsNotAnError() throws {
+        let widths = try XCTUnwrap(
+            TableColumnSizer.widths(
+                documents: [["a": 1]],
+                columns: [],
+                settings: DisplaySettings(),
+                ruler: .zero
+            )
+        )
+        XCTAssertTrue(widths.isEmpty)
+    }
+
+    func testAnEmptyPageStillSizesEveryColumnByItsHeader() throws {
+        let widths = try XCTUnwrap(
+            TableColumnSizer.widths(
+                documents: [],
+                columns: columns([("status", "str")]),
+                settings: DisplaySettings(),
+                ruler: ruler(headers: ["status": 145])
+            )
+        )
+        XCTAssertEqual(widths["status"], 145)
+    }
+
+    func testTheSubDocumentChipIsPaidForInTheWidth() throws {
+        let documents: [BSONDocument] = (0 ..< 10).map { _ in
+            ["customer": ["name": "A. Sørensen"] as BSONDocument]
+        }
+        let withChip = try XCTUnwrap(
+            TableColumnSizer.widths(
+                documents: documents,
+                columns: columns([("customer", "{ }")]),
+                settings: DisplaySettings(),
+                ruler: TableTextRuler(advance: 1, chipWidth: 200, headerWidths: ["customer": 60])
+            )
+        )
+        XCTAssertEqual(
+            withChip["customer"],
+            200 + 11 + TableMetrics.cellTrailingPadding,
+            "the `{…}` chip is part of what the cell has to fit"
+        )
+    }
+
+    func testAMillionRowPageOnlyEverLooksAtTwoHundredOfThem() throws {
+        // The guarantee that keeps a 1.2 M-document collection scrollable: the pass is bounded by
+        // the sample, not by the page. The last row is deliberately enormous and must be ignored.
+        var documents: [BSONDocument] = (0 ..< 5_000).map { _ in ["a": "short"] }
+        documents[4_999] = ["a": String(repeating: "z", count: 4_000)]
+
+        let start = Date()
+        let widths = try XCTUnwrap(
+            TableColumnSizer.widths(
+                documents: documents,
+                columns: columns([("a", "str")]),
+                settings: DisplaySettings(),
+                ruler: ruler(headers: ["a": 60])
+            )
+        )
+        let elapsedMS = Date().timeIntervalSince(start) * 1_000
+
+        XCTAssertEqual(widths["a"], TableColumnSizer.minimumWidth, "row 5 000 was never sampled")
+        XCTAssertLessThan(elapsedMS, 100, "the pass took \(elapsedMS) ms — it must be bounded by the sample")
+    }
+}
+
 // MARK: - Geometry (VIEW-6 horizontal virtualisation)
 
-final class TableGeometryTests: XCTestCase {
+final class DocumentsTableGeometryTests: XCTestCase {
 
     private func geometry(columnCount: Int, width: CGFloat = 100, viewport: CGFloat = 500) -> TableGeometry {
         let columns = (0 ..< columnCount).map { DocumentColumn(field: "f\($0)", typeHint: "str") }
@@ -151,7 +468,7 @@ final class TableGeometryTests: XCTestCase {
 
 // MARK: - Cell rendering (VIEW-2 / VIEW-6)
 
-final class TableCellFormatterTests: XCTestCase {
+final class DocumentsTableCellFormatterTests: XCTestCase {
 
     private let settings = DisplaySettings()
 
@@ -263,9 +580,300 @@ final class TableCellFormatterTests: XCTestCase {
     }
 }
 
+// MARK: - Truncation, dates and sub-document previews (visual.html §3.1)
+
+final class DocumentsTableCellPresentationTests: XCTestCase {
+
+    private let settings = DisplaySettings()
+
+    // MARK: Truncation mode
+
+    func testOnlyObjectIdsMiddleTruncate() throws {
+        let objectId = try XCTUnwrap(ObjectId("68a1f0c2000000003b9e4d1a"))
+        XCTAssertEqual(
+            TableCellFormatter.render(objectId, settings: settings).truncation,
+            .middle,
+            "the leading bytes are a timestamp and the trailing bytes a counter — both carry meaning"
+        )
+
+        for value in ["fulfilled" as Primitive, Int32(42), 3.5, true, Null(), Date()] {
+            XCTAssertEqual(
+                TableCellFormatter.render(value, settings: settings).truncation,
+                .tail,
+                "\(type(of: value)) reads left to right"
+            )
+        }
+        XCTAssertEqual(TableCellFormatter.render(BSONDocument.array([1, 2]), settings: settings).truncation, .tail)
+        XCTAssertEqual(TableCellFormatter.render(["a": 1] as BSONDocument, settings: settings).truncation, .tail)
+        XCTAssertEqual(TableCellRender.empty.truncation, .tail)
+    }
+
+    func testAnObjectIdKeepsBothEndsWhicheverStyleIsSet() throws {
+        var full = DisplaySettings()
+        full.objectIdStyle = .full
+        let objectId = try XCTUnwrap(ObjectId("68a1f0c2000000003b9e4d1a"))
+        XCTAssertEqual(TableCellFormatter.render(objectId, settings: full).truncation, .middle)
+        XCTAssertEqual(TableCellFormatter.render(objectId, settings: full).text, objectId.hexString)
+    }
+
+    // MARK: Dates
+
+    func testTheGridDrawsTheMinuteAndTheTooltipKeepsTheInstant() throws {
+        let date = try XCTUnwrap(KalkiFormatters.parseISO8601("2026-07-18T12:11:47Z"))
+        let render = TableCellFormatter.render(date, settings: settings)
+
+        XCTAssertEqual(render.text, "2026-07-18 12:11Z", "visual.html §3.1's own example")
+        XCTAssertEqual(render.token, .date)
+        XCTAssertFalse(render.text.contains("T"), "no ISO separator in a table cell")
+        XCTAssertTrue(render.tooltip.hasPrefix("2026-07-18T12:11:47"), render.tooltip)
+        XCTAssertGreaterThan(render.tooltip.count, render.text.count, "the full value survives in the tooltip")
+    }
+
+    func testTheCompactDateIsFixedWidthAcrossTheYear() throws {
+        // Every date in a column is exactly 17 cells wide, which is what lets `placedAt` be sized
+        // once and never truncate — the ISO string it replaced was 24 and middle-truncated.
+        for iso in [
+            "2026-01-01T00:00:00Z",
+            "2026-12-31T23:59:59.999Z",
+            "1970-01-01T00:00:00Z",
+            "2999-06-05T09:07:00Z",
+        ] {
+            let date = try XCTUnwrap(KalkiFormatters.parseISO8601(iso))
+            let text = TableCellFormatter.gridDateText(date, settings: settings)
+            XCTAssertEqual(text.count, 17, text)
+            XCTAssertTrue(text.hasSuffix("Z"), text)
+        }
+    }
+
+    func testMidnightAndNoonAreNotAmbiguous() throws {
+        let midnight = try XCTUnwrap(KalkiFormatters.parseISO8601("2026-07-18T00:00:00Z"))
+        let noon = try XCTUnwrap(KalkiFormatters.parseISO8601("2026-07-18T12:00:00Z"))
+        XCTAssertEqual(TableCellFormatter.gridDateText(midnight, settings: settings), "2026-07-18 00:00Z")
+        XCTAssertEqual(TableCellFormatter.gridDateText(noon, settings: settings), "2026-07-18 12:00Z")
+    }
+
+    func testTheOtherTwoDateStylesAreLeftAlone() throws {
+        let date = try XCTUnwrap(KalkiFormatters.parseISO8601("2026-07-18T12:11:47Z"))
+
+        var local = DisplaySettings()
+        local.dateStyle = .local
+        let localText = TableCellFormatter.gridDateText(date, settings: local)
+        XCTAssertEqual(localText.count, 16, "the same shape, minus the Z it would not have earned")
+        XCTAssertFalse(localText.hasSuffix("Z"), "a local time must not claim to be UTC — \(localText)")
+
+        var relative = DisplaySettings()
+        relative.dateStyle = .relative
+        let relativeText = TableCellFormatter.gridDateText(date, settings: relative)
+        XCTAssertFalse(relativeText.isEmpty)
+        XCTAssertFalse(relativeText.contains("2026-"), "relative stays relative — \(relativeText)")
+    }
+
+    func testTheCompactFormatterIsNotLocaleDependent() throws {
+        // A `DateFormatter` without an explicit POSIX locale renders `2026-07-18` as
+        // `18/07/2026` for half the planet, and the column would be sized for the wrong shape.
+        XCTAssertEqual(TableDateFormatters.compactUTC.locale.identifier, "en_US_POSIX")
+        XCTAssertEqual(TableDateFormatters.compactUTC.timeZone.secondsFromGMT(), 0)
+        XCTAssertEqual(TableDateFormatters.compactLocal.locale.identifier, "en_US_POSIX")
+    }
+
+    // MARK: Sub-document previews
+
+    func testAnIdentifyingKeyBeatsWhateverCameFirst() {
+        let customer: BSONDocument = ["seq": Int32(0), "name": "A. Sørensen", "tier": "gold"]
+        let render = TableCellFormatter.render(customer, settings: settings)
+        XCTAssertEqual(render.kind, .document(fieldCount: 3))
+        XCTAssertEqual(render.text, "A. Sørensen", "not `0` — this is the bug §3.1 names")
+    }
+
+    func testALeadingNumberNeverStandsInForAName() {
+        // The shape that produced `{…} 0` and `{…} 1`: a counter first, the name after it.
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["index": Int32(0), "label": "Warehouse A"], settings: settings),
+            "Warehouse A"
+        )
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["qty": Int32(1), "sku": "SKU-1000"], settings: settings),
+            "SKU-1000"
+        )
+    }
+
+    func testAStringWinsWhenThereIsNoRecognisedKey() {
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["count": Int32(4), "city": "Kyoto"], settings: settings),
+            "Kyoto",
+            "prose identifies, numbers do not"
+        )
+    }
+
+    func testAnEmptyStringIsNotAnIdentifier() {
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["blank": "", "city": "Oslo"], settings: settings),
+            "Oslo"
+        )
+    }
+
+    func testANumbersOnlyDocumentCarriesTheKeyWithTheNumber() {
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["lat": 59.91, "lon": 10.75], settings: settings),
+            "lat 59.91",
+            "a naked `59.91` says nothing about what it measures"
+        )
+    }
+
+    func testAnArrayShapedDocumentShowsAValueNotAnIndex() {
+        // Legal BSON, and exactly what `{…} 0` looked like: keys that are only positions.
+        let indexed: BSONDocument = ["0": "alpha", "1": "beta"]
+        XCTAssertEqual(TableCellFormatter.documentPreview(indexed, settings: settings), "alpha")
+
+        let numeric: BSONDocument = ["0": Int32(7), "1": Int32(8)]
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(numeric, settings: settings),
+            "7",
+            "a positional key is never used as a label — `0 7` is worse than `7`"
+        )
+    }
+
+    func testADocumentWithNothingScalarStillNamesItsFields() {
+        let nested: BSONDocument = ["geo": ["lat": 1] as BSONDocument, "meta": ["a": 1] as BSONDocument]
+        XCTAssertEqual(TableCellFormatter.documentPreview(nested, settings: settings), "geo, meta")
+        XCTAssertEqual(TableCellFormatter.documentPreview([:], settings: settings), "")
+    }
+
+    func testTheBestIdentifyingKeyWinsWhereverItSitsInTheDocument() {
+        // The `$lookup` / denormalised shape: `_id` leads, as it does in almost every stored
+        // sub-document. Document order would preview a raw ObjectId; preference order previews
+        // the name, which is what the column is read for.
+        let customer: BSONDocument = [
+            "_id": ObjectId("68a1f0c2000000003b9e4d1a") ?? ObjectId(),
+            "name": "A. Sørensen",
+            "tier": "gold",
+        ]
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(customer, settings: settings),
+            "A. Sørensen",
+            "`name` outranks `_id` whichever of the two the document happens to carry first"
+        )
+    }
+
+    func testIdentifyingKeysAreRankedNotFirstComeFirstServed() {
+        // Every pair below is stored worst-first, so a document-order match would return the
+        // left-hand value each time.
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["code": "X-1", "title": "Chief"], settings: settings),
+            "Chief"
+        )
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["email": "a@b.c", "fullName": "Ada L."], settings: settings),
+            "Ada L."
+        )
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["id": Int32(9), "sku": "SKU-1000"], settings: settings),
+            "SKU-1000"
+        )
+    }
+
+    func testTheTopRankedKeyStillWinsWhenItComesLast() {
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["label": "L", "email": "a@b.c", "name": "Ada"], settings: settings),
+            "Ada",
+            "nothing outranks `name`, so its position in the document cannot matter"
+        )
+    }
+
+    func testTheIdentifyingKeyMatchIsCaseInsensitive() {
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["n": Int32(2), "displayName": "Rita"], settings: settings),
+            "Rita"
+        )
+        XCTAssertEqual(
+            TableCellFormatter.documentPreview(["n": Int32(2), "TITLE": "Chief"], settings: settings),
+            "Chief"
+        )
+    }
+}
+
+// MARK: - Grid footer (visual.html §3)
+
+final class DocumentsTableFooterMathTests: XCTestCase {
+
+    func testRowCountsReadAsEnglish() {
+        XCTAssertEqual(TableFooterMath.rowCountText(0), "No rows")
+        XCTAssertEqual(TableFooterMath.rowCountText(1), "1 row shown")
+        XCTAssertEqual(TableFooterMath.rowCountText(5), "5 rows shown")
+        XCTAssertTrue(TableFooterMath.rowCountText(1_248).contains("248"), TableFooterMath.rowCountText(1_248))
+    }
+
+    func testThePagePositionCountsFromOne() {
+        XCTAssertEqual(TableFooterMath.positionText(skip: 0, limit: 50, rowsOnPage: 12, hasMore: false), "end of page 1")
+        XCTAssertEqual(
+            TableFooterMath.positionText(skip: 0, limit: 50, rowsOnPage: 50, hasMore: true),
+            "page 1 · more available"
+        )
+        XCTAssertEqual(TableFooterMath.positionText(skip: 100, limit: 50, rowsOnPage: 50, hasMore: false), "end of page 3")
+        XCTAssertEqual(TableFooterMath.positionText(skip: 0, limit: 50, rowsOnPage: 0, hasMore: false), "no rows on this page")
+    }
+
+    func testAZeroLimitCannotDivideByZero() {
+        XCTAssertEqual(TableFooterMath.positionText(skip: 0, limit: 0, rowsOnPage: 3, hasMore: false), "end of page 1")
+    }
+
+    func testMoneyIsSummedInBaseTenNotInBinary() throws {
+        // Design 1a's own five rows. Summed as `Double` this is 1896.3400000000001.
+        let values = ["249.90", "1180.00", "64.05", "312.40", "89.99"]
+        let documents: [BSONDocument] = try values.map { ["total": try BSONBridge.makeDecimal128($0)] }
+        let (total, count) = TableFooterMath.sum(documents, field: "total")
+        XCTAssertEqual(count, 5)
+        XCTAssertEqual(total, Decimal(string: "1896.34"))
+        XCTAssertEqual(TableFooterMath.format(total), "1,896.34")
+    }
+
+    func testWholeNumbersDoNotGrowDecimals() {
+        let documents: [BSONDocument] = [["n": Int32(3)], ["n": Int32(12)], ["n": 22]]
+        let (total, count) = TableFooterMath.sum(documents, field: "n")
+        XCTAssertEqual(count, 3)
+        XCTAssertEqual(TableFooterMath.format(total), "37")
+    }
+
+    func testTextNumbersAndOtherTypesAreNeverCoerced() {
+        XCTAssertNil(TableFooterMath.numericValue("12"), "a string column is not a numeric column")
+        XCTAssertNil(TableFooterMath.numericValue(true))
+        XCTAssertNil(TableFooterMath.numericValue(Null()))
+        XCTAssertNil(TableFooterMath.numericValue(nil))
+        XCTAssertNil(TableFooterMath.numericValue(Date()))
+        XCTAssertNil(TableFooterMath.numericValue(Double.nan))
+        XCTAssertNil(TableFooterMath.numericValue(Double.infinity))
+        XCTAssertEqual(TableFooterMath.numericValue(Int32(-4)), Decimal(-4))
+    }
+
+    func testASparseColumnReportsHowManyRowsItActuallySaw() {
+        let documents: [BSONDocument] = [["total": 10.0], ["other": 1], ["total": 5.0]]
+        let aggregate = TableFooterMath.aggregate(documents, field: "total")
+        XCTAssertEqual(aggregate?.sampleCount, 2)
+        XCTAssertEqual(aggregate?.rowCount, 3)
+        XCTAssertEqual(aggregate?.isComplete, false)
+        XCTAssertEqual(aggregate?.text, "15")
+    }
+
+    func testAColumnWithNoNumbersGetsNoTotalRatherThanAZero() {
+        let documents: [BSONDocument] = [["total": Null()], ["total": Null()]]
+        XCTAssertNil(
+            TableFooterMath.aggregate(documents, field: "total"),
+            "a footer that prints `sum total 0` for a column of nulls is lying"
+        )
+        XCTAssertNil(TableFooterMath.aggregate([], field: "total"))
+    }
+
+    func testNegativeAndMixedWidthIntegersAllAddUp() {
+        let documents: [BSONDocument] = [["n": Int32(-5)], ["n": 10], ["n": -2.5]]
+        let (total, count) = TableFooterMath.sum(documents, field: "n")
+        XCTAssertEqual(count, 3)
+        XCTAssertEqual(TableFooterMath.format(total), "2.5")
+    }
+}
+
 // MARK: - Field paths (CTX-5)
 
-final class TableFieldPathTests: XCTestCase {
+final class DocumentsTableFieldPathTests: XCTestCase {
 
     func testPlainFieldsUseDotNotation() {
         XCTAssertEqual(TableFieldPath.path(for: ["customer", "address", "city"]), "customer.address.city")
@@ -286,7 +894,7 @@ final class TableFieldPathTests: XCTestCase {
 
 // MARK: - Layout persistence (CTX-6)
 
-final class TableLayoutStoreTests: XCTestCase {
+final class DocumentsTableLayoutStoreTests: XCTestCase {
 
     private var suiteName = ""
     private var defaults = UserDefaults.standard
@@ -508,5 +1116,85 @@ final class DocumentsTableHarnessTests: XCTestCase {
         for testCase in DocumentsTableSelfTests.cases {
             XCTAssertEqual(testCase.area, "table")
         }
+    }
+}
+
+// MARK: - Background sizing cancellation
+
+/// `Task.detached` — used so the 40 000-cell measurement pass never blocks the main actor —
+/// starts an unstructured top-level task with no parent, so cancelling the `Task` that wraps it
+/// (`sizingTask?.cancel()`) never reaches it: the detached task's own `Task.isCancelled` only
+/// ever reflects *its own* state, which nothing outside it can change. `remeasureColumns()` now
+/// threads a manual ``DocumentsTableModel/SizingCancellationTokenForTesting`` flag through
+/// instead, and these cases prove that flag is what actually gets flipped — synchronously, with
+/// no run loop or timing involved — rather than only the wrapper `Task`.
+@MainActor
+final class DocumentsTableSizingCancellationTests: XCTestCase {
+
+    /// 20 rows × 200 fields = 4 000 cells, comfortably clearing the 2 000-cell synchronous
+    /// budget, so `remeasureColumns()` takes the background `Task.detached` path every time.
+    private func manyWideDocuments(rows: Int = 20, fields: Int = 200) -> [BSONDocument] {
+        (0 ..< rows).map { row in
+            var document: BSONDocument = [:]
+            document["_id"] = ObjectId()
+            for index in 1 ... fields {
+                document[String(format: "field_%03d", index)] = "row \(row) value \(index)"
+            }
+            return document
+        }
+    }
+
+    func testAWidePageTakesTheBackgroundPathAndGetsALiveToken() {
+        let (_, table) = DocumentsTablePreviewFixtures.table(documents: manyWideDocuments())
+        guard let token = table.sizingCancellationTokenForTesting else {
+            return XCTFail("a 20×200 page must take the background path, or this whole suite proves nothing")
+        }
+        XCTAssertFalse(token.isCancelled, "a freshly started pass must not already be cancelled")
+    }
+
+    /// The regression this whole file exists for: before the fix, `remeasureColumns()` only
+    /// called `sizingTask?.cancel()`, so a still-running `Task.detached` from a previous page
+    /// never learned about it and ran the full 40 000-cell pass to completion regardless — its
+    /// result was merely discarded afterwards. The fix flips a flag that survives the detached
+    /// boundary; this proves the flip happens the instant a second pass starts.
+    func testStartingASecondPassCancelsTheFirstPassesToken() async {
+        let (model, table) = DocumentsTablePreviewFixtures.table(documents: manyWideDocuments())
+        guard let firstToken = table.sizingCancellationTokenForTesting else {
+            return XCTFail("no background measurement started for a page this wide")
+        }
+        XCTAssertFalse(firstToken.isCancelled)
+
+        // A second page landing (or a SET-4 display-settings change) re-runs
+        // `remeasureColumns()` while the first pass may still be running.
+        model.installPreviewState(
+            page: QueryPage(docs: manyWideDocuments(rows: 25), executionMS: 1, page: PageSpec(skip: 0, limit: 50)),
+            phase: .loaded
+        )
+        table.apply(page: model.page)
+
+        XCTAssertTrue(
+            firstToken.isCancelled,
+            "the first pass's token must be flipped the instant a newer pass starts — this is the "
+                + "channel Task.detached actually polls, unlike the outer wrapper Task"
+        )
+
+        guard let secondToken = table.sizingCancellationTokenForTesting else {
+            return XCTFail("the second pass should also be a background measurement")
+        }
+        XCTAssertFalse(secondToken.isCancelled, "the newest pass must not start out already cancelled")
+
+        await table.waitForColumnSizing()
+        XCTAssertFalse(table.measuredWidths.isEmpty, "the surviving pass still has to land its widths")
+    }
+
+    /// `detach()` (tab close / view teardown) is the other place a measurement gets torn down,
+    /// and it has to reach the same flag.
+    func testDetachCancelsAnInFlightMeasurementsToken() {
+        let (_, table) = DocumentsTablePreviewFixtures.table(documents: manyWideDocuments())
+        guard let token = table.sizingCancellationTokenForTesting else {
+            return XCTFail("no background measurement started for a page this wide")
+        }
+        table.detach()
+        XCTAssertTrue(token.isCancelled, "detach() must reach the flag Task.detached polls, not just the wrapper Task")
     }
 }

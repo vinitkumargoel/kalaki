@@ -32,6 +32,39 @@ private func literal(_ value: Primitive, _ language: CodeLanguage) -> String {
     CodeLiteralWriter(language: language).value(value, indent: 0)
 }
 
+/// Every place a target language's generated preamble joins a `Set`-derived list of import
+/// symbols into source, parsed straight out of the generated text rather than by calling the
+/// (private) generator helpers directly, so the check exercises exactly what a real export
+/// produces.
+///
+/// mongosh has no import statement; Go's import block is built from a plain `Array` in a fixed
+/// append order (not a `Set`), so — unlike node/python/java — it carries no hash-seed risk to
+/// guard here; Swift's preamble names two fixed products, never a computed set.
+private func importedSymbolLists(in code: String, language: CodeLanguage) -> [[String]] {
+    let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
+    switch language {
+    case .node:
+        guard let line = lines.first(where: { $0.hasPrefix("import { ") }),
+              let inner = line.split(separator: "{").last?.split(separator: "}").first
+        else { return [] }
+        return [inner.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }]
+    case .python:
+        guard let line = lines.first(where: { $0.hasPrefix("from bson import ") }) else { return [] }
+        let names = line.replacingOccurrences(of: "from bson import ", with: "")
+        return [names.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }]
+    case .java:
+        let names = lines
+            .filter { $0.hasPrefix("import ") }
+            .map {
+                $0.replacingOccurrences(of: "import ", with: "")
+                    .replacingOccurrences(of: ";", with: "")
+            }
+        return names.isEmpty ? [] : [names]
+    case .mongosh, .go, .swift:
+        return []
+    }
+}
+
 private let sampleURI = "mongodb://127.0.0.1:27017"
 
 private func request(
@@ -236,6 +269,46 @@ final class CodeExportLiteralTests: XCTestCase {
             literal(RegularExpression(pattern: "a/b", options: ""), .mongosh),
             "/a\\/b/"
         )
+    }
+
+    /// The regression this whole method exists for: a pattern that already escapes a slash (the
+    /// ordinary way to write "match a literal /" in a regex) must not be re-escaped. A blind
+    /// substring replace turns `a\/b` into `a\\/b`, which JavaScript reads as the regex `a\\`
+    /// (an escaped backslash) followed by garbage, because the second `/` now closes the literal.
+    func testMongoshRegexPreservesAnAlreadyEscapedSlash() {
+        let pattern = "a\\/b" // four characters: a, \, /, b
+        let rendered = literal(RegularExpression(pattern: pattern, options: ""), .mongosh)
+        XCTAssertEqual(rendered, "/a\\/b/")
+        XCTAssertNil(CodeSyntaxCheck.imbalance(in: "const r = \(rendered);", language: .mongosh), rendered)
+    }
+
+    /// A pattern ending in a lone, unescaped backslash (a dangling escape — already invalid PCRE,
+    /// but BSON puts no constraint on what a regex pattern string contains) has no legal `/…/`
+    /// spelling: appending the closing slash after it would itself be escaped, leaving the
+    /// literal unterminated. This must fall back to the constructor form instead of emitting
+    /// broken source.
+    func testMongoshRegexFallsBackWhenThePatternEndsInADanglingBackslash() {
+        XCTAssertEqual(
+            literal(RegularExpression(pattern: "a\\", options: ""), .mongosh),
+            "RegExp(\"a\\\\\", \"\")"
+        )
+        // Two trailing backslashes is a complete escaped-backslash pair — perfectly representable.
+        XCTAssertEqual(
+            literal(RegularExpression(pattern: "a\\\\", options: ""), .mongosh),
+            "/a\\\\/"
+        )
+    }
+
+    /// `options` is appended straight after the closing `/` with no quoting, so it must be
+    /// restricted to actual flag letters. A regex whose `options` string was built to break out of
+    /// the literal (as an adversarial document from `$regularExpression` extended JSON could) must
+    /// take the safely-escaped constructor form instead of being spliced into generated source.
+    func testMongoshRegexOptionsInjectionFallsBackToTheConstructor() {
+        let malicious = "i); dropDatabase(\""
+        let rendered = literal(RegularExpression(pattern: "a", options: malicious), .mongosh)
+        XCTAssertEqual(rendered, "RegExp(\"a\", \"i); dropDatabase(\\\"\")")
+        XCTAssertFalse(rendered.contains("dropDatabase(\""), rendered)
+        XCTAssertNil(CodeSyntaxCheck.imbalance(in: "const r = \(rendered);", language: .mongosh), rendered)
     }
 
     func testBinaryKeepsItsSubtype() {
@@ -555,12 +628,35 @@ final class CodeExportStructureTests: XCTestCase {
         }
     }
 
+    /// Byte-identical output for identical input is what makes the snapshots meaningful and what
+    /// stops a re-export from producing a spurious diff in a ticket — but calling the pure
+    /// `render` twice in the same process and comparing, as this test used to, can never actually
+    /// fail: Swift's hash seed is fixed for the lifetime of a process, so two `Set`s built from
+    /// the same elements in the same insertion order iterate identically *within that run*
+    /// whether or not the generator bothers to sort them before joining them into source. What
+    /// really buys the cross-launch guarantee is the `.sorted()` call every Set-derived import
+    /// list is routed through (`nodeSymbols`, `pythonImports`, `javaImports` — see
+    /// `CodeExporter.swift` / `CodeExporterCompiled.swift`), so this asserts the property that
+    /// call is responsible for: every emitted import list is in strict alphabetical order. Delete
+    /// any of those `.sorted()` calls and a hash-seeded `Set` is not going to happen to iterate
+    /// alphabetically (odds on the order of 1-in-n! for n symbols) — this fails in the very run
+    /// that broke it, rather than staying green forever.
     func testRenderIsByteIdenticalAcrossRuns() throws {
         var filter = Document()
         filter["_id"] = try XCTUnwrap(ObjectId("507f1f77bcf86cd799439011"))
         filter["amount"] = try BSONBridge.makeDecimal128("9.99")
         filter["when"] = Date(timeIntervalSince1970: 1_704_067_200)
         filter["tags"] = Document.array(["a", "b"])
+        // Every symbol-bearing BSON type the node/python/java import lists draw from, added in
+        // reverse-alphabetical field-name order on purpose: an unsorted `Set` that merely fell
+        // back to insertion order would not pass the sortedness check below by accident either.
+        filter["zzBinary"] = Binary(subType: .generic, buffer: ByteBuffer(bytes: [0x01]))
+        filter["zzCode"] = JavaScriptCode("true")
+        filter["zzInt64"] = Int(Int64(Int32.max) + 1)
+        filter["zzMaxKey"] = MaxKey()
+        filter["zzMinKey"] = MinKey()
+        filter["zzRegex"] = RegularExpression(pattern: "probe", options: "i")
+        filter["zzTimestamp"] = Timestamp(increment: 1, timestamp: 1)
 
         let spec = QuerySpec(db: "shop", coll: "orders", filter: filter, limit: 5)
         for language in CodeLanguage.allCases {
@@ -568,6 +664,16 @@ final class CodeExportStructureTests: XCTestCase {
             let second = CodeExporter.render(request(.find(spec), language))
             XCTAssertEqual(first.code, second.code, language.rawValue)
             XCTAssertEqual(first.notes, second.notes, language.rawValue)
+
+            for symbols in importedSymbolLists(in: first.code, language: language) {
+                XCTAssertEqual(
+                    symbols,
+                    symbols.sorted(),
+                    "\(language.rawValue): generated import list \(symbols) is not alphabetically "
+                        + "sorted — sorting is the only thing that keeps this order the same "
+                        + "across separate app launches, which use different hash seeds"
+                )
+            }
         }
     }
 

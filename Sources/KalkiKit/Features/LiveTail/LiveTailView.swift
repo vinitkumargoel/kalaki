@@ -3,13 +3,20 @@ import SwiftUI
 // MARK: - Layout
 
 /// Layout constants for the Live Tail tab. Colours, fonts and row heights stay in ``Theme``.
+///
+/// Spacing is not decided here. Every band in this file — the header, the filter strip, the table
+/// header and the event rows — insets by ``Theme/gutter``, so they share one left edge down the
+/// window (visual.html §2.2). The table used to inset by 10 while the strips above it used 16,
+/// which is exactly the wobbling edge that token exists to prevent.
 enum LiveTailLayout {
     /// Age column. Four characters of mono (`59m`, `now`) plus breathing room.
     static let ageColumnWidth: CGFloat = 40
     /// Operation-badge column, sized for the widest pill (`INVALIDATE`).
     static let badgeColumnWidth: CGFloat = 84
-    /// Document-key column. Wide enough for a full ObjectId in mono.
-    static let keyColumnWidth: CGFloat = 210
+    /// Document-key column. A 24-character ObjectId in mono measures about 166 pt, so this holds
+    /// one whole and still leaves the change column — the one carrying `old → new`, and the only
+    /// column whose content has no upper bound — the rest of the row (visual.html §7.1).
+    static let keyColumnWidth: CGFloat = 190
     /// Buffer-fill meter.
     static let meterWidth: CGFloat = 68
     static let meterHeight: CGFloat = 5
@@ -107,6 +114,10 @@ struct LiveTailView: View {
             Divider().overlay(Theme.borderStrong)
             notices
             content
+                // A floor under the list so opening the inspector at the window's minimum size
+                // (Theme.minWindowWidth x Theme.minWindowHeight) squeezes the inspector first,
+                // not the list the user was just reading down to nothing.
+                .frame(minHeight: Theme.rowHeight * 3)
             if model.selectedEvent != nil {
                 Divider().overlay(Theme.borderStrong)
                 LiveTailInspector(model: model, staticRendering: staticRendering)
@@ -133,7 +144,7 @@ struct LiveTailView: View {
             || model.endedReason != nil
 
         if hasNotice {
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapInline) {
                 if let fault = model.phase.fault {
                     LiveTailFaultBanner(model: model, fault: fault)
                 }
@@ -165,8 +176,8 @@ struct LiveTailView: View {
                     MessageBanner(tone: .neutral, text: note)
                 }
             }
-            .padding(.horizontal, Theme.spacing16)
-            .padding(.vertical, Theme.spacing10)
+            .padding(.horizontal, Theme.gutter)
+            .padding(.vertical, Theme.gapInline)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.contentBackgroundAlt)
         }
@@ -193,13 +204,13 @@ struct LiveTailView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case .starting where model.events.isEmpty:
-            VStack(alignment: .leading, spacing: Theme.spacing12) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 Text("Opening a change stream on \(model.namespace)…")
                     .font(Theme.footnote)
                     .foregroundColor(Theme.textSecondary)
                 SkeletonRows(shape: .list, rows: 6)
             }
-            .padding(Theme.spacing16)
+            .padding(Theme.gutter)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
         case .streaming where model.events.isEmpty, .paused where model.events.isEmpty:
@@ -237,8 +248,10 @@ private struct LiveTailHeaderView: View {
     @ObservedObject var model: LiveTailModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
-            HStack(spacing: Theme.spacing8) {
+        // The status line belongs to the title row above it rather than being a second band, so
+        // it sits a `gapLabel` under it — clearly tighter than the gap between any two controls.
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
+            HStack(spacing: Theme.gapInline) {
                 Text(model.namespace)
                     .font(Theme.title)
                     .foregroundColor(Theme.textPrimary)
@@ -250,13 +263,17 @@ private struct LiveTailHeaderView: View {
 
                 statusPill
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 bufferMeter
 
                 Button("Copy watch") { model.copyCommand() }
                     .buttonStyle(.kalkiQuiet)
-                    .help("Copy the mongosh watch() command this tab is running")
+                    .disabled(model.filterError != nil)
+                    .help(
+                        model.filterError.map { "Fix the filter first: \($0)" }
+                            ?? "Copy the mongosh watch() command this tab is running"
+                    )
 
                 Button("Clear") { model.clear() }
                     .buttonStyle(.kalkiQuiet)
@@ -280,7 +297,7 @@ private struct LiveTailHeaderView: View {
                 startStopButton
             }
 
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapLabel) {
                 Text(model.statusDetail)
                     .font(Theme.caption)
                     .foregroundColor(Theme.textTertiary)
@@ -294,14 +311,14 @@ private struct LiveTailHeaderView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, Theme.spacing16)
-        .padding(.vertical, Theme.spacing10)
+        .padding(.horizontal, Theme.gutter)
+        .padding(.vertical, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.toolbarBackground)
     }
 
     private var statusPill: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapTight) {
             StatusDot(model.statusState, size: Theme.statusDotSizeSmall)
             Text(model.statusLabel)
                 .font(Theme.badge)
@@ -312,8 +329,8 @@ private struct LiveTailHeaderView: View {
                     .foregroundColor(Theme.textSecondarySoft)
             }
         }
-        .padding(.horizontal, Theme.spacing6)
-        .padding(.vertical, Theme.spacing2)
+        .padding(.horizontal, Theme.stepChip)
+        .padding(.vertical, Theme.stepMicro)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusBadge, style: .continuous)
                 .fill(Theme.chipBackground)
@@ -324,7 +341,7 @@ private struct LiveTailHeaderView: View {
     }
 
     private var bufferMeter: some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        VStack(alignment: .trailing, spacing: Theme.stepMicro) {
             Text("\(LiveTailFormat.count(model.bufferedCount)) / \(LiveTailFormat.count(model.bufferCapacity))")
                 .font(Theme.monoTiny)
                 .foregroundColor(model.droppedCount > 0 ? Theme.warningText : Theme.textSecondarySoft)
@@ -381,8 +398,8 @@ private struct LiveTailFilterBar: View {
     let staticRendering: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
-            HStack(spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
+            HStack(spacing: Theme.gapInline) {
                 SectionLabel("FILTER", trailingNote: "— applied by the server, not by Kalki")
 
                 matchField
@@ -399,7 +416,7 @@ private struct LiveTailFilterBar: View {
                 bufferPicker
             }
 
-            HStack(spacing: Theme.spacing4) {
+            HStack(spacing: Theme.gapInline) {
                 ForEach(ChangeOperation.filterable, id: \.serverValue) { operation in
                     Button {
                         model.toggleOperation(operation)
@@ -433,8 +450,8 @@ private struct LiveTailFilterBar: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, Theme.spacing16)
-        .padding(.vertical, Theme.spacing8)
+        .padding(.horizontal, Theme.gutter)
+        .padding(.vertical, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.tabStripBackground)
     }
@@ -443,26 +460,14 @@ private struct LiveTailFilterBar: View {
     private var matchField: some View {
         if staticRendering {
             // `ImageRenderer` cannot rasterise an AppKit field editor, so the snapshot draws the
-            // chrome around static text. The running app always uses the editor below.
+            // chrome around static text. It goes through `kalkiField` rather than restating the
+            // field's insets, so the snapshot cannot drift away from the editor it stands in for.
             Text(model.filter.matchText.isEmpty ? Self.placeholder : model.filter.matchText)
-                .font(Theme.monoData)
                 .foregroundColor(model.filter.matchText.isEmpty ? Theme.textTertiary : Theme.textPrimarySoft)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
-                        .fill(Theme.contentBackground)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
-                        .strokeBorder(
-                            model.filterError == nil ? Theme.inputBorder : Theme.errorBorder,
-                            lineWidth: Theme.hairline
-                        )
-                )
+                .kalkiField(mono: true, invalid: model.filterError != nil)
         } else {
             TextField(Self.placeholder, text: $model.filter.matchText)
                 .kalkiField(mono: true, invalid: model.filterError != nil)
@@ -516,7 +521,7 @@ private struct LiveTailFaultBanner: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             MessageBanner(
                 tone: .error,
                 text: fault.title,
@@ -528,7 +533,9 @@ private struct LiveTailFaultBanner: View {
                 .font(Theme.caption)
                 .foregroundColor(Theme.errorTextSoft)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, Theme.spacing10)
+                // Indented to the banner's own text column, so the detail reads as belonging to
+                // the failure above it rather than starting a new thought at the band edge.
+                .padding(.leading, Theme.gutterTight)
         }
     }
 }
@@ -546,21 +553,33 @@ private struct LiveTailEventList: View {
             header
             Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)
             if staticRendering {
+                // `ImageRenderer` gives this no scroll viewport, so the snapshot pass stacks a
+                // bounded number of rows eagerly — a `VStack` is correct here, not a defect.
                 Color.clear
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay(alignment: .top) { rows(limit: LiveTailLayout.staticRowLimit) }
+                    .overlay(alignment: .top) {
+                        VStack(spacing: 0) { rowViews(limit: LiveTailLayout.staticRowLimit) }
+                    }
                     .clipped()
             } else {
+                // `rowViews` must be `LazyVStack`'s direct child. Wrapping it in another `VStack`
+                // here (as the static branch above does on purpose) would make this whole list a
+                // single eager child again, instantiating every buffered row — up to 50,000 of
+                // them — on every render instead of just the ones in the viewport.
                 ScrollView {
-                    LazyVStack(spacing: 0) { rows(limit: nil) }
+                    LazyVStack(spacing: 0) { rowViews(limit: nil) }
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Below the last row, the off-white empty tone rather than the rows' own white
+        // (visual.html §8): a large field of pure #FFFFFF under a #FDFDFC-striped table reads as
+        // a rendering fault, and a tail with four events in it is mostly that field.
+        .background(Theme.contentBackgroundAlt)
     }
 
     private var header: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text("AGE")
                 .frame(width: LiveTailLayout.ageColumnWidth, alignment: .trailing)
             Text("OP")
@@ -572,31 +591,33 @@ private struct LiveTailEventList: View {
         }
         .font(Theme.sectionLabel)
         .foregroundColor(Theme.textTertiary)
-        .padding(.horizontal, Theme.spacing10)
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Theme.headerRowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.tableHeaderBackground)
         .accessibilityHidden(true)
     }
 
+    /// A bare `ForEach` — deliberately not wrapped in a container of its own. `LazyVStack` only
+    /// defers materialising subviews that are its *direct* children, so this must splice straight
+    /// into whatever stack calls it (`LazyVStack` in the live path, `VStack` in the static one)
+    /// rather than eagerly building every buffered row on every render.
     @ViewBuilder
-    private func rows(limit: Int?) -> some View {
+    private func rowViews(limit: Int?) -> some View {
         let visible = limit.map { Array(model.events.prefix($0)) } ?? model.events
-        VStack(spacing: 0) {
-            ForEach(Array(visible.enumerated()), id: \.element.id) { index, event in
-                LiveTailEventRow(
-                    event: event,
-                    settings: model.displaySettings,
-                    now: model.now,
-                    isSelected: model.selectedEventID == event.id,
-                    isStriped: !index.isMultiple(of: 2)
-                ) {
-                    model.select(event)
-                }
-                Rectangle()
-                    .fill(Theme.borderHairline)
-                    .frame(height: Theme.hairline)
+        ForEach(visible) { event in
+            LiveTailEventRow(
+                event: event,
+                settings: model.displaySettings,
+                now: model.now,
+                isSelected: model.selectedEventID == event.id,
+                isStriped: LiveTailBanding.isStriped(for: event)
+            ) {
+                model.select(event)
             }
+            Rectangle()
+                .fill(Theme.borderHairline)
+                .frame(height: Theme.hairline)
         }
     }
 }
@@ -621,7 +642,7 @@ private struct LiveTailEventRow: View {
 
     var body: some View {
         Button(action: select) {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Text(ageText)
                     .font(Theme.monoSmall)
                     .foregroundColor(Theme.textTertiary)
@@ -645,7 +666,7 @@ private struct LiveTailEventRow: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, Theme.spacing10)
+            .padding(.horizontal, Theme.gutter)
             .frame(height: Theme.rowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(rowBackground)
@@ -683,7 +704,7 @@ private struct LiveTailInspector: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 SectionLabel("CHANGE EVENT")
                 if let event = model.selectedEvent {
                     LiveTailOperationBadge(operation: event.operation)
@@ -705,8 +726,8 @@ private struct LiveTailInspector: View {
                 .help("Close the event inspector")
                 .accessibilityLabel("Close the event inspector")
             }
-            .padding(.horizontal, Theme.spacing16)
-            .padding(.vertical, Theme.spacing6)
+            .padding(.horizontal, Theme.gutter)
+            .padding(.vertical, Theme.gapInline)
             .background(Theme.toolbarBackground)
 
             Group {
@@ -719,7 +740,12 @@ private struct LiveTailInspector: View {
                     ScrollView([.vertical, .horizontal]) { lines }
                 }
             }
-            .frame(height: LiveTailLayout.inspectorHeight)
+            // A cap, not a fixed size: at the app's minimum window size there is not always
+            // 240 pt to give, and a rigid `height:` here used to win over the list's own
+            // `maxHeight: .infinity`, squeezing it to zero (Finding: rigid inspector frame).
+            // `maxHeight` lets the layout shrink this instead, once the list above has taken the
+            // floor reserved for it.
+            .frame(maxHeight: LiveTailLayout.inspectorHeight)
             .background(Theme.contentBackground)
         }
     }
@@ -737,10 +763,12 @@ private struct LiveTailInspector: View {
                 )
                 .font(Theme.caption)
                 .foregroundColor(Theme.textTertiary)
-                .padding(.top, Theme.spacing6)
+                .padding(.top, Theme.gapInline)
             }
         }
-        .padding(Theme.spacing10)
+        // The JSON body takes the same edge as the inspector's own header strip, so the first
+        // character of the event lines up with the CHANGE EVENT label above it.
+        .padding(Theme.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)
         .textSelection(.enabled)
     }

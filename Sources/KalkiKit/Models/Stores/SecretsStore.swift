@@ -16,15 +16,24 @@ enum SecretStorageLocation: Equatable, Sendable {
 protocol SecretsBackend {
     func set(_ secret: String, for key: String) throws
     func secret(for key: String) throws -> String?
+    /// Whether a secret exists, for backends where that is cheaper than reading it.
+    func hasSecret(for key: String) throws -> Bool
     func delete(for key: String) throws
     @discardableResult func deleteAll() -> Bool
     func keys() -> [String]
+}
+
+extension SecretsBackend {
+    /// For an in-memory backend a read costs nothing, so presence is just a read. Only the
+    /// Keychain needs to override this, because there a read is a decrypt.
+    func hasSecret(for key: String) throws -> Bool { try secret(for: key) != nil }
 }
 
 /// Production backend: the real macOS Keychain.
 struct KeychainSecretsBackend: SecretsBackend {
     func set(_ secret: String, for key: String) throws { try KeychainVault.setSecret(secret, for: key) }
     func secret(for key: String) throws -> String? { try KeychainVault.secretResult(for: key) }
+    func hasSecret(for key: String) throws -> Bool { try KeychainVault.hasSecretResult(for: key) }
     func delete(for key: String) throws { try KeychainVault.deleteSecret(for: key) }
     @discardableResult func deleteAll() -> Bool { KeychainVault.deleteAll() }
     func keys() -> [String] { KeychainVault.storedKeys() }
@@ -86,8 +95,14 @@ final class SecretsStore: ObservableObject {
         return sessionSecrets[key]
     }
 
+    /// Whether a secret is on file. Deliberately *not* `secret(...) != nil`: this is asked from
+    /// display-string builders and from view-model construction, which must stay cheap and must
+    /// never be able to raise a Keychain panel. The backend answers from the item's presence, so
+    /// nothing is decrypted to produce a yes or a no.
     func hasSecret(profileID: UUID, field: KeychainVault.Field = .password) -> Bool {
-        secret(profileID: profileID, field: field) != nil
+        let key = KeychainVault.key(profileID: profileID, field: field)
+        if let stored = try? backend.hasSecret(for: key), stored { return true }
+        return sessionSecrets[key] != nil
     }
 
     /// True when this profile's secret only exists in memory — the UI shows a warning note.

@@ -31,13 +31,13 @@ struct ShortcutsSettingsPane: View {
 
     private func row(_ shortcut: Shortcut, first: Bool) -> some View {
         SettingsBlock(separated: !first) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.spacing12) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.gapRow) {
                 Text(shortcut.command.title)
                     .font(Theme.body)
                     .foregroundColor(Theme.textPrimarySoft)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Spacer(minLength: Theme.spacing12)
+                Spacer(minLength: Theme.gapRow)
 
                 if !shortcut.menuBound {
                     Text("handled by the focused view")

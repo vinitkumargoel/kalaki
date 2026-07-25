@@ -297,8 +297,8 @@ final class CompletionController: NSObject {
             if origin.y < frame.minY {
                 origin.y = anchor.maxY + Theme.completionCaretGap
             }
-            origin.x = min(origin.x, frame.maxX - size.width - Theme.spacing8)
-            origin.x = max(origin.x, frame.minX + Theme.spacing8)
+            origin.x = min(origin.x, frame.maxX - size.width - Theme.step2)
+            origin.x = max(origin.x, frame.minX + Theme.step2)
         }
 
         panel.setFrame(NSRect(origin: origin, size: size), display: true)

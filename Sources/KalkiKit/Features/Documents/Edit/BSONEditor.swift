@@ -71,7 +71,7 @@ struct BSONEditorView: NSViewRepresentable {
         textView.isContinuousSpellCheckingEnabled = false
         textView.isGrammarCheckingEnabled = false
         textView.drawsBackground = false
-        textView.textContainerInset = NSSize(width: Theme.spacing10, height: Theme.spacing8)
+        textView.textContainerInset = NSSize(width: Theme.gutterTight, height: Theme.step2)
         textView.font = style.font
         textView.insertionPointColor = style.insertionPointColor
         textView.selectedTextAttributes = [.backgroundColor: style.selectionColor]
@@ -194,8 +194,8 @@ struct BSONEditorBox: View {
             if staticRendering {
                 ScrollViewReaderFreeText(text: text)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.horizontal, Theme.spacing10)
-                    .padding(.vertical, Theme.spacing8)
+                    .padding(.horizontal, Theme.gutterTight)
+                    .padding(.vertical, Theme.step2)
             } else {
                 BSONEditorView(
                     text: $text,
@@ -249,7 +249,7 @@ struct BSONParseStatusLine: View {
     var focusPosition: ((Int) -> Void)?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.spacing6) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.gapLabel) {
             Image(systemName: status.isValid ? "checkmark.circle" : "exclamationmark.triangle")
                 .font(Theme.caption)
                 .foregroundColor(status.isValid ? Theme.successText : Theme.errorText)
@@ -287,7 +287,7 @@ struct LockedIdentifierLine: View {
     let typeName: String
 
     var body: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Image(systemName: "lock.fill")
                 .font(Theme.monoTiny)
                 .foregroundColor(Theme.textTertiary)
@@ -310,7 +310,7 @@ struct LockedIdentifierLine: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Theme.spacing10)
+        .padding(.horizontal, Theme.gapInline)
         .frame(height: Theme.dataRowHeight)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)

@@ -43,7 +43,7 @@ struct WelcomeEmptyView: View {
             Text("No connections yet")
                 .font(Theme.heading)
                 .foregroundColor(Theme.textPrimary)
-                .padding(.top, Theme.spacing14)
+                .padding(.top, Theme.gutter)
 
             Text("Add a server by URI or form. Passwords and keys never leave the macOS Keychain.")
                 .font(Theme.body)
@@ -51,7 +51,7 @@ struct WelcomeEmptyView: View {
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
                 .frame(maxWidth: 280)
-                .padding(.top, Theme.spacing4)
+                .padding(.top, Theme.gapLabel)
 
             AccentButton(
                 "Add Connection",
@@ -63,7 +63,7 @@ struct WelcomeEmptyView: View {
                 action: model.newConnection
             )
             .disabled(!canAddConnection)
-            .padding(.top, Theme.spacing16)
+            .padding(.top, Theme.gutter)
 
             SecondaryButton(
                 "Paste connection string",
@@ -74,12 +74,12 @@ struct WelcomeEmptyView: View {
                 model.pasteConnectionString()
             }
             .disabled(!canAddConnection)
-            .padding(.top, Theme.spacing10)
+            .padding(.top, Theme.gapInline)
             .modifier(ShakeEffect(animatableData: CGFloat(model.shakeToken)))
             .animation(reduceMotion ? nil : .linear(duration: 0.28), value: model.shakeToken)
 
             if let pasteError = model.pasteError {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapInline) {
                     Image(systemName: MessageTone.error.symbol)
                         .font(Theme.monoTiny)
                         .accessibilityHidden(true)
@@ -89,7 +89,7 @@ struct WelcomeEmptyView: View {
                 }
                 .foregroundColor(Theme.errorText)
                 .frame(maxWidth: 300)
-                .padding(.top, Theme.spacing8)
+                .padding(.top, Theme.gapInline)
                 .accessibilityLabel("Error: \(pasteError)")
             }
 
@@ -105,9 +105,9 @@ struct WelcomeEmptyView: View {
                     .font(Theme.footnote)
                     .foregroundColor(Theme.textSecondarySoft)
             }
-            .padding(.top, Theme.spacing14)
+            .padding(.top, Theme.gutter)
         }
-        .padding(Theme.spacing20)
+        .padding(Theme.padSheet)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.contentBackground)
         .accessibilityElement(children: .contain)

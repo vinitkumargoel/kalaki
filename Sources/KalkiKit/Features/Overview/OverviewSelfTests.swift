@@ -191,9 +191,11 @@ enum OverviewSelfTests {
                     model.summaryText.contains("collections") && model.summaryText.contains("docs"),
                     "DBOV-1 summary should read like the design: \(model.summaryText)"
                 )
+                // DBOV-2's staleness stamp now lives in the toolbar beside ⟳ rather than in a
+                // strip of its own with a duplicate `refresh` link (visual.html §5).
                 try expect(
-                    model.stalenessText.hasPrefix("Stats refreshed"),
-                    "DBOV-2 staleness line missing: \(model.stalenessText)"
+                    model.stalenessText.hasPrefix("refreshed "),
+                    "DBOV-2 staleness stamp missing: \(model.stalenessText)"
                 )
                 try expect(model.refreshedAt != nil, "refreshedAt must be set after a load")
             },
@@ -216,6 +218,22 @@ enum OverviewSelfTests {
                 try expectEqual(totals.documentCount, objects, "document total vs dbStats.objects")
                 try expectEqual(totals.dataSize, dataSize, "data size vs dbStats.dataSize")
                 try expectEqual(totals.indexSize, indexSize, "index size vs dbStats.indexSize")
+
+                // The table footer (visual.html §5) is the only place the exact document total
+                // appears, so it has to quote the same live number the rows were summed from —
+                // not a rounding of it.
+                try expect(
+                    totals.footerTotalsText.hasPrefix("\(GroupedCount.text(objects)) docs"),
+                    "footer totals must quote the exact live count: \(totals.footerTotalsText)"
+                )
+                try expect(
+                    totals.footerCountText.hasPrefix("\(collections) collection"),
+                    "footer count must match dbStats.collections: \(totals.footerCountText)"
+                )
+                try expect(
+                    views == 0 || totals.footerCountText.contains("\(views) view"),
+                    "footer count must name the views: \(totals.footerCountText)"
+                )
             },
 
             SelfTestCase.mainActor(area: area, name: "refresh-keeps-rows-and-restamps") {

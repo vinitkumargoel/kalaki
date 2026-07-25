@@ -40,7 +40,7 @@ struct AggregationStagePicker: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             Text("Add stage")
                 .font(Theme.sheetTitle)
                 .foregroundColor(Theme.textPrimary)
@@ -51,7 +51,7 @@ struct AggregationStagePicker: View {
                 staticRendering: staticRendering
             )
         }
-        .padding(Theme.spacing16)
+        .padding(Theme.padCard)
     }
 
     private var list: some View {
@@ -66,9 +66,9 @@ struct AggregationStagePicker: View {
                             }
                         } header: {
                             SectionLabel(category.rawValue)
-                                .padding(.horizontal, Theme.spacing16)
-                                .padding(.top, Theme.spacing8)
-                                .padding(.bottom, Theme.spacing4)
+                                .padding(.horizontal, Theme.gutter)
+                                .padding(.top, Theme.step2)
+                                .padding(.bottom, Theme.step1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Theme.sheetBackground)
                         }
@@ -80,9 +80,9 @@ struct AggregationStagePicker: View {
                         row(freeform, isFreeform: true)
                     } header: {
                         SectionLabel("Any operator")
-                            .padding(.horizontal, Theme.spacing16)
-                            .padding(.top, Theme.spacing8)
-                            .padding(.bottom, Theme.spacing4)
+                            .padding(.horizontal, Theme.gutter)
+                            .padding(.top, Theme.step2)
+                            .padding(.bottom, Theme.step1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.sheetBackground)
                     }
@@ -92,7 +92,7 @@ struct AggregationStagePicker: View {
                     Text("No operator matches “\(query)”.")
                         .font(Theme.footnote)
                         .foregroundColor(Theme.textSecondary)
-                        .padding(Theme.spacing16)
+                        .padding(Theme.padCard)
                 }
             }
         }
@@ -105,7 +105,7 @@ struct AggregationStagePicker: View {
             model.addStage(item, after: request.afterStageID)
             dismiss()
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.spacing10) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                 Text(item.name)
                     .font(Theme.monoData)
                     .foregroundColor(item.writes ? Theme.warningText : Theme.bsonNumber)
@@ -126,8 +126,8 @@ struct AggregationStagePicker: View {
                     )
                 }
             }
-            .padding(.horizontal, Theme.spacing16)
-            .padding(.vertical, Theme.spacing8)
+            .padding(.horizontal, Theme.gutter)
+            .padding(.vertical, Theme.step2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -139,7 +139,7 @@ struct AggregationStagePicker: View {
     }
 
     private var footer: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text("Stages are inserted with a template body you can edit.")
                 .font(Theme.caption)
                 .foregroundColor(Theme.textSecondary)
@@ -147,7 +147,7 @@ struct AggregationStagePicker: View {
             SecondaryButton("Cancel") { dismiss() }
                 .keyboardShortcut(.cancelAction)
         }
-        .padding(Theme.spacing16)
+        .padding(Theme.padCard)
         .background(Theme.sheetFooterBackground)
     }
 }

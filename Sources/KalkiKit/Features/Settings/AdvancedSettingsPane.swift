@@ -45,13 +45,13 @@ struct AdvancedSettingsPane: View {
             }
 
             SettingsBlock {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text(logStatus)
                         .font(Theme.caption)
                         .foregroundColor(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    HStack(spacing: Theme.spacing8) {
+                    HStack(spacing: Theme.gapInline) {
                         SecondaryButton(
                             "Open Logs Folder",
                             help: "Open \(KalkiStorage.logsDirectory.path) in the Finder"
@@ -100,7 +100,7 @@ struct AdvancedSettingsPane: View {
     private var resetGroup: some View {
         SettingsGroup(title: "Reset") {
             SettingsBlock(separated: false) {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text(
                         "Every preference on these nine panes returns to the value Kalki ships "
                         + "with. Connections, Keychain secrets and query history are left alone — "
@@ -110,7 +110,7 @@ struct AdvancedSettingsPane: View {
                     .foregroundColor(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                    HStack(spacing: Theme.spacing12) {
+                    HStack(spacing: Theme.gapRow) {
                         SettingsDangerButton(
                             title: "Reset All Settings…",
                             help: settings.isAtDefaults

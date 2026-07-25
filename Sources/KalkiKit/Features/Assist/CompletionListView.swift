@@ -84,7 +84,7 @@ struct CompletionListView: View {
             .font(Theme.uiFixed(9, .semibold))
             .kerning(0.4)
             .foregroundColor(Theme.textTertiary)
-            .padding(.horizontal, Theme.spacing8)
+            .padding(.horizontal, Theme.step2)
             .frame(height: 16, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.completionSectionBackground)
@@ -93,7 +93,7 @@ struct CompletionListView: View {
 
     private func row(_ completion: Completion, index: Int) -> some View {
         let isSelected = index == selection
-        return HStack(spacing: Theme.spacing6) {
+        return HStack(spacing: Theme.gapInline) {
             Text(completion.role.tag)
                 .font(Theme.monoTiny)
                 .foregroundColor(Theme.textQuaternary)
@@ -105,7 +105,7 @@ struct CompletionListView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
 
-            Spacer(minLength: Theme.spacing6)
+            Spacer(minLength: Theme.gapInline)
 
             if let detail = completion.detail {
                 Text(detail)
@@ -125,7 +125,7 @@ struct CompletionListView: View {
                 Text(badge)
                     .font(Theme.monoTiny)
                     .foregroundColor(Theme.indexBadgeText)
-                    .padding(.horizontal, Theme.spacing4)
+                    .padding(.horizontal, Theme.step1)
                     .padding(.vertical, 1)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusBadgeSmall, style: .continuous)
@@ -133,7 +133,7 @@ struct CompletionListView: View {
                     )
             }
         }
-        .padding(.horizontal, Theme.spacing8)
+        .padding(.horizontal, Theme.step2)
         .frame(height: Theme.completionRowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(isSelected ? Theme.accentRowTint : Color.clear)
@@ -156,8 +156,8 @@ struct CompletionListView: View {
                 .foregroundColor(Theme.textSecondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Theme.spacing8)
-                .padding(.vertical, Theme.spacing6)
+                .padding(.horizontal, Theme.step2)
+                .padding(.vertical, Theme.step1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.completionSummaryBackground)
                 .accessibilityHidden(true)
@@ -165,13 +165,13 @@ struct CompletionListView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             Text(list.footer)
                 .font(Theme.monoTiny)
                 .foregroundColor(Theme.textQuaternary)
                 .lineLimit(1)
 
-            Spacer(minLength: Theme.spacing6)
+            Spacer(minLength: Theme.gapInline)
 
             if let sample, list.offersSample {
                 Button("Sample for all fields", action: sample)
@@ -183,8 +183,8 @@ struct CompletionListView: View {
                     .foregroundColor(Theme.textQuaternary)
             }
         }
-        .padding(.horizontal, Theme.spacing8)
-        .padding(.vertical, Theme.spacing4)
+        .padding(.horizontal, Theme.step2)
+        .padding(.vertical, Theme.step1)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -227,6 +227,6 @@ struct CompletionListView: View {
         accept: { _ in },
         sample: {}
     )
-    .padding(Theme.spacing20)
+    .padding(Theme.gutter)
     .background(Theme.contentBackground)
 }

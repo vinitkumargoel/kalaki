@@ -34,7 +34,7 @@ struct AppearanceSettingsPane: View {
                     + "across every window.",
                 separated: false
             ) {
-                HStack(spacing: Theme.spacing4) {
+                HStack(spacing: Theme.gapLabel) {
                     ForEach(AccentOption.allCases) { option in
                         AccentSwatch(option: option, isSelected: option == currentAccent) {
                             accentBinding.wrappedValue = option
@@ -44,11 +44,11 @@ struct AppearanceSettingsPane: View {
             }
 
             SettingsBlock {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text("Preview")
                         .font(Theme.caption)
                         .foregroundColor(Theme.textQuaternary)
-                    HStack(spacing: Theme.spacing10) {
+                    HStack(spacing: Theme.gapInline) {
                         Text("Run")
                             .font(Theme.controlStrong)
                             // Same label colour `AccentButtonStyle` paints on a filled accent
@@ -63,7 +63,7 @@ struct AppearanceSettingsPane: View {
                         Text("shop › orders")
                             .font(Theme.control)
                             .foregroundColor(Theme.accentDark)
-                            .padding(.horizontal, Theme.spacing8)
+                            .padding(.horizontal, Theme.step2)
                             .padding(.vertical, 4)
                             .background(
                                 RoundedRectangle(cornerRadius: Theme.radiusChip, style: .continuous)
@@ -122,7 +122,7 @@ struct AppearanceSettingsPane: View {
             }
 
             SettingsRow(label: "Data size", caption: "Between 11 and 14 pt (PRD ships 12 pt).") {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     KalkiStepper(
                         value: dataFontSizeBinding,
                         range: SettingsStore.dataFontSizeRange,
@@ -158,7 +158,7 @@ struct AppearanceSettingsPane: View {
             }
 
             SettingsBlock {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text("Preview")
                         .font(Theme.caption)
                         .foregroundColor(Theme.textQuaternary)
@@ -272,7 +272,7 @@ struct DensityPreviewGrid: View {
         Text(title)
             .font(Theme.caption)
             .foregroundColor(Theme.textTertiary)
-            .padding(.horizontal, Theme.spacing8)
+            .padding(.horizontal, Theme.step2)
             .frame(width: width, alignment: .leading)
     }
 
@@ -282,7 +282,7 @@ struct DensityPreviewGrid: View {
             .foregroundColor(Theme.color(for: token))
             .lineLimit(1)
             .truncationMode(.middle)
-            .padding(.horizontal, Theme.spacing8)
+            .padding(.horizontal, Theme.step2)
             .frame(width: width, alignment: .leading)
     }
 }

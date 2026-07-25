@@ -1144,6 +1144,85 @@ final class MongoConnectionClassificationTests: XCTestCase {
         XCTAssertNotNil(info.primary)
         XCTAssertTrue(info.summary.contains("rs0"))
     }
+
+    // MARK: - Driver-unsupported authentication mechanisms
+
+    /// The vendored driver's `Authenticate.swift` only performs SCRAM-SHA-1/-256 and MONGODB-CR;
+    /// `connect()` used to reach that only through the Test Connection button's own gate, so a
+    /// real Connect on a saved X.509/LDAP/Kerberos/AWS-IAM profile either hit MongoKitten's opaque
+    /// `unsupportedAuthenticationMechanism` or, worse, connected unauthenticated. `connect()` must
+    /// now refuse before any network I/O — proved here by pointing at a black-holed address that
+    /// would otherwise take the full connect budget to time out (``testUnroutableAddressTimesOutWithinTheBudget``):
+    /// if the mechanism gate did not fire first, this would fail slowly with `.timeout`, not
+    /// immediately with `.auth`.
+    func testUnsupportedAuthMechanismFailsBeforeAnyNetworkIO() async {
+        let session = MongoSession(
+            target: MongoTarget(
+                name: "x509-over-black-hole",
+                uri: DevServers.timingOut + "/?authMechanism=MONGODB-X509",
+                connectTimeoutMS: 1_500
+            )
+        )
+        let started = Date()
+        do {
+            try await session.connect()
+            XCTFail("connected with an authentication mechanism the driver cannot perform")
+        } catch let error as KalkiError {
+            guard case .auth(let message) = error else {
+                return XCTFail("expected .auth, got \(error)")
+            }
+            XCTAssertTrue(message.contains("X.509"), message)
+            XCTAssertTrue(message.contains("Nothing was sent to the server"), message)
+        } catch {
+            XCTFail("unexpected error \(error)")
+        }
+        // Well under the 1.5 s connect budget: proof the gate fired before any dial was attempted,
+        // not that the black hole happened to answer quickly.
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.5)
+        await session.disconnect()
+    }
+
+    /// Every mechanism the driver cannot perform, named honestly and distinctly — not folded into
+    /// one generic "authentication failed".
+    func testEveryDriverUnsupportedMechanismIsNamedInTheFailure() async {
+        let cases: [(mechanism: String, title: String)] = [
+            ("MONGODB-X509", "X.509"),
+            ("PLAIN", "LDAP"),
+            ("GSSAPI", "Kerberos"),
+            ("MONGODB-AWS", "AWS IAM"),
+        ]
+        for (mechanism, title) in cases {
+            let session = MongoSession(
+                target: MongoTarget(
+                    name: "unsupported-\(mechanism)",
+                    uri: "mongodb://127.0.0.1:27099/?authMechanism=\(mechanism)",
+                    connectTimeoutMS: 1_500
+                )
+            )
+            do {
+                try await session.connect()
+                XCTFail("\(mechanism) connected")
+            } catch let error as KalkiError {
+                guard case .auth(let message) = error else {
+                    XCTFail("\(mechanism): expected .auth, got \(error)")
+                    continue
+                }
+                XCTAssertTrue(message.contains(title), "\(mechanism): \(message)")
+            } catch {
+                XCTFail("\(mechanism): unexpected error \(error)")
+            }
+            await session.disconnect()
+        }
+    }
+
+    /// SCRAM (the default) and a bare URI with no `authMechanism` at all must never trip the
+    /// gate — this is a regression guard against the check becoming over-eager.
+    func testSCRAMAndUnspecifiedMechanismsAreNotFlaggedAsUnsupported() {
+        let scram = MongoTarget(name: "scram", uri: "mongodb://u:p@127.0.0.1:27017/?authMechanism=SCRAM-SHA-256")
+        let bare = MongoTarget(name: "bare", uri: "mongodb://127.0.0.1:27017/")
+        XCTAssertNil(scram.unsupportedAuthMechanism)
+        XCTAssertNil(bare.unsupportedAuthMechanism)
+    }
 }
 
 // MARK: - Session hub (CONN-7)

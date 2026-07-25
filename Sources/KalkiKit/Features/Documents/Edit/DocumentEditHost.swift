@@ -106,7 +106,7 @@ struct DocumentEditHost: ViewModifier {
                 },
                 cancel: { presenter.endInlineEdit(tab: model.tabID) }
             )
-            .padding(.top, Theme.spacing8)
+            .padding(.top, Theme.step2)
             .transition(.opacity)
             .zIndex(1)
         }

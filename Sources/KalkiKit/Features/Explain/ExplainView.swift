@@ -56,17 +56,17 @@ struct ExplainView: View {
     private var content: some View {
         switch model.phase {
         case .idle, .running:
-            VStack(alignment: .leading, spacing: Theme.spacing12) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 Text("Running explain(\"executionStats\") on \(model.namespace)…")
                     .font(Theme.footnote)
                     .foregroundColor(Theme.textSecondary)
                 SkeletonRows(shape: .list, rows: 6)
             }
-            .padding(Theme.spacing16)
+            .padding(Theme.padCard)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
         case .failed(let message):
-            VStack(spacing: Theme.spacing12) {
+            VStack(spacing: Theme.gapRow) {
                 ErrorBanner(
                     text: message,
                     detail: model.failureDetail,
@@ -74,7 +74,7 @@ struct ExplainView: View {
                 )
                 Spacer(minLength: 0)
             }
-            .padding(Theme.spacing16)
+            .padding(Theme.padCard)
 
         case .loaded:
             if let plan = model.plan {
@@ -99,8 +99,10 @@ private struct ExplainHeaderView: View {
     @ObservedObject var model: ExplainModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
-            HStack(spacing: Theme.spacing8) {
+        // The mongosh preview line is subordinate to the title row, so it sits a `gapLabel` under
+        // it — the same pairing ``ProfilerHeaderView`` uses for its summary line.
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
+            HStack(spacing: Theme.gapInline) {
                 Text(model.namespace)
                     .font(Theme.title)
                     .foregroundColor(Theme.textPrimary)
@@ -108,7 +110,7 @@ private struct ExplainHeaderView: View {
                 Text(model.source.kindText)
                     .font(Theme.badge)
                     .foregroundColor(Theme.textSecondary)
-                    .padding(.horizontal, Theme.spacing6)
+                    .padding(.horizontal, Theme.stepChip)
                     .padding(.vertical, 2)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusBadge, style: .continuous)
@@ -121,7 +123,7 @@ private struct ExplainHeaderView: View {
                         .foregroundColor(Theme.textTertiary)
                 }
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 Button("Copy command") { model.copyCommand() }
                     .buttonStyle(.kalkiQuiet)
@@ -130,7 +132,7 @@ private struct ExplainHeaderView: View {
                 Button {
                     model.rerun()
                 } label: {
-                    HStack(spacing: Theme.spacing4) {
+                    HStack(spacing: Theme.gapLabel) {
                         Image(systemName: "arrow.clockwise")
                         Text("Re-run explain")
                     }
@@ -152,8 +154,8 @@ private struct ExplainHeaderView: View {
                 .truncationMode(.middle)
                 .textSelection(.enabled)
         }
-        .padding(.horizontal, Theme.spacing16)
-        .padding(.vertical, Theme.spacing10)
+        .padding(.horizontal, Theme.gutter)
+        .padding(.vertical, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.toolbarBackground)
     }
@@ -184,7 +186,10 @@ private struct ExplainResultView: View {
     }
 
     private var sections: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing14) {
+        // Each block below (banner aside) carries its own `SectionLabel` and card, so the gap
+        // between them is the between-sections role, not the within-a-section one — the same
+        // 12-vs-32 split `EditFormSection` documents.
+        VStack(alignment: .leading, spacing: Theme.gapSection) {
             if plan.hasCollectionScan {
                 CollectionScanBanner(model: model)
             }
@@ -206,7 +211,7 @@ private struct ExplainResultView: View {
             // then stretches to the bottom of the render. A `ScrollView` never has slack.
             if staticRendering { Spacer(minLength: 0) }
         }
-        .padding(Theme.spacing16)
+        .padding(Theme.padCard)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -219,13 +224,13 @@ private struct CollectionScanBanner: View {
     @ObservedObject var model: ExplainModel
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.spacing10) {
+        HStack(alignment: .top, spacing: Theme.gapInline) {
             Image(systemName: "exclamationmark.octagon.fill")
                 .font(Theme.heading)
                 .foregroundColor(Theme.errorText)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 Text(model.collectionScanMessage)
                     .font(Theme.bodyStrong)
                     .foregroundColor(Theme.errorText)
@@ -235,14 +240,14 @@ private struct CollectionScanBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Spacer(minLength: Theme.spacing10)
+            Spacer(minLength: Theme.gapInline)
 
             Button("Open Indexes") { model.openIndexes() }
                 .buttonStyle(.kalkiSecondary)
                 .disabled(!model.canOpenIndexes)
                 .help(model.openIndexesHelp)
         }
-        .padding(Theme.spacing12)
+        .padding(Theme.gutterTight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)
@@ -280,7 +285,7 @@ private struct ExplainMetricCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing2) {
+        VStack(alignment: .leading, spacing: Theme.stepMicro) {
             Text(label.uppercased())
                 .font(Theme.sectionLabel)
                 .foregroundColor(Theme.textTertiary)
@@ -306,8 +311,8 @@ private struct ExplainMetricCard: View {
                     .truncationMode(.middle)
             }
         }
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.vertical, Theme.spacing8)
+        .padding(.horizontal, Theme.padCard)
+        .padding(.vertical, Theme.step2)
         .frame(minWidth: ExplainMetricsLayout.cardMinimumWidth, alignment: .leading)
         .frame(height: ExplainMetricsLayout.cardHeight, alignment: .topLeading)
         .background(
@@ -338,13 +343,13 @@ private struct ExplainMetricsRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             SectionLabel("KEY METRICS")
 
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: ExplainMetricsLayout.cardMinimumWidth), spacing: Theme.spacing8)],
+                columns: [GridItem(.adaptive(minimum: ExplainMetricsLayout.cardMinimumWidth), spacing: Theme.gapInline)],
                 alignment: .leading,
-                spacing: Theme.spacing8
+                spacing: Theme.gapInline
             ) {
                 ExplainMetricCard(
                     label: "Returned",
@@ -411,8 +416,8 @@ private struct ExplainPlanTree: View {
     let plan: ExplainPlan
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
-            HStack(spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
+            HStack(spacing: Theme.gapInline) {
                 SectionLabel("WINNING PLAN")
                 Text(plan.summary)
                     .font(Theme.monoSmall)
@@ -463,23 +468,23 @@ private struct ExplainStageRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.spacing8) {
+        HStack(alignment: .top, spacing: Theme.gapInline) {
             if stage.depth > 0 {
                 Rectangle()
                     .fill(Theme.borderStrong)
                     .frame(width: Theme.hairline)
                     .frame(maxHeight: .infinity)
                     .padding(.leading, CGFloat(stage.depth - 1) * ExplainMetricsLayout.indentStep)
-                    .padding(.trailing, Theme.spacing6)
+                    .padding(.trailing, Theme.gapInline)
                     .accessibilityHidden(true)
             }
 
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapInline) {
                     Text(stage.name)
                         .font(Theme.mono(11, .semibold))
                         .foregroundColor(nameColor)
-                        .padding(.horizontal, Theme.spacing6)
+                        .padding(.horizontal, Theme.stepChip)
                         .padding(.vertical, 2)
                         .background(
                             RoundedRectangle(cornerRadius: Theme.radiusBadge, style: .continuous)
@@ -506,8 +511,10 @@ private struct ExplainStageRow: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.vertical, Theme.spacing6)
+        // A repeating dense row inside the plan tree's own bordered box — the `gutterTight` /
+        // `gapInline` pairing `ConnectionRowView` uses for its list rows.
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.gapInline)
         .frame(minHeight: ExplainMetricsLayout.stageRowHeight, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -526,12 +533,12 @@ private struct ExplainRejectedPlansView: View {
     let plans: [ExplainRejectedPlan]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             SectionLabel("REJECTED PLANS", trailingNote: "— \(plans.count) considered and discarded")
 
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 ForEach(plans) { plan in
-                    HStack(spacing: Theme.spacing8) {
+                    HStack(spacing: Theme.gapInline) {
                         Text(plan.summary)
                             .font(Theme.monoSmall)
                             .foregroundColor(Theme.textSecondary)
@@ -544,7 +551,7 @@ private struct ExplainRejectedPlansView: View {
                                 .foregroundColor(Theme.textTertiary)
                         }
                     }
-                    .padding(.horizontal, Theme.spacing10)
+                    .padding(.horizontal, Theme.gutterTight)
                     .frame(height: Theme.dataRowHeight)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -570,12 +577,12 @@ private struct ExplainRawJSONView: View {
     let staticRendering: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
-            HStack(spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
+            HStack(spacing: Theme.gapInline) {
                 Button {
                     model.toggleRaw()
                 } label: {
-                    HStack(spacing: Theme.spacing4) {
+                    HStack(spacing: Theme.gapLabel) {
                         Image(systemName: model.rawExpanded ? "chevron.down" : "chevron.right")
                             .font(Theme.monoTiny)
                             .accessibilityHidden(true)
@@ -627,10 +634,10 @@ private struct ExplainRawJSONView: View {
                 Text("Output truncated at \(ExplainModel.rawCharacterBudget) characters — use Copy for the whole reply.")
                     .font(Theme.caption)
                     .foregroundColor(Theme.textTertiary)
-                    .padding(.top, Theme.spacing6)
+                    .padding(.top, Theme.gapInline)
             }
         }
-        .padding(Theme.spacing10)
+        .padding(Theme.padCard)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

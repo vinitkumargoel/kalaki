@@ -95,6 +95,29 @@ final class SSHTunnelArgumentTests: XCTestCase {
         )
     }
 
+    /// An unbracketed IPv6 literal in a `-L` spec is a "Bad local forwarding specification" ssh
+    /// rejects outright: its parser splits on `:` and needs the brackets to tell a literal
+    /// address apart from the field separators. `arguments(for:forwards:)` used to interpolate
+    /// `forward.remote.host`/`.port` raw instead of going through `SSHEndpoint.description`,
+    /// which is exactly what puts the brackets on.
+    func testIPv6RemoteHostIsBracketedInTheForwardSpec() {
+        let config = SSHTunnelConfig(
+            host: "bastion",
+            user: "kalki",
+            authentication: .agent,
+            remotes: [SSHEndpoint(host: "fd00::1", port: 27_017)]
+        )
+        let arguments = ProcessTunnel.arguments(
+            for: config,
+            forwards: [forward(local: 51_234, remoteHost: "fd00::1", remotePort: 27_017)]
+        )
+        let localIndex = try? XCTUnwrap(arguments.firstIndex(of: "-L"))
+        XCTAssertNotNil(localIndex)
+        if let localIndex {
+            XCTAssertEqual(arguments[localIndex + 1], "127.0.0.1:51234:[fd00::1]:27017")
+        }
+    }
+
     func testPasswordNeverAppearsInTheArgumentList() {
         let password = "hunter2-do-not-leak"
         let config = SSHTunnelConfig(
@@ -157,6 +180,212 @@ final class SSHTunnelArgumentTests: XCTestCase {
         )
         XCTAssertFalse(config.redactedDescription.contains("s3cret"))
         XCTAssertEqual(config.redactedDescription, "kalki@bastion:22 → db:27017")
+    }
+}
+
+// MARK: - Secret-prompt gating
+
+/// Whether the askpass helper ever gets installed at all turns entirely on these two properties:
+/// `.agent` must never prompt, and a `.privateKey` only prompts when its passphrase is actually
+/// non-empty. Nothing in `SSHTunnelArgumentTests` exercises them directly — they are read from
+/// inside `ProcessTunnel.open`, never from a pure function a test calls itself — so a regression
+/// here (e.g. a locked key reporting `needsSecretPrompt == false`) would silently skip the whole
+/// askpass path with no test noticing.
+final class SSHTunnelSecretPromptGatingTests: XCTestCase {
+
+    private func config(_ authentication: SSHTunnelConfig.Authentication) -> SSHTunnelConfig {
+        SSHTunnelConfig(
+            host: "bastion",
+            user: "kalki",
+            authentication: authentication,
+            remotes: [SSHEndpoint(host: "db", port: 27_017)]
+        )
+    }
+
+    func testAgentAuthenticationNeverPrompts() {
+        let cfg = config(.agent)
+        XCTAssertFalse(cfg.needsSecretPrompt)
+        XCTAssertNil(cfg.promptSecret)
+    }
+
+    func testPasswordAuthenticationAlwaysPromptsWithThatPassword() {
+        let cfg = config(.password("hunter2"))
+        XCTAssertTrue(cfg.needsSecretPrompt)
+        XCTAssertEqual(cfg.promptSecret, "hunter2")
+    }
+
+    func testUnlockedPrivateKeyDoesNotPrompt() {
+        let cfg = config(.privateKey(path: "/tmp/key", passphrase: nil))
+        XCTAssertFalse(cfg.needsSecretPrompt)
+        XCTAssertNil(cfg.promptSecret)
+
+        let blank = config(.privateKey(path: "/tmp/key", passphrase: ""))
+        XCTAssertFalse(blank.needsSecretPrompt, "a blank passphrase is the same as none")
+        XCTAssertNil(blank.promptSecret)
+    }
+
+    func testLockedPrivateKeyPromptsWithThePassphrase() {
+        let cfg = config(.privateKey(path: "/tmp/key", passphrase: "correct-horse-battery-staple"))
+        XCTAssertTrue(cfg.needsSecretPrompt)
+        XCTAssertEqual(cfg.promptSecret, "correct-horse-battery-staple")
+    }
+}
+
+// MARK: - Askpass helper (the actual password/passphrase delivery path)
+
+/// `SSHAskpassHelper` — the script file plus the `SSH_ASKPASS` / `KALKI_SSH_ASKPASS_SECRET`
+/// environment pair `ProcessTunnel.open` wires up around it (`SSHTunnel.swift:707-726`) — is the
+/// one place a password or key passphrase actually travels on its way to `ssh`. Every case in
+/// `SSHTunnelArgumentTests` above only proves the secret is absent from `argv`; none of them ever
+/// call `install()`, read the file it writes, run it, or prove `remove()` actually deletes it.
+/// These do — against real temporary files under the system temp directory only, never touching
+/// `~/.ssh` or any real SSH configuration.
+final class SSHAskpassHelperTests: XCTestCase {
+
+    private var cleanupPaths: [URL] = []
+
+    override func tearDown() {
+        for path in cleanupPaths {
+            try? FileManager.default.removeItem(at: path)
+        }
+        cleanupPaths = []
+        super.tearDown()
+    }
+
+    private func posixPermissions(of url: URL) throws -> Int {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        return try XCTUnwrap(attributes[.posixPermissions] as? Int)
+    }
+
+    func testInstallCreatesAPrivateDirectoryAndAPrivateScript() throws {
+        let helper = try SSHAskpassHelper.install()
+        cleanupPaths.append(helper.directory)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: helper.directory.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: helper.script.path))
+        XCTAssertEqual(
+            try posixPermissions(of: helper.directory) & 0o777, 0o700,
+            "the directory sits under the shared /tmp, so it must not be group- or "
+                + "world-readable"
+        )
+        XCTAssertEqual(
+            try posixPermissions(of: helper.script) & 0o777, 0o700,
+            "the script's own permissions must be tight independent of its directory's"
+        )
+        helper.remove()
+    }
+
+    /// The whole point of the helper: it never carries the secret itself, only a reference to the
+    /// environment variable `ProcessTunnel.open` sets right before spawning `ssh`. A future
+    /// "simplification" that baked a real secret into the script body — e.g.
+    /// `printf '%s\n' 'hunter2'` in place of reading `$KALKI_SSH_ASKPASS_SECRET` — would leave a
+    /// live credential sitting in a file on disk. This proves today's script does not do that,
+    /// and that reading the variable is not just present as text but actually functions when the
+    /// script is run exactly as `ProcessTunnel.open` runs it.
+    func testTheScriptOnlyReferencesTheEnvironmentVariableAndActuallyEchoesIt() throws {
+        let helper = try SSHAskpassHelper.install()
+        cleanupPaths.append(helper.directory)
+        defer { helper.remove() }
+
+        let body = try String(contentsOf: helper.script, encoding: .utf8)
+        XCTAssertTrue(
+            body.contains("$" + SSHAskpassHelper.secretVariable),
+            "the script must read the secret from its environment rather than carry one of its own"
+        )
+
+        let distinctiveSecret = "kalki-test-secret-\(UUID().uuidString)"
+        XCTAssertFalse(body.contains(distinctiveSecret), "sanity check on the marker itself")
+
+        // Run the real script exactly as the SSH_ASKPASS program would be run, with the secret
+        // arriving only through the environment — never as an argument.
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [helper.script.path]
+        XCTAssertFalse(
+            process.arguments?.joined().contains(distinctiveSecret) ?? true,
+            "the secret must not travel as an argument to the helper either"
+        )
+        var environment = ProcessInfo.processInfo.environment
+        environment[SSHAskpassHelper.secretVariable] = distinctiveSecret
+        process.environment = environment
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        let output = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        XCTAssertEqual(output, distinctiveSecret + "\n", "the helper must echo exactly the secret, nothing more")
+
+        // And, independent of the above, the file on disk must never come to contain the value
+        // it just proved it can produce.
+        let bodyAfterRunning = try String(contentsOf: helper.script, encoding: .utf8)
+        XCTAssertFalse(bodyAfterRunning.contains(distinctiveSecret))
+    }
+
+    func testRemoveDeletesTheDirectoryAndEverythingInIt() throws {
+        let helper = try SSHAskpassHelper.install()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: helper.directory.path))
+        helper.remove()
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: helper.directory.path),
+            "remove() must leave nothing behind — a stray 0700 directory per failed login would "
+                + "otherwise accumulate under /tmp forever"
+        )
+        XCTAssertFalse(FileManager.default.fileExists(atPath: helper.script.path))
+    }
+
+    /// The exact contract `ProcessTunnel.open` leans on: `defer { askpass?.remove() }` runs
+    /// whichever way the function leaves — success, a thrown `SSHTunnelFailure`, or (below) the
+    /// owning task being cancelled mid-`await`. Reproduced directly against the helper rather
+    /// than trusted by construction.
+    func testRemoveRunsOnTheThrowingPath() throws {
+        struct Probe: Error {}
+        var installedDirectory: URL?
+
+        func openLike() throws {
+            let helper = try SSHAskpassHelper.install()
+            installedDirectory = helper.directory
+            defer { helper.remove() }
+            throw Probe()
+        }
+
+        XCTAssertThrowsError(try openLike())
+        let directory = try XCTUnwrap(installedDirectory)
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: directory.path),
+            "a thrown error must not leave the helper behind — the same defer shape "
+                + "ProcessTunnel.open uses around the real ssh spawn"
+        )
+    }
+
+    /// `Task.cancel()` firing while `open()` is suspended on an `await` does not skip its `defer`
+    /// blocks — cancellation in Swift is cooperative, not a stack unwind — so the helper must
+    /// still be removed. Reproduced with the same install / `defer { remove() }` / suspend /
+    /// cancel shape `ProcessTunnel.open` actually has around spawning and waiting on `ssh`.
+    func testRemoveRunsWhenTheOwningTaskIsCancelledMidAwait() async throws {
+        actor Box {
+            var directory: URL?
+            func set(_ value: URL) { directory = value }
+        }
+        let box = Box()
+
+        let task = Task {
+            let helper = try SSHAskpassHelper.install()
+            await box.set(helper.directory)
+            defer { helper.remove() }
+            try await Task.sleep(nanoseconds: 5_000_000_000)
+        }
+
+        try await Task.sleep(nanoseconds: 100_000_000)
+        task.cancel()
+        _ = try? await task.value
+
+        let capturedDirectory = await box.directory
+        let directory = try XCTUnwrap(capturedDirectory)
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: directory.path),
+            "a cancelled tunnel open must not leave the askpass helper behind on disk"
+        )
     }
 }
 
@@ -300,6 +529,44 @@ final class SSHTunnelDiagnosticsTests: XCTestCase {
     func testAdministrativelyProhibitedIsAForwardFailure() {
         let failure = classify("channel 1: open failed: administratively prohibited: open failed", exit: nil)
         XCTAssertEqual(failure.kind, .forwardFailed)
+    }
+
+    /// The readiness gate's own post-connect check used to grep only for "open failed" and
+    /// "administratively prohibited" — a strict subset of what `classify` (and now `match`, which
+    /// the gate routes through) recognise as a forward failure. A local bind conflict on the
+    /// loopback port — the signature a squatter that grabbed a freed port during the TOCTOU
+    /// window leaves behind — prints exactly this pair of lines and must classify the same way.
+    func testLocalBindConflictIsAForwardFailure() {
+        let transcript = """
+            channel_setup_fwd_listener_tcpip: cannot listen to port: 51234
+            bind [127.0.0.1]:51234: Address already in use
+            """
+        let failure = classify(transcript, exit: 255)
+        XCTAssertEqual(failure.kind, .forwardFailed)
+        XCTAssertTrue(failure.detail.contains("could not reach the MongoDB host"), failure.detail)
+    }
+
+    /// `match` is what the readiness gate now calls with only a transcript in hand, no exit
+    /// status yet — it must not manufacture a failure out of ssh's ordinary silence, or a
+    /// perfectly healthy tunnel would start failing to open.
+    func testMatchFindsNothingInABenignOrEmptyTranscript() {
+        XCTAssertNil(SSHTunnelDiagnostics.match(stderr: "", bastion: bastion))
+        XCTAssertNil(
+            SSHTunnelDiagnostics.match(
+                stderr: "debug1: Authenticated to bastion.example.com ([127.0.0.1]:22).",
+                bastion: bastion
+            )
+        )
+    }
+
+    /// `classify` must keep agreeing with `match` now that it delegates to it — the "died after
+    /// connect" and generic fallbacks are only reached once `match` has already come back empty.
+    func testClassifyAndMatchAgreeOnAForwardFailure() {
+        let transcript = "channel 2: open failed: connect failed: Connection refused"
+        let matched = try? XCTUnwrap(SSHTunnelDiagnostics.match(stderr: transcript, bastion: bastion))
+        let classified = classify(transcript, exit: nil)
+        XCTAssertEqual(matched?.kind, classified.kind)
+        XCTAssertEqual(matched?.detail, classified.detail)
     }
 
     func testSilentExitAfterReadinessIsADeathNotAConnectFailure() {
@@ -618,7 +885,36 @@ final class SSHTunnelLiveFailureTests: XCTestCase {
             await handle.close()
             XCTFail("opened a tunnel with nothing to forward")
         } catch let failure as SSHTunnelFailure {
-            XCTAssertEqual(failure.kind, .unsupportedCombination)
+            // `.invalidConfiguration`, not `.unsupportedCombination`: nothing to forward is a
+            // Kalki-side setup problem, not a TLS/SRV-shaped refusal, and must not surface to the
+            // user as a TLS error the way `.unsupportedCombination` does.
+            XCTAssertEqual(failure.kind, .invalidConfiguration)
+            guard case .network = failure.kalkiError else {
+                return XCTFail("expected .network, got \(failure.kalkiError)")
+            }
+        } catch {
+            XCTFail("unexpected error \(error)")
+        }
+    }
+
+    /// The one call site the previous mapping got badly wrong: neither a missing SSH host/user
+    /// nor a broken askpass helper has anything to do with TLS, so they must not share
+    /// `.unsupportedCombination`'s `.tls` mapping the way they used to.
+    func testMissingHostOrUserIsInvalidConfigurationNotUnsupportedCombination() async {
+        let config = SSHTunnelConfig(
+            host: "",
+            user: "",
+            remotes: [SSHEndpoint(host: "db", port: 27_017)]
+        )
+        do {
+            let handle = try await ProcessTunnel.shared.open(config)
+            await handle.close()
+            XCTFail("opened a tunnel with no host or user")
+        } catch let failure as SSHTunnelFailure {
+            XCTAssertEqual(failure.kind, .invalidConfiguration)
+            guard case .network = failure.kalkiError else {
+                return XCTFail("expected .network, got \(failure.kalkiError)")
+            }
         } catch {
             XCTFail("unexpected error \(error)")
         }
@@ -691,6 +987,46 @@ final class LoopbackRelayTunnel: SSHTunnelProviding {
     }
 }
 
+/// A tunnel that "opens" instantly without spawning any process, counting `open`/`close` so a
+/// test can assert on tunnel lifecycle without a real bastion — the loopback port it hands back
+/// (1, never a mongod) is what makes the Mongo-level half of the connection fail on its own.
+final class CountingFakeTunnel: SSHTunnelProviding, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _openCount = 0
+    private var _closeCount = 0
+
+    var openCount: Int {
+        lock.lock(); defer { lock.unlock() }
+        return _openCount
+    }
+
+    var closeCount: Int {
+        lock.lock(); defer { lock.unlock() }
+        return _closeCount
+    }
+
+    func open(_ config: SSHTunnelConfig) async throws -> SSHTunnelHandle {
+        lock.lock()
+        _openCount += 1
+        lock.unlock()
+        let (events, continuation) = AsyncStream<SSHTunnelEvent>.makeStream()
+        return SSHTunnelHandle(
+            bastion: SSHEndpoint(host: config.host, port: config.port),
+            forwards: config.remotes.map {
+                SSHTunnelHandle.Forward(remote: $0, local: SSHEndpoint(host: "127.0.0.1", port: 1))
+            },
+            events: events,
+            closer: { [weak self] in
+                guard let self else { return }
+                self.lock.lock()
+                self._closeCount += 1
+                self.lock.unlock()
+                continuation.finish()
+            }
+        )
+    }
+}
+
 final class SSHTunnelSessionTests: XCTestCase {
 
     func testATunnelledSessionReadsTheLiveServerThroughTheRewrittenURI() async throws {
@@ -755,6 +1091,41 @@ final class SSHTunnelSessionTests: XCTestCase {
         try await Task.sleep(nanoseconds: 200_000_000)
         let stillTunnelled = await session.isTunnelled
         XCTAssertFalse(stillTunnelled, "Test Connection left its tunnel open")
+        await session.disconnect()
+    }
+
+    /// `connect()`'s catch block used to call `teardownCluster()` but not `teardownTunnel()` —
+    /// the one failure path that left an already-opened tunnel (an authenticated ssh child and
+    /// its loopback listener, in production) running behind an errored session. No real bastion
+    /// needed: this tunnel opens instantly via a counting fake, and the Mongo-level failure comes
+    /// from nothing listening on the rebound port at all.
+    func testAFailedConnectTearsDownATunnelThatAlreadyOpened() async throws {
+        let fake = CountingFakeTunnel()
+        let target = MongoTarget(
+            name: "good-tunnel-bad-mongo",
+            uri: "mongodb://127.0.0.1:1/",
+            defaultDatabase: "admin",
+            connectTimeoutMS: 1_000,
+            maximumReconnectAttempts: 0,
+            ssh: SSHTunnelOptions(host: "bastion.test", user: "kalki", authKind: .privateKey)
+        )
+        let session = MongoSession(target: target)
+        await session.useTunnelProvider(fake)
+
+        do {
+            try await session.connect()
+            XCTFail("connected to port 1, which is never a mongod")
+        } catch {
+            // Expected: the tunnel opens fine, but there is nothing real behind it.
+        }
+
+        XCTAssertEqual(fake.openCount, 1)
+        XCTAssertEqual(
+            fake.closeCount, 1,
+            "a failed connect through an already-open tunnel must close it, not leave it running"
+        )
+        let tunnelled = await session.isTunnelled
+        XCTAssertFalse(tunnelled, "the session still believes it holds a live tunnel")
         await session.disconnect()
     }
 

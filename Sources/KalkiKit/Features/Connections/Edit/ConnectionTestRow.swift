@@ -54,8 +54,8 @@ struct ConnectionTestFailurePanel: View {
     private var isExpanded: Bool { expandedOverride ?? initiallyExpanded }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Theme.gapTight) {
+            VStack(alignment: .leading, spacing: Theme.stepMicro) {
                 (
                     Text("✕ \(failure.headline)").font(Theme.controlStrong)
                         + Text(" \(failure.continuation)").font(Theme.control)
@@ -66,14 +66,14 @@ struct ConnectionTestFailurePanel: View {
 
                 // Top-aligned with a spacer so the disclosure stays at the trailing edge of the
                 // first line instead of being pushed around by a wrapping cause sentence.
-                HStack(alignment: .top, spacing: Theme.spacing10) {
+                HStack(alignment: .top, spacing: Theme.gapInline) {
                     Text(failure.cause)
                         .font(Theme.control)
                         .foregroundColor(Theme.errorTextSoft)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
 
-                    Spacer(minLength: Theme.spacing8)
+                    Spacer(minLength: Theme.gapInline)
 
                     Button {
                         expandedOverride = !isExpanded
@@ -93,7 +93,7 @@ struct ConnectionTestFailurePanel: View {
             }
 
             if isExpanded {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapTight) {
                     Text(failure.details)
                         .font(Theme.monoSmall)
                         .foregroundColor(Theme.errorTextSoft)
@@ -146,7 +146,7 @@ struct ConnectionTestResultView: View {
             EmptyView()
 
         case .testing(let progress):
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapTight) {
                 ConnectionTestSpinner()
                 Text(progress.text)
                     .font(Theme.control)
@@ -156,8 +156,8 @@ struct ConnectionTestResultView: View {
                     .buttonStyle(.kalkiQuiet)
                     .help("Stop the connection test")
             }
-            .padding(.horizontal, Theme.spacing10)
-            .padding(.vertical, Theme.spacing4)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.vertical, Theme.gapLabel)
             .background(
                 RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                     .fill(Theme.chipBackground)
@@ -182,9 +182,56 @@ struct ConnectionTestResultView: View {
     }
 }
 
+// MARK: - Button
+
+/// The secondary *Test Connection* action on its own.
+///
+/// Split out from ``ConnectionTestRow`` so the sheet footer can place the button on the action
+/// line while a multi-line failure panel takes the line above it, without either of them being
+/// rebuilt a second time somewhere else.
+struct ConnectionTestButton: View {
+
+    var isEnabled: Bool = true
+    var disabledReason: String?
+    var run: () -> Void
+
+    @Environment(\.connectionEditorStaticRendering) private var isStatic
+
+    var body: some View {
+        if isStatic {
+            Text("Test Connection")
+                .font(Theme.controlStrong)
+                .foregroundColor(Theme.textPrimarySoft)
+                .fixedSize()
+                .padding(.horizontal, Theme.gutterTight)
+                .padding(.vertical, ConnectionEditMetrics.fieldPaddingVertical)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
+                        .fill(Theme.contentBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
+                        .strokeBorder(Theme.inputBorder, lineWidth: Theme.hairline)
+                )
+                .opacity(isEnabled ? 1 : 0.45)
+        } else {
+            Button(action: run) {
+                Text("Test Connection").font(Theme.controlStrong)
+            }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(!isEnabled)
+                .help(disabledReason ?? "Test these settings against the server without saving")
+                .accessibilityLabel("Test connection")
+        }
+    }
+}
+
 // MARK: - Row
 
-/// The Test Connection row above the sheet footer (2d) — button plus the live result.
+/// The Test Connection button with its live result beside it (2e).
+///
+/// The sheet composes the two halves itself so a failure panel can wrap over the full footer
+/// width; this pairing is what the 2e state board renders, and what a reviewer compares.
 struct ConnectionTestRow: View {
 
     let state: ConnectionTestState
@@ -194,34 +241,9 @@ struct ConnectionTestRow: View {
     var cancel: () -> Void = {}
     var detailsExpanded: Bool = false
 
-    @Environment(\.connectionEditorStaticRendering) private var isStatic
-
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.spacing10) {
-            if isStatic {
-                Text("Test Connection")
-                    .font(Theme.controlStrong)
-                    .foregroundColor(Theme.textPrimarySoft)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
-                            .fill(Theme.contentBackground)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
-                            .strokeBorder(Theme.inputBorder, lineWidth: Theme.hairline)
-                    )
-                    .opacity(isEnabled ? 1 : 0.45)
-            } else {
-                Button(action: run) {
-                    Text("Test Connection").font(Theme.controlStrong)
-                }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(!isEnabled)
-                    .help(disabledReason ?? "Test these settings against the server without saving")
-                    .accessibilityLabel("Test connection")
-            }
+        HStack(alignment: .top, spacing: Theme.gapInline) {
+            ConnectionTestButton(isEnabled: isEnabled, disabledReason: disabledReason, run: run)
 
             ConnectionTestResultView(
                 state: state,
@@ -231,12 +253,7 @@ struct ConnectionTestRow: View {
             )
 
             // A failure panel fills the row; the pills sit left with the slack after them.
-            if !isFailure { Spacer(minLength: 0) }
+            if !state.isFailure { Spacer(minLength: 0) }
         }
-    }
-
-    private var isFailure: Bool {
-        if case .failure = state { return true }
-        return false
     }
 }

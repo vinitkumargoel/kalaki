@@ -96,7 +96,7 @@ struct DocumentTreeView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.vertical, Theme.spacing4)
+            .padding(.vertical, Theme.step1)
         } else {
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
@@ -107,7 +107,7 @@ struct DocumentTreeView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, Theme.spacing4)
+                    .padding(.vertical, Theme.step1)
                 }
                 .onChange(of: tree.focusedIndex) { scrollToFocus(proxy) }
             }
@@ -134,14 +134,14 @@ struct DocumentTreeView: View {
             Button {
                 tree.revealMore(parent)
             } label: {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapLabel) {
                     Image(systemName: "ellipsis.circle")
                         .font(Theme.uiFixed(9))
                     Text("Show \(remaining) more")
                         .font(Theme.caption)
                 }
                 .foregroundColor(Theme.textSecondary)
-                .padding(.leading, DocumentTreeRowView.indentStep * CGFloat(depth) + Theme.spacing12)
+                .padding(.leading, DocumentTreeRowView.indentStep * CGFloat(depth) + Theme.gutterTight)
                 .frame(height: DocumentTreeRowView.rowHeight, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

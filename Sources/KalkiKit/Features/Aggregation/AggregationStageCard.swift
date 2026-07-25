@@ -97,7 +97,7 @@ struct AggregationStageCard: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Image(systemName: "line.3.horizontal")
                 .font(Theme.monoTiny)
                 .foregroundColor(Theme.textQuaternary)
@@ -134,7 +134,7 @@ struct AggregationStageCard: View {
                 )
             }
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             previewToggle
 
@@ -147,7 +147,7 @@ struct AggregationStageCard: View {
             .help("Delete stage \(position)")
             .accessibilityLabel("Delete stage \(position)")
         }
-        .padding(.horizontal, Theme.spacing10)
+        .padding(.horizontal, Theme.padCard)
         .frame(height: Theme.headerRowHeight + 4)
     }
 
@@ -155,7 +155,7 @@ struct AggregationStageCard: View {
         Button {
             model.togglePreview(stageID: stage.id)
         } label: {
-            HStack(spacing: Theme.spacing4) {
+            HStack(spacing: Theme.gapLabel) {
                 Text("Preview")
                     .font(Theme.caption)
                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
@@ -198,8 +198,8 @@ struct AggregationStageCard: View {
             isInvalid: stage.isEnabled && !status.isValid,
             height: AggregationMetrics.stageEditorHeight
         )
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.bottom, Theme.spacing8)
+        .padding(.horizontal, Theme.padCard)
+        .padding(.bottom, Theme.step2)
     }
 
     // MARK: Parse error (AGG-1)
@@ -208,7 +208,7 @@ struct AggregationStageCard: View {
         Button {
             model.caretRequests[stage.id] = status.position
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.spacing6) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 9))
                 Text(errorText)
@@ -218,8 +218,8 @@ struct AggregationStageCard: View {
                 Spacer(minLength: 0)
             }
             .foregroundColor(Theme.errorText)
-            .padding(.horizontal, Theme.spacing10)
-            .padding(.bottom, Theme.spacing8)
+            .padding(.horizontal, Theme.padCard)
+            .padding(.bottom, Theme.step2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -305,12 +305,12 @@ struct AggregationPreviewStrip: View {
     private var preview: AggregationStagePreview? { model.previews[stage.id] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             header
             content
         }
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.vertical, Theme.spacing8)
+        .padding(.horizontal, Theme.padCard)
+        .padding(.vertical, Theme.step2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.contentBackgroundAlt)
         .overlay(alignment: .top) {
@@ -319,7 +319,7 @@ struct AggregationPreviewStrip: View {
     }
 
     private var header: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             Text("AFTER THIS STAGE")
                 .font(Theme.uiFixed(9, .semibold))
                 .kerning(0.4)

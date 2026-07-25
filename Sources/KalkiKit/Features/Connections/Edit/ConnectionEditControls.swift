@@ -48,7 +48,11 @@ struct EditTextField: View {
     /// `false` draws the field as a read-only label. Used for settings the bundled driver cannot
     /// honour: they stay visible and keep their value, they just cannot be typed into.
     var isEnabled: Bool = true
-    var width: CGFloat? = 280
+    /// `nil` fills the row's field column, which ``EditFormRow`` has already capped at
+    /// ``Theme/measureForm``. Give a width only to a field whose content has a known short shape —
+    /// a port, a millisecond timeout — where filling the column would advertise room that can
+    /// never be used.
+    var width: CGFloat?
     let label: String
     var help: String?
 
@@ -61,25 +65,52 @@ struct EditTextField: View {
     }
 
     var body: some View {
-        Group {
-            if isStatic || !isEnabled {
-                Text(staticText.isEmpty ? placeholder : staticText)
-                    .foregroundColor(staticText.isEmpty ? Theme.textTertiary : Theme.textPrimarySoft)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .lineLimit(1)
-                    .kalkiField(mono: mono, invalid: invalid)
-            } else if secure {
-                SecureField(placeholder, text: $text)
-                    .kalkiField(mono: mono, invalid: invalid)
-            } else {
-                TextField(placeholder, text: $text)
-                    .kalkiField(mono: mono, invalid: invalid)
-            }
+        chrome
+            .fieldColumnWidth(width)
+            .opacity(isEnabled ? 1 : EditControlDimming.unavailableOpacity)
+            .accessibilityLabel(isEnabled ? label : "\(label), unavailable")
+            .help(help ?? label)
+    }
+
+    @ViewBuilder
+    private var chrome: some View {
+        if isStatic || !isEnabled {
+            Text(staticText.isEmpty ? placeholder : staticText)
+                .foregroundColor(staticText.isEmpty ? Theme.textTertiary : Theme.textPrimarySoft)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(1)
+                .kalkiField(mono: mono, invalid: invalid)
+        } else if secure {
+            SecureField(placeholder, text: $text)
+                .kalkiField(mono: mono, invalid: invalid)
+        } else {
+            TextField(placeholder, text: $text)
+                .kalkiField(mono: mono, invalid: invalid)
         }
-        .frame(width: width)
-        .opacity(isEnabled ? 1 : EditControlDimming.unavailableOpacity)
-        .accessibilityLabel(isEnabled ? label : "\(label), unavailable")
-        .help(help ?? label)
+    }
+}
+
+// MARK: - Field width
+
+private struct FieldColumnWidth: ViewModifier {
+
+    /// `nil` means "take the field column", which the row has already bounded.
+    let width: CGFloat?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let width {
+            content.frame(width: width, alignment: .leading)
+        } else {
+            content.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private extension View {
+    /// Sizes a control to its own width, or to the field column when it has none.
+    func fieldColumnWidth(_ width: CGFloat?) -> some View {
+        modifier(FieldColumnWidth(width: width))
     }
 }
 
@@ -90,7 +121,8 @@ struct EditPopup<Value: Hashable>: View {
 
     @Binding var selection: Value
     let options: [(value: Value, title: String)]
-    var width: CGFloat = 280
+    /// `nil` fills the field column — see ``EditTextField/width``.
+    var width: CGFloat?
     let label: String
     var help: String?
     /// Returns `false` for an option that must stay **visible but unselectable**. Dropping such an
@@ -129,27 +161,29 @@ struct EditPopup<Value: Hashable>: View {
                 .buttonStyle(.plain)
             }
         }
-        .frame(width: width)
+        .fieldColumnWidth(width)
         .accessibilityLabel(label)
         .accessibilityValue(title)
         .help(help ?? "\(label): \(title)")
     }
 
     private var chrome: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text(title)
                 .font(Theme.body)
                 .foregroundColor(Theme.textPrimarySoft)
                 .lineLimit(1)
-            Spacer(minLength: Theme.spacing6)
+            Spacer(minLength: Theme.gapTight)
             Text("⌃⌄")
                 .font(Theme.uiFixed(9))
                 .foregroundColor(Theme.textTertiary)
                 .accessibilityHidden(true)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .frame(width: width, alignment: .leading)
+        // Mirrors `KalkiFieldModifier` exactly, so the pop-up and the text field beside it are the
+        // same box at the same height rather than two boxes that nearly match.
+        .padding(.horizontal, ConnectionEditMetrics.fieldPaddingHorizontal)
+        .padding(.vertical, ConnectionEditMetrics.fieldPaddingVertical)
+        .fieldColumnWidth(width)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
                 .fill(Theme.contentBackground)
@@ -174,10 +208,10 @@ struct EditRadioRow<Value: Hashable>: View {
     @Environment(\.connectionEditorStaticRendering) private var isStatic
 
     var body: some View {
-        HStack(spacing: Theme.spacing12) {
+        HStack(spacing: Theme.gapRow) {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
                 let isSelected = option.value == selection
-                let content = HStack(spacing: Theme.spacing4) {
+                let content = HStack(spacing: Theme.gapLabel) {
                     Text(isSelected ? "◉" : "○")
                         .font(Theme.body)
                         .foregroundColor(isSelected ? Theme.accent : Theme.textSecondary)
@@ -218,7 +252,7 @@ struct EditCheckbox: View {
     @Environment(\.connectionEditorStaticRendering) private var isStatic
 
     var body: some View {
-        let content = HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
+        let content = HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
             ZStack {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .fill(isOn ? Theme.accent : Theme.contentBackground)
@@ -233,7 +267,7 @@ struct EditCheckbox: View {
             .frame(width: 13, height: 13)
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: Theme.spacing2) {
+            VStack(alignment: .leading, spacing: Theme.stepMicro) {
                 Text(title)
                     .font(Theme.body)
                     .foregroundColor(Theme.textPrimarySoft)
@@ -280,13 +314,14 @@ struct EditFilePickerRow: View {
     @Environment(\.connectionEditorStaticRendering) private var isStatic
 
     var body: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
+            // No explicit width: the path takes whatever the field column has left after the
+            // button, so a long `/etc/ssl/...` path is readable instead of ellipsised at 200 pt.
             EditTextField(
                 text: $path,
                 placeholder: placeholder,
                 mono: true,
                 isEnabled: isEnabled,
-                width: 200,
                 label: label,
                 help: help ?? (path.isEmpty ? "No file chosen yet" : path)
             )
@@ -294,8 +329,9 @@ struct EditFilePickerRow: View {
                 Text("Choose…")
                     .font(Theme.control)
                     .foregroundColor(Theme.textPrimarySoft)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
+                    .fixedSize()
+                    .padding(.horizontal, Theme.gutterTight)
+                    .padding(.vertical, ConnectionEditMetrics.fieldPaddingVertical)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                             .fill(Theme.contentBackground)
@@ -335,7 +371,7 @@ struct EditColorTagPicker: View {
     @Environment(\.connectionEditorStaticRendering) private var isStatic
 
     var body: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             ForEach(ConnectionColorTag.allCases, id: \.self) { tag in
                 let dot = ZStack {
                     Circle()
@@ -377,14 +413,16 @@ struct ConnectionEditTabStrip: View {
     @Environment(\.connectionEditorStaticRendering) private var isStatic
 
     var body: some View {
-        HStack(spacing: 2) {
+        // The tabs are spaced apart rather than padded, so each underline is exactly as wide as
+        // the word it belongs to (visual.html §4). Padding instead would give "General" and
+        // "Authentication" underlines of near-equal weight and lose which one is selected.
+        HStack(spacing: Theme.padSheet) {
             ForEach(ConnectionEditTab.allCases) { tab in
                 let isSelected = tab == selection
                 let content = Text(tab.title)
                     .font(isSelected ? Theme.bodyStrong : Theme.body)
                     .foregroundColor(isSelected ? Theme.accentDark : Theme.textSecondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.bottom, Theme.gapInline)
                     .overlay(alignment: .bottom) {
                         Rectangle()
                             .fill(isSelected ? Theme.accent : Color.clear)
@@ -430,9 +468,14 @@ struct EditParameterEditor: View {
                     .font(Theme.monoData)
                     .foregroundColor(text.isEmpty ? Theme.textTertiary : Theme.textPrimarySoft)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .frame(width: 280, height: 56, alignment: .topLeading)
+                    .padding(.horizontal, ConnectionEditMetrics.fieldPaddingHorizontal)
+                    .padding(.vertical, ConnectionEditMetrics.fieldPaddingVertical)
+                    .frame(
+                        maxWidth: .infinity,
+                        minHeight: ConnectionEditMetrics.parameterEditorHeight,
+                        maxHeight: ConnectionEditMetrics.parameterEditorHeight,
+                        alignment: .topLeading
+                    )
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
                             .fill(Theme.contentBackground)
@@ -449,9 +492,12 @@ struct EditParameterEditor: View {
                     .font(Theme.monoData)
                     .foregroundColor(Theme.textPrimarySoft)
                     .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .frame(width: 280, height: 56)
+                    // `TextEditor` carries its own text inset, so the box padding is stepped down
+                    // to land the first character on the same x as a plain field's.
+                    .padding(.horizontal, Theme.stepChip)
+                    .padding(.vertical, Theme.stepMicro)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: ConnectionEditMetrics.parameterEditorHeight)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
                             .fill(Theme.contentBackground)

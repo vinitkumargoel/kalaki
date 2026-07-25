@@ -115,7 +115,7 @@ struct CreateIndexSheet: View {
     // MARK: Form
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             modePicker
             if model.mode == .fields { fieldRows } else { specialSection }
             Divider().overlay(Theme.borderHairlineWarm)
@@ -132,14 +132,14 @@ struct CreateIndexSheet: View {
                 )
             }
         }
-        .padding(.horizontal, Theme.spacing20)
-        .padding(.bottom, Theme.spacing16)
+        .padding(.horizontal, Theme.padSheet)
+        .padding(.bottom, Theme.gutter)
     }
 
     // MARK: Header
 
     private var headerSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             Text("New index on \(collection)")
                 .font(Theme.sheetTitle)
                 .foregroundColor(Theme.textPrimary)
@@ -149,9 +149,9 @@ struct CreateIndexSheet: View {
                 .foregroundColor(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, Theme.spacing20)
-        .padding(.top, Theme.spacing20)
-        .padding(.bottom, Theme.spacing14)
+        .padding(.horizontal, Theme.padSheet)
+        .padding(.top, Theme.padSheet)
+        .padding(.bottom, Theme.gapRow)
     }
 
     // MARK: Shape
@@ -177,7 +177,7 @@ struct CreateIndexSheet: View {
     }
 
     private var fieldRows: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             SectionLabel("KEYS", trailingNote: model.isSamplingFields ? "sampling field names…" : nil)
             ForEach(model.rows) { row in
                 fieldRow(row)
@@ -198,7 +198,7 @@ struct CreateIndexSheet: View {
         )
         let suggestions = model.suggestions(for: row)
 
-        return HStack(spacing: Theme.spacing6) {
+        return HStack(spacing: Theme.gapInline) {
             IndexTextField(
                 placeholder: "field.path",
                 text: binding.name,
@@ -269,7 +269,7 @@ struct CreateIndexSheet: View {
     }
 
     private var specialSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             SectionLabel("SPECIAL TYPE")
             if staticRendering {
                 StaticSegments(
@@ -307,7 +307,7 @@ struct CreateIndexSheet: View {
     // MARK: Options
 
     private var optionsSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing10) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             SectionLabel("OPTIONS")
 
             Toggle("Unique — reject duplicate keys", isOn: $model.unique)
@@ -321,7 +321,7 @@ struct CreateIndexSheet: View {
             Toggle("Hidden — build it but keep it from the planner", isOn: $model.hidden)
                 .help("Adds hidden: true. Useful to rehearse dropping an index without losing it.")
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Toggle("Expire documents after", isOn: $model.ttlEnabled)
                     .disabled(!model.ttlAvailable)
                     .help(model.ttlBlockedReason ?? "Adds expireAfterSeconds — the server deletes documents "
@@ -366,7 +366,7 @@ struct CreateIndexSheet: View {
                       : "Shortcut for collation { locale: \"en\", strength: 2 }.")
 
             DisclosureGroup(isExpanded: $model.showsFullCollation) {
-                HStack(spacing: Theme.spacing8) {
+                HStack(spacing: Theme.gapInline) {
                     IndexTextField(
                         placeholder: "en",
                         text: $model.collationLocale,
@@ -377,7 +377,7 @@ struct CreateIndexSheet: View {
                     .frame(width: 120)
                     if staticRendering {
                         // `Stepper` is AppKit-backed and rasterises as a hazard bar.
-                        HStack(spacing: Theme.spacing4) {
+                        HStack(spacing: Theme.gapLabel) {
                             Text("Strength \(model.collationStrength)")
                                 .font(Theme.body)
                                 .foregroundColor(Theme.textPrimarySoft)
@@ -396,7 +396,7 @@ struct CreateIndexSheet: View {
                               + "3 case-sensitive, 4 punctuation, 5 identical.")
                     }
                 }
-                .padding(.top, Theme.spacing6)
+                .padding(.top, Theme.gapRow)
             } label: {
                 Text("Full collation")
                     .font(Theme.body)
@@ -440,7 +440,7 @@ struct CreateIndexSheet: View {
     // MARK: Footer
 
     private var footerSection: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             if model.isSubmitting {
                 ProgressView().controlSize(.small).accessibilityHidden(true)
                 Text("Building on the server…")
@@ -472,8 +472,8 @@ struct CreateIndexSheet: View {
             .disabled(!model.canSubmit)
             .keyboardShortcut(.defaultAction)
         }
-        .padding(.horizontal, Theme.spacing20)
-        .padding(.vertical, Theme.spacing12)
+        .padding(.horizontal, Theme.padSheet)
+        .padding(.vertical, Theme.gutterTight)
         .frame(maxWidth: .infinity)
         .background(Theme.sheetFooterBackground)
         .overlay(alignment: .top) {

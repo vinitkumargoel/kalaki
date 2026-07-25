@@ -74,6 +74,14 @@ final class CodeExportModel: ObservableObject {
     /// Driver gaps this export could not express — shown as warning banners, never swallowed.
     var notes: [String] { result.notes }
 
+    /// `true` when the rendered snippet actually carries the `<password>` placeholder.
+    ///
+    /// Read off the generated code rather than assumed, because ``CodeExporter/redactedURI(_:)``
+    /// only has something to redact when the URI carries user info — and a note promising a
+    /// redaction that never took place would be a reassurance about nothing. It is also false
+    /// whenever ``includeBoilerplate`` is off, since the connection line is then absent entirely.
+    var redactsPassword: Bool { code.contains("<password>") }
+
     var suggestedFileName: String { CodeExporter.suggestedFileName(for: request) }
 
     /// `48 lines · 1,204 characters`, the one honest measure of what is about to be pasted.

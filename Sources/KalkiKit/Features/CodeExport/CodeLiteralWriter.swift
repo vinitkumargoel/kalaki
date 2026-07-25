@@ -560,12 +560,18 @@ final class CodeLiteralWriter {
     private func regexLiteral(pattern: String, options: String) -> String {
         switch language {
         case .mongosh:
-            // `/…/` is idiomatic but illegal for an empty pattern (`//` opens a comment) and for
-            // one containing a newline, so those fall back to the constructor form.
-            if pattern.isEmpty || pattern.contains("\n") || pattern.contains("\r") {
+            // `/…/` is idiomatic but illegal for an empty pattern (`//` opens a comment), for one
+            // containing a newline, for a pattern whose trailing backslash has nothing left to
+            // escape (no `/…/` spelling can represent that), and for an `options` string that is
+            // not literally regex flags — appended after the closing `/` with no quoting at all,
+            // anything else in that string would become source rather than data. All four fall
+            // back to the constructor form, which routes both halves through `stringLiteral` and
+            // is always safe.
+            if pattern.isEmpty || pattern.contains("\n") || pattern.contains("\r")
+                || hasUnterminatedTrailingEscape(pattern) || !isSafeRegexOptions(options) {
                 return "RegExp(\(stringLiteral(pattern)), \(stringLiteral(options)))"
             }
-            return "/" + pattern.replacingOccurrences(of: "/", with: "\\/") + "/" + options
+            return "/" + escapedForRegexLiteral(pattern) + "/" + options
         case .node:
             return "new BSONRegExp(\(stringLiteral(pattern)), \(stringLiteral(options)))"
         case .python:
@@ -577,6 +583,62 @@ final class CodeLiteralWriter {
         case .swift:
             return "RegularExpression(pattern: \(stringLiteral(pattern)), options: \(stringLiteral(options)))"
         }
+    }
+
+    /// `true` when `pattern` ends in a backslash that has nothing left to escape — the one shape
+    /// a `/…/` JavaScript literal cannot represent no matter how carefully the interior slashes
+    /// are escaped, because the trailing backslash would instead escape the literal's own closing
+    /// `/`.
+    private func hasUnterminatedTrailingEscape(_ pattern: String) -> Bool {
+        var trailingBackslashes = 0
+        for character in pattern.reversed() {
+            guard character == "\\" else { break }
+            trailingBackslashes += 1
+        }
+        return trailingBackslashes % 2 == 1
+    }
+
+    /// mongosh appends regex options straight after the closing `/` with no quoting at all, so
+    /// only the alphabet real flags are drawn from (`i`, `m`, `s`, `x`, `l`, `u`, …) is trusted;
+    /// anything else — including a string an attacker built to close the call and add more
+    /// JavaScript — takes the constructor fallback instead, where `stringLiteral` can escape it.
+    private func isSafeRegexOptions(_ options: String) -> Bool {
+        options.allSatisfy { $0.isASCII && $0.isLetter }
+    }
+
+    /// Escapes a BSON regex pattern for embedding inside a `/…/` JavaScript literal.
+    ///
+    /// An unescaped `/` gets a backslash so it cannot close the literal early. A `/` that is
+    /// already escaped in the source pattern — reached by walking over an unescaped backslash
+    /// immediately ahead of it — is copied through exactly as it stands: a blind substring
+    /// replace of every `/` (the previous approach) would re-escape it, turning `a\/b` into
+    /// `a\\/b`, a *different* pattern the JS lexer reads differently from the one the user wrote.
+    private func escapedForRegexLiteral(_ pattern: String) -> String {
+        var output = ""
+        var index = pattern.startIndex
+        while index < pattern.endIndex {
+            let character = pattern[index]
+            if character == "\\" {
+                output.append(character)
+                let next = pattern.index(after: index)
+                if next < pattern.endIndex {
+                    output.append(pattern[next])
+                    index = pattern.index(after: next)
+                } else {
+                    // Guarded against by `hasUnterminatedTrailingEscape` above; kept defensive
+                    // rather than unreachable so this function alone is still correct.
+                    index = next
+                }
+                continue
+            }
+            if character == "/" {
+                output.append("\\/")
+            } else {
+                output.append(character)
+            }
+            index = pattern.index(after: index)
+        }
+        return output
     }
 
     private func binaryLiteral(_ binary: Binary) -> String {

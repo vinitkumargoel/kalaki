@@ -618,7 +618,7 @@ enum AssistSelfTests {
                     onSubmit: onSubmit,
                     onEscape: onEscape
                 )
-                .padding(Theme.spacing8)
+                .padding(Theme.step2)
             }
         }
     }

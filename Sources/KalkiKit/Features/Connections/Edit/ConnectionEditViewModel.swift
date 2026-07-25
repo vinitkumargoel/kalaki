@@ -387,6 +387,16 @@ final class ConnectionEditViewModel: ObservableObject {
 
         let target = form.testTarget
         let secret = form.password.isEmpty ? nil : form.password
+        // Mirrors the Keychain field `MongoSession` would otherwise fall back to
+        // (`.sshPassword` vs `.keyPassphrase`, MongoSession.swift ~294) — but taken from the
+        // form so a tunnel secret the user just typed, and has not saved yet, is actually used.
+        let sshSecret: String? = {
+            guard target.ssh != nil else { return nil }
+            switch form.ssh.authKind {
+            case .password: return form.sshPassword.isEmpty ? nil : form.sshPassword
+            case .privateKey: return form.keyPassphrase.isEmpty ? nil : form.keyPassphrase
+            }
+        }()
         let hosts = form.hostRows.compactMap(\.entry)
         let isSRV = form.isSRV
         let hostsSummary = form.hostsSummary
@@ -406,6 +416,7 @@ final class ConnectionEditViewModel: ObservableObject {
             let result = await ConnectionTestRunner.run(
                 target: target,
                 secret: secret,
+                sshSecret: sshSecret,
                 hosts: hosts,
                 isSRV: isSRV,
                 onPhase: { progress in

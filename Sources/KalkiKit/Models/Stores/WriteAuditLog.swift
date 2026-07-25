@@ -247,6 +247,12 @@ struct WriteAuditStatus: Equatable, Sendable {
     /// Lines that could not be decoded — kept visible rather than hidden, so a corrupted log
     /// is never silently under-reported.
     var unreadableLines: Int
+    /// Whole generations (the live file, the rotated one) that exist on disk but could not be
+    /// read at all — permissions, an ACL, an unreadable volume. Distinct from ``unreadableLines``:
+    /// a file that cannot be opened for reading yields no lines to count as unreadable, which is
+    /// exactly the gap that let this go unreported before. Defaulted so existing call sites that
+    /// predate this field still compile.
+    var unreadableGenerations: Int = 0
 
     static let empty = WriteAuditStatus(
         exists: false,
@@ -372,17 +378,39 @@ final class WriteAuditLog: ObservableObject {
     func entries(limit: Int = 200) async -> [WriteAuditEntry] {
         await flush()
         let read = await file.read(limit: limit)
-        if read.unreadableLines > 0 {
-            lastError = "\(read.unreadableLines) audit \(read.unreadableLines == 1 ? "line is" : "lines are") "
-                + "unreadable in \(fileURL.lastPathComponent)."
-        }
+        surfaceReadIssues(unreadableLines: read.unreadableLines, unreadableGenerations: read.unreadableGenerations)
         return read.entries
     }
 
     /// Size and line count of the log as it stands.
     func status() async -> WriteAuditStatus {
         await flush()
-        return await file.status()
+        let status = await file.status()
+        surfaceReadIssues(unreadableLines: status.unreadableLines, unreadableGenerations: status.unreadableGenerations)
+        return status
+    }
+
+    /// Turns a read's unreadable-line and unreadable-generation counts into the one message the
+    /// Safety pane shows inline. A whole generation that could not be opened is reported
+    /// separately from a per-line decode failure, because "0 writes recorded" next to a nonzero
+    /// on-disk size is exactly the silent under-report this exists to prevent (SAFE-1).
+    private func surfaceReadIssues(unreadableLines: Int, unreadableGenerations: Int) {
+        var messages: [String] = []
+        if unreadableGenerations > 0 {
+            messages.append(
+                "\(unreadableGenerations) of the audit's on-disk file"
+                    + (unreadableGenerations == 1 ? "" : "s")
+                    + " could not be read at all — the counts above may be incomplete."
+            )
+        }
+        if unreadableLines > 0 {
+            messages.append(
+                "\(unreadableLines) audit \(unreadableLines == 1 ? "line is" : "lines are") "
+                    + "unreadable in \(fileURL.lastPathComponent)."
+            )
+        }
+        guard !messages.isEmpty else { return }
+        lastError = messages.joined(separator: " ")
     }
 
     /// Removes both generations. Used by test and self-test teardown; the app never calls it,
@@ -397,12 +425,33 @@ final class WriteAuditLog: ObservableObject {
 
 // MARK: - File actor
 
+/// Failures ``WriteAuditFile`` cannot recover from by itself — surfaced through
+/// ``WriteAuditLog/record(_:)``'s catch rather than swallowed.
+enum WriteAuditFileError: LocalizedError, Equatable {
+    /// The file exists but a `FileHandle` could not be opened on it for appending. Overwriting it
+    /// would destroy the append-only history, so this is thrown instead (SAFE-1).
+    case cannotOpenForAppend(String)
+    /// A whole audit generation could not be read (permissions, an ACL, an unmounted or
+    /// unreadable volume, …), as opposed to a single line failing to decode.
+    case cannotReadGeneration(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .cannotOpenForAppend(let name):
+            return "\(name) exists but could not be opened for appending."
+        case .cannotReadGeneration(let name):
+            return "\(name) could not be read."
+        }
+    }
+}
+
 /// The disk half of ``WriteAuditLog``, off the main actor so a slow volume cannot stutter the UI.
 private actor WriteAuditFile {
 
     struct ReadResult: Sendable {
         var entries: [WriteAuditEntry]
         var unreadableLines: Int
+        var unreadableGenerations: Int
     }
 
     private let url: URL
@@ -427,12 +476,19 @@ private actor WriteAuditFile {
             withIntermediateDirectories: true
         )
 
-        // Append rather than rewrite. A `FileHandle` opened for writing is nil when the file does
-        // not exist yet, which is the only case that needs a create.
+        // `FileHandle(forWritingAtPath:)` returns nil both when the file does not exist yet *and*
+        // when it exists but cannot be opened for writing (permissions, an ACL, a network volume
+        // that refuses the open, …). Only the first case may create the file: an atomic
+        // `data.write(to:)` there would write-temp-and-rename over a file it could not open,
+        // silently destroying every previously appended line and violating the append-only
+        // guarantee this type documents. So the two cases have to be told apart explicitly rather
+        // than folded into a single `else`.
         if let handle = FileHandle(forWritingAtPath: url.path) {
             defer { try? handle.close() }
             try handle.seekToEnd()
             try handle.write(contentsOf: data)
+        } else if FileManager.default.fileExists(atPath: url.path) {
+            throw WriteAuditFileError.cannotOpenForAppend(url.lastPathComponent)
         } else {
             try data.write(to: url, options: [.atomic])
             try? FileManager.default.setAttributes(
@@ -455,19 +511,33 @@ private actor WriteAuditFile {
 
     func read(limit: Int) -> ReadResult {
         var entries: [WriteAuditEntry] = []
-        var unreadable = 0
+        var unreadableLines = 0
+        var unreadableGenerations = 0
         // Oldest generation first, so the concatenation is in write order before it is reversed.
         for file in [rotatedURL, url] {
-            guard let data = try? Data(contentsOf: file) else { continue }
+            // A missing generation is normal — there may be no rotated file yet, or no file at
+            // all before the first write. Only a generation that *exists* but cannot be read
+            // (permissions, an ACL, an unreadable volume, …) is the failure this counts, kept
+            // apart from a merely absent file so "empty" and "could not be read" are never
+            // reported the same way (SAFE-1).
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            guard let data = try? Data(contentsOf: file) else {
+                unreadableGenerations += 1
+                continue
+            }
             for line in data.split(separator: 0x0A) where !line.isEmpty {
                 if let entry = try? decoder.decode(WriteAuditEntry.self, from: Data(line)) {
                     entries.append(entry)
                 } else {
-                    unreadable += 1
+                    unreadableLines += 1
                 }
             }
         }
-        return ReadResult(entries: Array(entries.reversed().prefix(limit)), unreadableLines: unreadable)
+        return ReadResult(
+            entries: Array(entries.reversed().prefix(limit)),
+            unreadableLines: unreadableLines,
+            unreadableGenerations: unreadableGenerations
+        )
     }
 
     func status() -> WriteAuditStatus {
@@ -479,7 +549,8 @@ private actor WriteAuditFile {
             byteCount: live,
             rotatedByteCount: byteCount(of: rotatedURL),
             maxBytes: maxBytes,
-            unreadableLines: read.unreadableLines
+            unreadableLines: read.unreadableLines,
+            unreadableGenerations: read.unreadableGenerations
         )
     }
 

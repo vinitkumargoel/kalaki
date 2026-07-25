@@ -101,17 +101,30 @@ struct WriteImpact: Equatable {
     var totalCount: Int64? { total?.value }
     /// `false` when the blast radius could not be measured — the case the gate treats as maximal.
     var isMeasured: Bool { affected != nil }
+    /// `true` when `affected` is not the true count but a floor under it — a capped count that
+    /// hit its cap, most often because the exact `$match`/`$count` timed out on a collection large
+    /// enough that the gate exists for exactly this case. The real number can be arbitrarily
+    /// larger than what is shown, so this is the flag every place that renders or gates on
+    /// ``affectedCount`` has to check before treating it as exact (SAFE-1).
+    var affectedIsLowerBound: Bool { affected?.isEstimate ?? false }
 
     /// Share of the collection this write touches, `0…1`. `nil` when either count is missing or
-    /// the collection is empty.
+    /// the collection is empty. When ``affectedIsLowerBound`` this is itself only a floor on the
+    /// true fraction, never an overstatement of it.
     var fractionOfCollection: Double? {
         guard let affected = affectedCount, let total = totalCount, total > 0 else { return nil }
         return min(1, Double(affected) / Double(total))
     }
 
-    /// `80%`, or `nil` when there is nothing to divide.
+    /// `80%`, or `nil` when there is nothing to divide. When the affected count is a lower bound,
+    /// this is written as `≥N%` and dropped entirely rather than rounded up into a number the true
+    /// fraction is not guaranteed to reach.
     var percentText: String? {
         guard let fraction = fractionOfCollection else { return nil }
+        if affectedIsLowerBound {
+            let flooredPercent = Int((fraction * 100).rounded(.down))
+            return flooredPercent >= 1 ? "≥\(flooredPercent)%" : nil
+        }
         if fraction > 0, fraction < 0.01 { return "<1%" }
         return "\(Int((fraction * 100).rounded()))%"
     }
@@ -131,10 +144,16 @@ struct WriteImpact: Equatable {
             return "Blast radius unknown."
         }
         let noun = affected.value == 1 ? "document" : "documents"
+        // A lower-bound count is written out in full, not through `displayText`'s `~`: `~` reads
+        // as "approximately this many", but a capped count can be understated by an unbounded
+        // amount, which is a floor, not an approximation (SAFE-1).
+        let countPhrase = affected.isEstimate
+            ? "at least \(ShortCount.exact(affected.value))"
+            : ShortCount.exact(affected.value)
         guard let total else {
-            return "Will \(operation.verb) \(affected.displayText) \(noun)."
+            return "Will \(operation.verb) \(countPhrase) \(noun)."
         }
-        var line = "Will \(operation.verb) \(affected.displayText) of \(total.displayText) \(noun)"
+        var line = "Will \(operation.verb) \(countPhrase) of \(total.displayText) \(noun)"
         if let percentText { line += " (\(percentText))" }
         return line + "."
     }
@@ -156,6 +175,12 @@ struct WriteImpact: Equatable {
             if let countFailure, countFailure != .cancelled {
                 parts.append(countFailure.localizedDescription)
             }
+        } else if affectedIsLowerBound {
+            parts.append(
+                "Kalki could not finish counting the matching documents in time, so the number "
+                    + "above is a floor, not the true count — this \(operation.verb) may affect "
+                    + "far more than that."
+            )
         }
         return parts.joined(separator: "\n\n")
     }
@@ -175,19 +200,24 @@ struct WriteImpact: Equatable {
         operation == .delete ? "Delete many documents?" : "Update many documents?"
     }
 
-    /// `Delete 42,118 Documents` — the exact live count, in the button (STATE-4).
+    /// `Delete 42,118 Documents` — the exact live count, in the button (STATE-4). When the count is
+    /// only a floor (``affectedIsLowerBound``), the button says so rather than presenting the
+    /// capped number as if it were exact.
     var confirmLabel: String {
-        guard let count = affectedCount else {
+        guard let affected else {
             return "\(operation.buttonVerb) Matching Documents"
         }
-        return count == 1
-            ? "\(operation.buttonVerb) 1 Document"
-            : "\(operation.buttonVerb) \(ShortCount.exact(count)) Documents"
+        if affected.value == 1 { return "\(operation.buttonVerb) 1 Document" }
+        let countPhrase = affected.isEstimate
+            ? "At Least \(ShortCount.exact(affected.value))"
+            : ShortCount.exact(affected.value)
+        return "\(operation.buttonVerb) \(countPhrase) Documents"
     }
 
     var tone: MessageTone {
         if !isMeasured { return .error }
         if matchesWholeCollection { return .warning }
+        if affectedIsLowerBound { return .warning }
         if let fraction = fractionOfCollection, fraction >= 0.5 { return .warning }
         return .neutral
     }
@@ -196,21 +226,28 @@ struct WriteImpact: Equatable {
 
     /// Whether the user must type the collection name to proceed.
     ///
-    /// Four ways in, and the first two cannot be switched off, because they are the promise the
+    /// Five ways in, and the first three cannot be switched off, because they are the promise the
     /// feature is named after:
     ///
     /// 1. **The blast radius is unknown.** A `countDocuments` that timed out or was refused is
     ///    most likely on exactly the enormous collection the gate exists for, so an unmeasured
     ///    write is treated as the largest possible one.
-    /// 2. **The filter is empty.** `{ }` — including the blank and whitespace-only filter box,
+    /// 2. **The affected count is a lower bound, not the true count.** A capped count (SAFE-1) is
+    ///    exactly the shape a `countDocuments` timeout takes on a collection large enough that its
+    ///    real size could be many times the cap — comparing that floor to the threshold as if it
+    ///    were exact is the bypass this rule closes. A non-exact count therefore escalates
+    ///    unconditionally, the same as an unmeasured one, regardless of where the cap sits
+    ///    relative to the configured threshold.
+    /// 3. **The filter is empty.** `{ }` — including the blank and whitespace-only filter box,
     ///    which parses to `{ }` — means the whole collection.
-    /// 3. The connection is PROD and the PROD rule is on (default).
-    /// 4. The affected count is above the configured threshold.
+    /// 4. The connection is PROD and the PROD rule is on (default).
+    /// 5. The affected count is above the configured threshold.
     func requiresTypedConfirmation(policy: SafeModePolicy) -> Bool {
-        guard let affected = affectedCount else { return true }
+        guard let affected else { return true }
+        if affected.isEstimate { return true }
         if matchesWholeCollection { return true }
         if isProduction, policy.requiresTypedConfirmationOnProduction { return true }
-        return affected > policy.typedConfirmationThreshold
+        return affected.value > policy.typedConfirmationThreshold
     }
 
     /// The string the confirm dialog demands, or `nil` when this write is small enough to go

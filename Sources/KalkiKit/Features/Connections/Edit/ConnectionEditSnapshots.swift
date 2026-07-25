@@ -144,13 +144,17 @@ enum ConnectionEditLiveFixtures {
 /// Shared chrome so every case is rendered exactly the way the sheet appears on screen.
 private struct SnapshotFrame<Content: View>: View {
 
-    var padding: CGFloat = 26
+    var padding: CGFloat = ConnectionEditSnapshots.framePadding
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .connectionEditorStaticRendering(true)
             .padding(padding)
+            // The canvas is sized for the tallest tab, so a shorter one leaves slack. Filling
+            // first and painting second keeps that slack scrim-coloured rather than transparent —
+            // an unpainted band reads as a clipped render when the PNG is reviewed.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.sheetScrim)
     }
 }
@@ -163,7 +167,7 @@ private struct LabelledTestRow: View {
     var detailsExpanded: Bool = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.spacing12) {
+        HStack(alignment: .top, spacing: Theme.gapRow) {
             Text(label)
                 .font(Theme.badge)
                 .foregroundColor(Theme.textTertiary)
@@ -187,8 +191,18 @@ private struct LabelledTestRow: View {
 /// Register with `+ ConnectionEditSnapshots.cases` in `Support/Registry.swift`.
 enum ConnectionEditSnapshots {
 
-    private static let sheetSize = CGSize(width: 712, height: 760)
-    private static let rowSize = CGSize(width: 712, height: 132)
+    /// The sheet is 640 pt wide plus the frame's 26 pt scrim on each side. Taller than before
+    /// because the tabs are now sectioned: the static renderer takes the sheet's ideal height, so
+    /// the canvas has to be tall enough for the longest tab (General, three sections) to be shown
+    /// whole rather than cropped.
+    private static let sheetSize = CGSize(
+        width: ConnectionEditMetrics.sheetWidth + 2 * framePadding,
+        height: 940
+    )
+    private static let rowSize = CGSize(width: ConnectionEditMetrics.sheetWidth + 2 * framePadding, height: 132)
+
+    /// Scrim margin around a snapshotted sheet — the same inset the live presentation uses.
+    static let framePadding: CGFloat = ConnectionEditMetrics.scrimInset
 
     static var cases: [SnapshotCase] {
         sheetCases + testStateCases
@@ -379,6 +393,16 @@ enum ConnectionEditSnapshots {
                 }
             },
 
+            // The two markings that change how the sheet reads rather than what it contains: the
+            // PROD chip beside the title and the checked Read-only box in SAFETY. Rendered so the
+            // pair can be confirmed by eye — the section grouping is only worth anything if the one
+            // switch that blocks every write is visibly in the section named for it.
+            SnapshotCase(name: "connection-edit-sheet-readonly-prod", size: sheetSize) {
+                SnapshotFrame {
+                    ConnectionEditSheet(model: readOnlyProductionModel(), dismiss: {})
+                }
+            },
+
             // The whole sheet carrying a real DNS failure, details open.
             SnapshotCase(name: "connection-edit-sheet-failure", size: sheetSize) {
                 SnapshotFrame {
@@ -440,6 +464,18 @@ enum ConnectionEditSnapshots {
         return model(form, tab: .tls)
     }
 
+    /// A production, read-only profile on the real auth server: PROD chip in the header, both
+    /// SAFETY boxes ticked, everything else the ordinary General tab.
+    @MainActor
+    private static func readOnlyProductionModel() -> ConnectionEditViewModel {
+        var form = ConnectionEditLiveFixtures.form(ConnectionEditLiveFixtures.auth)
+        form.name = "acme-prod"
+        form.environment = .prod
+        form.isReadOnly = true
+        form.isFavorite = true
+        return model(form, tab: .general)
+    }
+
     @MainActor
     private static func newModel() -> ConnectionEditViewModel {
         let stores = sandboxStores()
@@ -463,9 +499,9 @@ enum ConnectionEditSnapshots {
     private static var testStateCases: [SnapshotCase] {
         [
             // The 2e board itself: all four states stacked with their gutter labels.
-            SnapshotCase(name: "connection-edit-test-states", size: CGSize(width: 712, height: 330)) {
+            SnapshotCase(name: "connection-edit-test-states", size: CGSize(width: rowSize.width, height: 330)) {
                 SnapshotFrame {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: Theme.gapRow) {
                         LabelledTestRow(label: "IDLE", state: .idle)
                         LabelledTestRow(label: "TESTING", state: .testing(testingProgress))
                         LabelledTestRow(
@@ -477,7 +513,7 @@ enum ConnectionEditSnapshots {
                             state: ConnectionEditLiveFixtures.state(ConnectionEditLiveFixtures.badPassword)
                         )
                     }
-                    .padding(18)
+                    .padding(Theme.gutter)
                     .background(Theme.sheetBackground)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.radiusSheet, style: .continuous))
                 }
@@ -535,7 +571,7 @@ enum ConnectionEditSnapshots {
                         run: {},
                         cancel: {}
                     )
-                    .padding(18)
+                    .padding(Theme.gutter)
                     .background(Theme.sheetBackground)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.radiusSheet, style: .continuous))
                 }
@@ -553,7 +589,7 @@ enum ConnectionEditSnapshots {
         height: CGFloat = 132,
         detailsExpanded: Bool = false
     ) -> SnapshotCase {
-        SnapshotCase(name: name, size: CGSize(width: 712, height: height)) {
+        SnapshotCase(name: name, size: CGSize(width: rowSize.width, height: height)) {
             SnapshotFrame {
                 ConnectionTestRow(
                     state: state,
@@ -561,7 +597,7 @@ enum ConnectionEditSnapshots {
                     cancel: {},
                     detailsExpanded: detailsExpanded
                 )
-                .padding(18)
+                .padding(Theme.gutter)
                 .background(Theme.sheetBackground)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radiusSheet, style: .continuous))
             }

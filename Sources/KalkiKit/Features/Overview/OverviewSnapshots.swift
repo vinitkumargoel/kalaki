@@ -121,7 +121,7 @@ enum OverviewSnapshots {
 
     private static func sheetPage<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
-            .padding(Theme.spacing20)
+            .padding(Theme.padSheet)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.sheetScrim)
     }

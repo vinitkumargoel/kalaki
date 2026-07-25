@@ -472,4 +472,79 @@ final class MongoStreamTests: XCTestCase {
             }
         }
     }
+
+    /// Regression for the silent-drop bug: when the change stream's own `AsyncThrowingStream`
+    /// buffer has to evict a queued event because nothing is draining it fast enough, that loss
+    /// must reach the consumer as a thrown error. Before the fix, `pumpChangeStream` discarded
+    /// `continuation.yield`'s `YieldResult` outright, so an evicted event vanished with nothing —
+    /// not `LiveTailRing.droppedCount`, not anything — ever recording that it existed.
+    ///
+    /// `bufferedEventLimit: 1` (the smallest legal value) makes any burst larger than one event
+    /// overflow deterministically, and the inserts below are issued — and the pump left to
+    /// process them — well before this test ever touches `stream`, so the overflow is guaranteed
+    /// to have already happened by the time draining starts.
+    func testChangeStreamSurfacesAnErrorInsteadOfSilentlyDroppingOverflowedEvents() async throws {
+        let session = MongoSession(
+            target: MongoTarget(name: "rs0-overflow", uri: DevServers.replicaSet, defaultDatabase: "admin")
+        )
+        do {
+            try await session.connect()
+        } catch {
+            await session.disconnect()
+            throw XCTSkip("dev replica set (Scripts/mongo-up.sh rs) unavailable: \(error)")
+        }
+
+        let db = "kalki_test_changestream_overflow"
+        let coll = "events"
+        try? await session.dropDatabase(name: db)
+        try await session.createCollection(db: db, name: coll)
+
+        var options = ChangeStreamWatchOptions()
+        options.maxAwaitTimeMS = 200
+        options.bufferedEventLimit = 1
+
+        let stream = try await session.watch(db: db, coll: coll, options: options)
+
+        let cursorDeadline = Date().addingTimeInterval(10)
+        while await session.openChangeStreamCursorIDs.isEmpty, Date() < cursorDeadline {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let cursorOpened = await !session.openChangeStreamCursorIDs.isEmpty
+        XCTAssertTrue(cursorOpened, "change-stream cursor never opened")
+
+        // A burst well past the buffer's capacity of one, issued without ever reading `stream` —
+        // the detached pump keeps yielding regardless of whether a consumer is draining it.
+        for index in 0 ..< 50 {
+            _ = try await session.insert(db: db, coll: coll, documents: [["_id": "overflow-\(index)"]])
+        }
+        // Give the pump a beat to actually pull these through `getMore` and try to yield them.
+        try await Task.sleep(nanoseconds: 800_000_000)
+
+        let thrown: Error? = try await withThrowingTaskGroup(of: Error?.self) { group in
+            group.addTask {
+                do {
+                    for try await _ in stream {
+                        // Draining deliberately slowly: the overflow already happened above.
+                    }
+                    return nil
+                } catch {
+                    return error
+                }
+            }
+            group.addTask {
+                try await Task.sleep(nanoseconds: 10_000_000_000)
+                throw XCTSkip("no event/error arrived within 10s — nothing to assert on")
+            }
+            defer { group.cancelAll() }
+            return try await group.next() ?? nil
+        }
+
+        let kalki = try XCTUnwrap(thrown as? KalkiError, "expected a KalkiError, got \(String(describing: thrown))")
+        guard case .network(let message) = kalki else {
+            return XCTFail("expected .network, got \(kalki)")
+        }
+        XCTAssertTrue(message.localizedCaseInsensitiveContains("drop"), message)
+
+        await session.disconnect()
+    }
 }

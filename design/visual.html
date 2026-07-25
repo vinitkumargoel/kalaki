@@ -333,8 +333,14 @@ existing “no colour literal outside Theme” rule: no <code>.padding(Theme.spa
 drift back within a month.</div>
 
 <h3>2.3 Fixed heights (already correct in Theme — enforce them)</h3>
-<p>These tokens exist and are right. The shell screenshot shows a toolbar of roughly 78px against a
-declared 48px, so something is adding padding on top of a fixed height. Audit for that.</p>
+<p>These tokens exist, are right, and are honoured. An earlier draft of this document claimed the shell
+screenshot showed a toolbar of roughly 78px against a declared 48pt; that was a measurement error on a
+2× Retina capture downscaled for viewing, not a layout bug. Measured against the render tree the toolbar
+is exactly 48.0pt, the tab strip 34.0pt and the status bar 26.0pt.</p>
+<p>One genuine defect did sit next to it: the connection-failure strip painted the toolbar’s own fill
+directly beneath the toolbar, so when a connection dropped the two bands merged and the toolbar read as
+twice its height. That is fixed with a hairline separator, and pixel-measuring tests now hold all three
+bands to the values below.</p>
 <table class="spec">
   <tr><th>toolbar</th><td>48</td><th>tab strip</th><td>34</td><th>status bar</th><td>26</td></tr>
   <tr><th>data row</th><td>28</td><th>header row</th><td>26</td><th>sidebar row</th><td>24</td></tr>

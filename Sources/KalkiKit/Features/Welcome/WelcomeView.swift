@@ -57,22 +57,23 @@ struct WelcomeView: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 SectionLabel("RECENT")
-                    .padding(.top, 2)
-                    .padding(.bottom, Theme.spacing6)
+                    .padding(.bottom, Theme.gapInline)
 
                 recentList
 
-                Spacer(minLength: Theme.spacing12)
+                Spacer(minLength: Theme.gapRow)
 
                 footer
             }
-            .padding(.horizontal, Theme.spacing20)
-            .padding(.vertical, Theme.spacing16)
+            // 24 pt on three sides; the footer supplies the fourth so its hairline can reach the
+            // full width of the pane instead of stopping short of it (visual.html §6).
+            .padding(.horizontal, Theme.padSheet)
+            .padding(.top, Theme.padSheet)
         }
     }
 
     private var recentList: some View {
-        VStack(spacing: Theme.spacing2) {
+        VStack(spacing: Theme.stepMicro) {
             ForEach(model.recents) { profile in
                 WelcomeRecentRow(
                     profile: profile,
@@ -108,47 +109,72 @@ struct WelcomeView: View {
 
     // MARK: - Footer
 
+    /// New Connection and All connections… are peers — one makes a connection, the other manages
+    /// the set of them — so they read as peers: same accent, same weight, one line, each with its
+    /// own shortcut hint beside it (visual.html §6).
+    ///
+    /// Stacked full-width with one in accent and one in grey, as they were, the second read as a
+    /// weaker variant of the first rather than as the other half of the pair.
     private var footer: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
-            Button(action: model.newConnection) {
-                HStack(spacing: Theme.spacing8) {
-                    Text("＋ New Connection")
-                    Spacer(minLength: Theme.spacing8)
-                    if let hint = KeyHint(.newConnection) { hint }
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.kalkiQuiet)
-            .disabled(!canAddConnection)
-            .help(canAddConnection ? "Create a new connection" : ConnectionEditorLaunch.unavailableHelp)
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
+            HStack(spacing: Theme.gutter) {
+                footerAction(
+                    "＋ New Connection",
+                    hint: KeyHint(.newConnection),
+                    enabled: canAddConnection,
+                    help: canAddConnection ? "Create a new connection" : ConnectionEditorLaunch.unavailableHelp,
+                    action: model.newConnection
+                )
 
-            Button(action: model.openConnectionManager) {
-                HStack(spacing: Theme.spacing8) {
-                    Text("All connections…")
-                    Spacer(minLength: Theme.spacing8)
-                    if let hint = KeyHint(.connectionManager) { hint }
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.kalkiQuiet(tone: Theme.textPrimarySoft))
-            .disabled(!model.canOpenConnectionManager)
-            .help(
-                model.canOpenConnectionManager
-                    ? "Open the connection manager"
-                    : "The connection manager window is not available in this build."
-            )
+                footerAction(
+                    "All connections…",
+                    hint: KeyHint(.connectionManager),
+                    enabled: model.canOpenConnectionManager,
+                    help: model.canOpenConnectionManager
+                        ? "Open the connection manager"
+                        : "The connection manager window is not available in this build.",
+                    action: model.openConnectionManager
+                )
 
+                Spacer(minLength: Theme.gapInline)
+            }
+
+            // The design puts this at the trailing end of the action line. At the 680 pt welcome
+            // window the pane is 444 pt wide, which the two actions and their hints already
+            // spend, so the note takes the line below and keeps the trailing alignment. It stays
+            // a caption either way: it explains where secrets live, it is not something to do.
             Text("Passwords and keys are stored in the macOS Keychain.")
                 .font(Theme.caption)
                 .foregroundColor(Theme.textTertiary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.top, Theme.spacing12)
+        .padding(.vertical, Theme.gapRow)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .top) {
             Rectangle()
                 .fill(Theme.borderHairlineWarm)
                 .frame(height: Theme.hairline)
         }
+    }
+
+    /// One footer action: an accent text button with its shortcut hint beside it.
+    private func footerAction(
+        _ title: String,
+        hint: KeyHint?,
+        enabled: Bool,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: Theme.gapInline) {
+            Button(title, action: action)
+                .buttonStyle(.kalkiQuiet)
+                .disabled(!enabled)
+            // The style already dims the disabled label; the hint has to be dimmed with it, or a
+            // crisp ⌘N sits beside a faded action and reads as still available.
+            if let hint { hint.opacity(enabled ? 1 : 0.45) }
+        }
+        .help(help)
     }
 
     private var canAddConnection: Bool {

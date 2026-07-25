@@ -292,8 +292,8 @@ struct JSONTreeMenuPreview: View {
             Text(title)
                 .font(Theme.sectionLabel)
                 .foregroundColor(Theme.textTertiary)
-                .padding(.horizontal, Theme.spacing12)
-                .padding(.vertical, Theme.spacing6)
+                .padding(.horizontal, Theme.gutterTight)
+                .padding(.vertical, Theme.gapInline)
 
             ForEach(items) { item in
                 switch item.kind {
@@ -301,18 +301,18 @@ struct JSONTreeMenuPreview: View {
                     Rectangle()
                         .fill(Theme.borderHairline)
                         .frame(height: Theme.hairline)
-                        .padding(.vertical, Theme.spacing4)
+                        .padding(.vertical, Theme.step1)
                 case .action, .destructive:
-                    HStack(spacing: Theme.spacing8) {
+                    HStack(spacing: Theme.gapInline) {
                         Text(item.title)
                             .font(Theme.body)
                             .foregroundColor(color(for: item))
-                        Spacer(minLength: Theme.spacing8)
+                        Spacer(minLength: Theme.gapInline)
                         if let hint = item.shortcutText {
                             KeyHint(hint)
                         }
                     }
-                    .padding(.horizontal, Theme.spacing12)
+                    .padding(.horizontal, Theme.gutterTight)
                     .frame(height: Theme.sidebarRowHeight, alignment: .leading)
                     .help(item.disabledReason ?? item.title)
                 }
@@ -325,11 +325,11 @@ struct JSONTreeMenuPreview: View {
                     .font(Theme.caption)
                     .foregroundColor(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Theme.spacing12)
-                    .padding(.top, Theme.spacing6)
+                    .padding(.horizontal, Theme.gutterTight)
+                    .padding(.top, Theme.gapInline)
             }
         }
-        .padding(.vertical, Theme.spacing6)
+        .padding(.vertical, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)
@@ -339,7 +339,7 @@ struct JSONTreeMenuPreview: View {
             RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)
                 .strokeBorder(Theme.borderStrong, lineWidth: Theme.hairline)
         )
-        .padding(Theme.spacing12)
+        .padding(Theme.gutterTight)
     }
 
     private var distinctReasons: [String] {

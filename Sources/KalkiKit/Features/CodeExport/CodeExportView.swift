@@ -3,12 +3,15 @@ import SwiftUI
 /// Fixed geometry for the code-export sheet. The card itself borrows the import/export shell, so
 /// only the split between the controls and the preview is decided here.
 enum CodeExportMetrics {
-    /// Language picker + toggle row.
+    /// The language tab strip.
     static let controlsHeight: CGFloat = 24
-    /// Six segments, the longest of which is `mongosh` — narrower and the label truncates.
-    static let pickerWidth: CGFloat = 430
     /// Preview when nothing is warning about a lossy export.
-    static let previewHeight: CGFloat = 300
+    ///
+    /// The card body is a fixed 372 pt (`ImportExportMetrics.bodyHeight`), and the tab strip, the
+    /// driver note, the caption line under the code and three `gapRow` gaps take 94 pt of it. Any
+    /// larger than this and the caption row — the toggle and the redaction note — is clipped off
+    /// the bottom of the card rather than pushing it taller.
+    static let previewHeight: CGFloat = 266
     /// What one warning banner costs the preview: two wrapped lines plus the stack spacing.
     static let noteHeight: CGFloat = 60
     /// The preview never collapses past this, however many gaps a driver has.
@@ -45,25 +48,19 @@ struct CodeExportSheet: View {
 
     // MARK: - Body
 
+    /// visual.html §7.3: the languages run across the sheet as tabs, the preview sits under them,
+    /// and the two things that qualify the preview — what the snippet includes, and what it leaves
+    /// out — sit on one line directly beneath it, where they read as captions of the code rather
+    /// than as controls competing with the tab strip.
     private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing10) {
-            HStack(spacing: Theme.spacing12) {
-                SegmentedChoice(
-                    title: "Target language",
-                    selection: $model.language,
-                    options: CodeLanguage.allCases.map { (value: $0, title: $0.title) },
-                    width: CodeExportMetrics.pickerWidth,
-                    help: "Which driver the snippet is written against"
-                )
-
-                Spacer(minLength: Theme.spacing8)
-
-                Toggle("Imports and connection", isOn: $model.includeBoilerplate)
-                    .toggleStyle(.checkbox)
-                    .font(Theme.control)
-                    .foregroundColor(Theme.textPrimary)
-                    .help("Off: just the query expression, to paste into code you already have")
-            }
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
+            SegmentedChoice(
+                title: "Target language",
+                selection: $model.language,
+                options: CodeLanguage.allCases.map { (value: $0, title: $0.title) },
+                help: "Which driver the snippet is written against"
+            )
+            .frame(maxWidth: .infinity)
             .frame(height: CodeExportMetrics.controlsHeight)
 
             Text(model.language.driverNote)
@@ -76,6 +73,35 @@ struct CodeExportSheet: View {
 
             ImportExportPanel(height: previewHeight, background: Theme.contentBackgroundAlt) {
                 preview
+            }
+
+            previewCaption
+        }
+    }
+
+    /// The include toggle and the redaction note, on one line under the code.
+    private var previewCaption: some View {
+        HStack(spacing: Theme.gapInline) {
+            Toggle("Include imports and connection", isOn: $model.includeBoilerplate)
+                .toggleStyle(.checkbox)
+                .font(Theme.control)
+                .foregroundColor(Theme.textPrimary)
+                .help("Off: just the query expression, to paste into code you already have")
+
+            Spacer(minLength: Theme.gapInline)
+
+            // Shown only when the snippet actually carries the placeholder, because it is read off
+            // the rendered code rather than asserted: a URI with no password in it is redacted to
+            // itself, and claiming otherwise would be a reassurance about something that never
+            // happened.
+            if model.redactsPassword {
+                Text("password redacted as <password>")
+                    .font(Theme.caption)
+                    .foregroundColor(Theme.textTertiary)
+                    .help(
+                        "Kalki never stores a password in a connection profile, and the exporter "
+                        + "replaces any it is handed before the snippet is rendered (NFR-4)."
+                    )
             }
         }
     }
@@ -94,7 +120,7 @@ struct CodeExportSheet: View {
         let text = Text(model.code)
             .font(Theme.monoField)
             .foregroundColor(Theme.textPrimary)
-            .lineSpacing(Theme.spacing2)
+            .lineSpacing(Theme.stepMicro)
             .textSelection(.enabled)
 
         if staticRendering {
@@ -112,12 +138,12 @@ struct CodeExportSheet: View {
     // MARK: - Footer
 
     private var footer: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text(model.sizeText)
                 .font(Theme.caption)
                 .foregroundColor(Theme.textSecondary)
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             SecondaryButton("Close", shortcutText: "esc", action: close)
                 .keyboardShortcut(.cancelAction)

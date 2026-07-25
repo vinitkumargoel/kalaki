@@ -58,7 +58,7 @@ struct SchemaValueChip: View {
         Button {
             if let action { run(action) }
         } label: {
-            HStack(spacing: Theme.spacing4) {
+            HStack(spacing: Theme.gapLabel) {
                 Text(value.display)
                     .font(Theme.mono(10.5))
                     .foregroundColor(Theme.color(for: value.colorToken))
@@ -71,7 +71,7 @@ struct SchemaValueChip: View {
                         .foregroundColor(Theme.textTertiary)
                 }
             }
-            .padding(.horizontal, Theme.spacing6)
+            .padding(.horizontal, Theme.stepChip)
             .padding(.vertical, 2)
             .background(
                 RoundedRectangle(cornerRadius: Theme.radiusChip, style: .continuous)
@@ -108,20 +108,20 @@ struct SchemaFieldRow: View {
     let run: (SchemaQueryAction) -> Void
     let copy: (SchemaQueryAction) -> Void
 
-    private var indent: CGFloat { CGFloat(node.depth) * 12 + Theme.spacing8 }
+    private var indent: CGFloat { CGFloat(node.depth) * 12 + Theme.step2 }
 
     var body: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             disclosure
             name
             if node.isMixedType { mixedTypeFlag }
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
             typeSummary
             SchemaTypeBar(node: node, width: 120, run: run)
             presence
         }
         .padding(.leading, indent)
-        .padding(.trailing, Theme.spacing12)
+        .padding(.trailing, Theme.gutterTight)
         .frame(height: Theme.sidebarRowHeight)
         .background(rowBackground)
         .contentShape(Rectangle())
@@ -234,13 +234,13 @@ struct SchemaFieldDetail: View {
     let run: (SchemaQueryAction) -> Void
     let copy: (SchemaQueryAction) -> Void
 
-    private var indent: CGFloat { CGFloat(node.depth) * 12 + Theme.spacing20 }
+    private var indent: CGFloat { CGFloat(node.depth) * 12 + Theme.step5 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             if let range = node.numericRange ?? node.dateRange {
                 labelled(node.dateRange != nil && node.numericRange == nil ? "Date range" : "Range") {
-                    HStack(spacing: Theme.spacing6) {
+                    HStack(spacing: Theme.gapInline) {
                         SchemaValueChip(value: range.minimum, path: node.queryPath, run: run, copy: copy)
                         Text("→")
                             .font(Theme.mono(10))
@@ -260,7 +260,7 @@ struct SchemaFieldDetail: View {
                 }
             } else if !node.sampleValues.isEmpty {
                 labelled("Sample values") {
-                    FlowRow(spacing: Theme.spacing4) {
+                    FlowRow(spacing: Theme.gapLabel) {
                         ForEach(node.sampleValues) { value in
                             SchemaValueChip(value: value, path: node.queryPath, run: run, copy: copy)
                         }
@@ -269,7 +269,7 @@ struct SchemaFieldDetail: View {
             }
 
             labelled("Query") {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapInline) {
                     ForEach(SchemaQueryAction.actions(for: node).prefix(4)) { action in
                         Button(shortTitle(action)) { run(action) }
                             .buttonStyle(.kalkiSecondary)
@@ -285,8 +285,8 @@ struct SchemaFieldDetail: View {
             }
         }
         .padding(.leading, indent)
-        .padding(.trailing, Theme.spacing12)
-        .padding(.vertical, Theme.spacing8)
+        .padding(.trailing, Theme.gutterTight)
+        .padding(.vertical, Theme.step2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.contentBackgroundAlt)
         .overlay(alignment: .top) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
@@ -315,7 +315,7 @@ struct SchemaFieldDetail: View {
     }
 
     private func topValueRow(_ entry: SchemaValueCount) -> some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             SchemaValueChip(
                 value: entry.value,
                 path: node.queryPath,
@@ -344,7 +344,7 @@ struct SchemaFieldDetail: View {
 
     @ViewBuilder
     private func labelled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .top, spacing: Theme.spacing8) {
+        HStack(alignment: .top, spacing: Theme.gapInline) {
             Text(title.uppercased())
                 .font(Theme.sectionLabel)
                 .foregroundColor(Theme.textTertiary)

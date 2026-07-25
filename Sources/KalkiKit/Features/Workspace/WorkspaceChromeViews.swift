@@ -9,12 +9,15 @@ struct WorkspaceToolbar: View {
     @ObservedObject var tabActions: TabActionHub
 
     var body: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             breadcrumb
-            Spacer(minLength: Theme.spacing10)
+            Spacer(minLength: Theme.gapInline)
             actions
         }
-        .padding(.horizontal, Theme.spacing14)
+        // `gutter`, not a value of its own: the breadcrumb starts on the same x as the table's
+        // row gutter, the table footer and the status bar, so the content pane reads as one
+        // straight left edge instead of four (visual.html §3).
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Theme.toolbarHeight)
         .frame(maxWidth: .infinity)
         .background(Theme.toolbarBackground)
@@ -32,7 +35,7 @@ struct WorkspaceToolbar: View {
                 .foregroundColor(Theme.textSecondary)
                 .accessibilityLabel("Current location: \(model.contextProfile?.name ?? "none")")
         } else {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 ForEach(Array(crumbs.enumerated()), id: \.offset) { index, crumb in
                     if index > 0 {
                         Text("›")
@@ -51,7 +54,7 @@ struct WorkspaceToolbar: View {
     }
 
     private var actions: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             SecondaryButton(
                 "Insert",
                 command: .insertDocument,
@@ -95,6 +98,10 @@ struct WorkspaceToolbar: View {
 // MARK: - Tab strip (SHELL-2, CTX-4)
 
 /// 34 pt document-style tab strip (design 1a).
+///
+/// Drawn *above* the toolbar (visual.html §3). The toolbar's breadcrumb describes the active
+/// tab, so the tab has to come first for the two to read as one statement; the previous order
+/// put the description above the thing it described.
 struct WorkspaceTabStrip: View {
 
     @ObservedObject var model: WorkspaceModel
@@ -104,6 +111,10 @@ struct WorkspaceTabStrip: View {
 
     /// NFR-2: the strip snaps to the active tab instead of gliding under Reduce Motion.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 26 pt — the strip's 34 less one `gapInline`, so the tab sits on the strip's bottom edge
+    /// with a consistent shoulder above it rather than an arbitrary 5 pt inset.
+    private static let tabHeight = Theme.tabStripHeight - Theme.gapInline
 
     var body: some View {
         Group {
@@ -134,7 +145,7 @@ struct WorkspaceTabStrip: View {
     }
 
     private var strip: some View {
-        HStack(alignment: .bottom, spacing: 2) {
+        HStack(alignment: .bottom, spacing: Theme.stepMicro) {
             ForEach(model.tabs) { tab in
                 tabView(tab)
                     .id(tab.id)
@@ -142,7 +153,9 @@ struct WorkspaceTabStrip: View {
             newTabButton
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Theme.spacing8)
+        // Dense chrome takes `gutterTight`, not the window `gutter`: the strip is a narrow band
+        // of controls, and 16 pt here would push the first tab off the sidebar's rhythm.
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.tabStripHeight, alignment: .bottom)
     }
 
@@ -166,7 +179,7 @@ struct WorkspaceTabStrip: View {
     private func tabBody(_ tab: WorkspaceTab) -> some View {
         let active = tab.id == model.activeTabID
 
-        return HStack(spacing: Theme.spacing8) {
+        return HStack(spacing: Theme.gapInline) {
             Text(tab.title)
                 .font(active ? Theme.controlStrong : Theme.control)
                 .foregroundColor(active ? Theme.textPrimary : Theme.textSecondary)
@@ -183,8 +196,8 @@ struct WorkspaceTabStrip: View {
             .help("Close \(tab.title)\(Shortcuts.display(for: .closeTab).map { " (\($0))" } ?? "")")
             .accessibilityLabel("Close tab \(tab.title)")
         }
-        .padding(.horizontal, Theme.spacing12)
-        .frame(height: Theme.tabStripHeight - 5)
+        .padding(.horizontal, Theme.gutterTight)
+        .frame(height: Self.tabHeight)
         .background(tabBackground(active: active))
         .contentShape(Rectangle())
         .onTapGesture { model.focus(tabID: tab.id) }
@@ -227,8 +240,8 @@ struct WorkspaceTabStrip: View {
             Image(systemName: "plus")
                 .font(Theme.control)
                 .foregroundColor(Theme.textTertiary)
-                .padding(.horizontal, Theme.spacing10)
-                .frame(height: Theme.tabStripHeight - 5)
+                .padding(.horizontal, Theme.gutterTight)
+                .frame(height: Self.tabHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -243,12 +256,16 @@ struct WorkspaceTabStrip: View {
 // MARK: - Status bar (SHELL-3)
 
 /// 26 pt status bar: connection identity on the left, tab context on the right (design 1a).
+///
+/// Both halves are live state — session, environment, read-only flag, then the active tab's own
+/// numbers (`orders · 1.2M docs · 6 indexes · 812 MB`). Nothing here repeats the window title,
+/// which is what visual.html §3 asks a status bar to stop doing.
 struct WorkspaceStatusBar: View {
 
     @ObservedObject var model: WorkspaceModel
 
     var body: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             StatusDot(model.statusConnectionState, size: Theme.statusDotSizeSmall)
             Text(model.statusConnectionText)
                 .font(Theme.footnote)
@@ -258,7 +275,7 @@ struct WorkspaceStatusBar: View {
                 if profile.isReadOnly { ReadOnlyBadge() }
             }
 
-            Spacer(minLength: Theme.spacing10)
+            Spacer(minLength: Theme.gapInline)
 
             if model.isBusy {
                 ProgressView()
@@ -286,7 +303,9 @@ struct WorkspaceStatusBar: View {
                     .textSelection(.enabled)
             }
         }
-        .padding(.horizontal, Theme.spacing12)
+        // Same `gutter` as the toolbar above it, so the status dot sits directly under the
+        // breadcrumb's first character.
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Theme.statusBarHeight)
         .frame(maxWidth: .infinity)
         .background(Theme.toolbarBackground)

@@ -145,7 +145,7 @@ struct ConnectionStringField: View {
     private var isInvalid: Bool { errorMessage != nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             SectionLabel("CONNECTION STRING", trailingNote: "— stays in sync with the form below")
 
             ZStack(alignment: .leading) {

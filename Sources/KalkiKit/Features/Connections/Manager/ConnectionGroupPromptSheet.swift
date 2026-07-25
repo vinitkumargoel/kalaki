@@ -15,7 +15,7 @@ struct ConnectionGroupPromptSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapRow) {
                 Text("New group")
                     .font(Theme.sheetTitle)
                     .foregroundColor(Theme.textPrimary)
@@ -27,12 +27,12 @@ struct ConnectionGroupPromptSheet: View {
 
                 if staticRendering {
                     Text(name.isEmpty ? "Group name" : name)
-                        .frame(width: 260, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .kalkiField(invalid: problem != nil && !name.isEmpty)
                 } else {
                     TextField("Group name", text: nameBinding)
                         .kalkiField(invalid: problem != nil && !name.isEmpty)
-                        .frame(width: 260)
+                        .frame(maxWidth: .infinity)
                         .focused($focused)
                         .onSubmit { model.commitGroupPrompt() }
                         .accessibilityLabel("Group name")
@@ -44,10 +44,10 @@ struct ConnectionGroupPromptSheet: View {
                         .foregroundColor(Theme.errorText)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 16)
+            .padding(Theme.padSheet)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 Button("Cancel") { model.cancelGroupPrompt() }
                     .buttonStyle(.kalkiSecondary)
@@ -58,8 +58,8 @@ struct ConnectionGroupPromptSheet: View {
                     .disabled(problem != nil)
                     .help(problem ?? "Create the group")
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 11)
+            .padding(.horizontal, Theme.padSheet)
+            .padding(.vertical, Theme.gapRow)
             .frame(maxWidth: .infinity)
             .background(Theme.sheetFooterBackground)
             .overlay(alignment: .top) {

@@ -5,9 +5,8 @@ import Foundation
 
 /// The stats-table column vocabulary of the database overview.
 ///
-/// Widths come straight from the design 2f grid — `1fr 120 110 100 100 80 100 90` — where the
-/// leading `1fr` is ``name`` and the trailing `90` is the hover-actions gutter
-/// (``OverviewLayout/actionsWidth``).
+/// Widths come from the visual.html §5 grid — `1fr 104 96 96 96 80 104` — where the leading `1fr`
+/// is ``name``. A trailing ``OverviewLayout/actionsWidth`` gutter holds the row's `⋯` menu.
 enum OverviewColumn: String, CaseIterable, Identifiable, Sendable {
     case name
     case documents
@@ -46,16 +45,22 @@ enum OverviewColumn: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Fixed width from the design grid; `nil` is the flexible `1fr` name column.
+    /// Fixed track width from the visual.html §5 grid; `nil` is the flexible `1fr` name column.
+    ///
+    /// Even tracks are the whole point. The previous `120 110 100 100 80 100` was wider than any
+    /// number it ever holds, so the visible gaps between the rendered figures measured
+    /// 233/217/218/170/225 px — five different distances, which the eye reads as spacing that
+    /// happened rather than a column that was chosen. These widths are sized to the longest
+    /// realistic value in each column, so what separates them is one ``OverviewLayout/columnGap``.
     var width: CGFloat? {
         switch self {
         case .name: return nil
-        case .documents: return 120
-        case .averageSize: return 110
-        case .dataSize: return 100
-        case .storageSize: return 100
+        case .documents: return 104
+        case .averageSize: return 96
+        case .dataSize: return 96
+        case .storageSize: return 96
         case .indexes: return 80
-        case .indexSize: return 100
+        case .indexSize: return 104
         }
     }
 
@@ -81,6 +86,10 @@ enum OverviewColumn: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// The rendered cell text: `1,248,003`, `1.6 KB`, `812 MB`, `6`, or `—` when unavailable.
+    ///
+    /// `—` now only ever reaches the screen for a collection whose `$collStats` was refused —
+    /// a row that also carries the warning triangle explaining it. A *view* has no statistics to
+    /// be missing, so its row says so in words instead; see ``OverviewFormat/viewStatsNote``.
     func text(for info: CollectionInfo) -> String {
         guard self != .name else { return info.name }
         guard let value = value(for: info) else { return OverviewFormat.unavailable }
@@ -197,22 +206,55 @@ struct OverviewTotals: Equatable, Sendable {
         if indexSize > 0 { parts.append("\(ByteCount.text(indexSize)) indexes") }
         return parts.joined(separator: " · ")
     }
+
+    /// Leading half of the table footer: `6 collections · 1 view` (visual.html §5).
+    var footerCountText: String {
+        var parts = ["\(collectionCount) collection\(collectionCount == 1 ? "" : "s")"]
+        if viewCount > 0 { parts.append("\(viewCount) view\(viewCount == 1 ? "" : "s")") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Trailing half of the table footer: `1,558,603 docs · 1.16 GB data · 198 MB indexes`.
+    ///
+    /// Exact grouped counts here, where ``summaryText`` compacts to `1.57M` for the toolbar. The
+    /// footer sits directly under the column it sums, so it is the one place the total can be
+    /// checked against the rows by eye — and `1.57M` cannot be checked against anything.
+    var footerTotalsText: String {
+        var parts: [String] = []
+        if collectionCount > 0 { parts.append("\(GroupedCount.text(documentCount)) docs") }
+        if dataSize > 0 { parts.append("\(ByteCount.text(dataSize)) data") }
+        if indexSize > 0 { parts.append("\(ByteCount.text(indexSize)) indexes") }
+        return parts.joined(separator: " · ")
+    }
 }
 
 // MARK: - Formatting
 
 /// Number shapes used only by the overview.
 enum OverviewFormat {
-    /// Shown where a statistic does not exist — views, and `$collStats` refusals (design 2f).
+    /// Shown where a statistic should exist but could not be read — a `$collStats` refusal
+    /// (STATE-3). The row flags it with a warning triangle carrying the server's own message.
     static let unavailable = "—"
 
-    /// `Stats refreshed 4 min ago —` (DBOV-2 / STATE-7). The trailing dash is part of the design
-    /// copy: the `refresh` link renders immediately after it.
+    /// What a view row says across the numeric span (visual.html §5).
+    ///
+    /// Six em-dashes in a row read as "Kalki failed to load this", which is the opposite of the
+    /// truth: a view is a stored pipeline, so there is no document count or storage figure in
+    /// existence to show. Saying that costs one line and removes a false alarm.
+    static let viewStatsNote = "views have no storage of their own"
+
+    /// `refreshed 4 min ago` — the toolbar's quiet staleness stamp (DBOV-2 / STATE-7).
+    ///
+    /// This used to be a strip of its own beneath the header reading `Stats refreshed 4 min ago —`
+    /// followed by a green `refresh` link. That link performed exactly what the toolbar's ⟳
+    /// performs two controls to its right, so the strip spent 24 pt of vertical space offering a
+    /// second way to do one thing. It folded into the toolbar (visual.html §5); the copy dropped
+    /// the redundant subject and the trailing dash, which only existed to introduce the link.
     static func stalenessText(refreshedAt: Date?, now: Date = Date()) -> String {
         guard let relative = RelativeTime.text(since: refreshedAt, now: now) else {
-            return "Stats not loaded yet —"
+            return "not refreshed yet"
         }
-        return "Stats refreshed \(relative) —"
+        return "refreshed \(relative)"
     }
 }
 
@@ -275,15 +317,42 @@ enum CompactCount {
 // MARK: - Layout metrics
 
 /// Fixed geometry of the 2f content column.
+///
+/// Everything that has a semantic answer in ``Theme`` takes it, so the overview shares one left
+/// edge with the toolbar, the tab strip and the status bar. What is left are the table's own
+/// track widths, which are content measurements rather than spacing decisions and so have no
+/// equivalent in the spacing scale.
 enum OverviewLayout {
-    /// Trailing gutter that holds the hover-revealed `Open` + `⋯` controls.
-    static let actionsWidth: CGFloat = 90
-    /// Horizontal padding of every row and of the header strip.
-    static let rowPadding: CGFloat = 14
-    /// Gap between grid cells.
-    static let columnGap: CGFloat = 10
-    /// Corner radius of the hover-revealed `Open` / `⋯` pills (design 2f).
-    static let actionPillRadius: CGFloat = 5
+    /// Trailing gutter holding the row's `⋯` menu.
+    ///
+    /// This was 90 pt when it also carried a hover-revealed `Open` pill. The whole row opens the
+    /// collection now, so a button that repeated it was a smaller target for the same action —
+    /// and 68 pt the numeric columns could use.
+    static let actionsWidth: CGFloat = 22
+
+    /// Horizontal padding of every row, of the header and of the footer. ``Theme/gutter``:
+    /// "content ↔ window edge, everywhere, no exceptions" (visual.html §2.2).
+    static let rowPadding = Theme.gutter
+
+    /// The one gap between grid cells. A single value is what makes the numeric tracks read as
+    /// even — five different gaps is what made them read as accidental.
+    static let columnGap = Theme.gapInline
+
+    /// The footer that closes the table. Same height as the header row, so the table is framed
+    /// by two matching bands rather than trailing off into white.
+    static let footerHeight = Theme.headerRowHeight
+
     /// Rows the loading skeleton draws before real data arrives (STATE-2).
     static let skeletonRows = 7
+
+    /// Width of the six numeric columns plus the gaps between them.
+    ///
+    /// A view row states why it has no numbers across exactly this span, which keeps its name
+    /// cell the same width as every other row's — the alternative, letting the note run to the
+    /// window edge, would pull the view's name out of the column the other names are in.
+    static var numericSpanWidth: CGFloat {
+        let widths = OverviewColumn.allCases.compactMap(\.width)
+        guard !widths.isEmpty else { return 0 }
+        return widths.reduce(0, +) + columnGap * CGFloat(widths.count - 1)
+    }
 }

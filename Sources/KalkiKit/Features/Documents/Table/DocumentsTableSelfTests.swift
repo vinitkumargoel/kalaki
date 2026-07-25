@@ -139,6 +139,18 @@ enum DocumentsTableSelfTests {
         )
     }
 
+    /// Width one string occupies in the grid's own data font, so a self-test can assert "this
+    /// column has room for that value" against the same metric the sizer used.
+    @MainActor
+    private static func dataWidth(_ text: String) -> CGFloat {
+        width(text, NSFont.monospacedSystemFont(ofSize: ThemeSettings.dataFontSize, weight: .regular))
+    }
+
+    private static func width(_ text: String, _ font: NSFont) -> CGFloat {
+        guard !text.isEmpty else { return 0 }
+        return ceil(NSAttributedString(string: text, attributes: [.font: font]).size().width)
+    }
+
     /// Reads a BSON number whatever width the server stored it at — `shop.orders.orderNumber`
     /// comes back as an `Int32`, so a plain `as? Int` cast silently drops every row.
     private static func numeric(_ value: Primitive?) -> Double? {
@@ -153,7 +165,190 @@ enum DocumentsTableSelfTests {
     // MARK: - Cases
 
     static var cases: [SelfTestCase] {
-        gridCases + sortCases + layoutCases + copyCases + selectionCases + stressCases + wiringCases
+        gridCases + sizingCases + sortCases + layoutCases
+            + copyCases + selectionCases + stressCases + wiringCases
+    }
+
+    // MARK: Content-aware sizing, truncation and the footer (visual.html §3.1)
+
+    private static var sizingCases: [SelfTestCase] {
+        [
+            SelfTestCase.mainActor(area: area, name: "columns-fit-their-content-not-a-type-default") {
+                let harness = try makeHarness()
+                defer { Task { await harness.tearDown() } }
+                harness.model.start()
+                try await load(harness)
+                let table = harness.table
+                await table.waitForColumnSizing()
+
+                let settings = harness.model.displaySettings
+                // The `{…}` chip is drawn at its own smaller size with 4 pt of padding each side
+                // and a 6 pt gap to the preview text — measuring it in the data font would ask
+                // every sub-document column for ~4 pt it was never going to need.
+                let chip = width("{…}", NSFont.monospacedSystemFont(ofSize: TableMetrics.chipSize, weight: .regular))
+                    + 2 * Theme.step1
+                    + Theme.stepChip
+                // The sizer models a monospaced run as `advance × columns`; this test lays the
+                // same strings out through AppKit. They agree to well under a point on ASCII, so
+                // a point of slack keeps the comparison about the rule and not about rounding.
+                let tolerance: CGFloat = 1
+
+                var checked = 0
+                for candidate in table.visibleColumns {
+                    let width = table.width(for: candidate)
+                    try expect(
+                        width >= TableColumnSizer.minimumWidth && width <= TableColumnSizer.maximumWidth,
+                        "\(candidate.field) is \(width) pt, outside the 80–320 clamp"
+                    )
+
+                    var present = 0
+                    var fitting = 0
+                    for row in table.rows {
+                        let render = table.cache.render(
+                            row: row.index,
+                            field: candidate.field,
+                            document: row.document,
+                            settings: settings
+                        )
+                        guard render.kind != .missing else { continue }
+                        present += 1
+                        var needed = dataWidth(render.text)
+                            + (render.isNumeric
+                                ? TableMetrics.numericTrailingPadding
+                                : TableMetrics.cellTrailingPadding)
+                        if case .document = render.kind { needed += chip }
+                        if needed <= width + tolerance { fitting += 1 }
+                    }
+                    guard present > 0 else { continue }
+                    checked += 1
+
+                    // The rule, stated as the rule: at least 95 % of the values a column holds
+                    // are drawn in full, unless the column has run into the 320 pt clamp — the
+                    // only place a column is allowed to truncate while it still has slack.
+                    let required = Int((Double(present) * TableColumnSizer.percentile).rounded(.up))
+                    try expect(
+                        fitting >= required || width >= TableColumnSizer.maximumWidth,
+                        "\(candidate.field): only \(fitting) of \(present) values fit in \(width) pt"
+                    )
+                }
+                try expect(checked >= 5, "the orders page should have measured several columns, got \(checked)")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "dates-render-to-the-minute-and-keep-the-instant-in-the-tooltip") {
+                let harness = try makeHarness()
+                defer { Task { await harness.tearDown() } }
+                harness.model.start()
+                try await load(harness)
+                let table = harness.table
+                let row = try expectUnwrap(table.rows.first, "first row")
+                let settings = harness.model.displaySettings
+
+                let date = table.cache.render(
+                    row: 0,
+                    field: "placedAt",
+                    document: row.document,
+                    settings: settings
+                )
+                try expectEqual(date.token, .date, "placedAt is date-coloured")
+                try expect(
+                    date.text.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}Z$", options: .regularExpression) != nil,
+                    "the grid draws `2026-07-18 12:11Z`, got \(date.text)"
+                )
+                try expect(!date.text.contains("T"), "no ISO `T` separator in the grid, got \(date.text)")
+                try expect(
+                    date.tooltip.contains("T") && date.tooltip.count > date.text.count,
+                    "the full instant stays in the tooltip, got \(date.tooltip)"
+                )
+                try expectEqual(date.truncation, .tail, "dates truncate at the end")
+
+                let id = table.cache.render(row: 0, field: "_id", document: row.document, settings: settings)
+                try expectEqual(id.truncation, .middle, "ObjectIds middle-truncate — the ends carry the meaning")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "footer-reports-rows-sum-and-page-position") {
+                let harness = try makeHarness(limit: 20)
+                defer { Task { await harness.tearDown() } }
+                harness.model.start()
+                try await load(harness)
+                let table = harness.table
+
+                let summary = table.footerSummary
+                try expectEqual(
+                    summary.rowCountText,
+                    "\(table.rows.count) rows shown",
+                    "the footer counts the rows on screen"
+                )
+
+                let aggregate = try expectUnwrap(summary.aggregate, "the footer's numeric aggregate")
+                try expectEqual(
+                    aggregate.field,
+                    try expectUnwrap(table.aggregateField, "the aggregate column"),
+                    "the footer totals the column it names"
+                )
+                try expect(
+                    aggregate.sampleCount > 0 && aggregate.sampleCount <= table.rows.count,
+                    "the aggregate samples \(aggregate.sampleCount) of \(table.rows.count) rows"
+                )
+
+                // Summed a second way, straight off the documents, so the footer cannot quietly
+                // report the wrong total.
+                let (independent, count) = TableFooterMath.sum(table.rows.map(\.document), field: aggregate.field)
+                try expectEqual(aggregate.sampleCount, count, "both sums see the same rows")
+                try expectEqual(aggregate.text, TableFooterMath.format(independent), "the printed total")
+
+                try expect(
+                    summary.positionText.contains("page 1"),
+                    "the first page says so, got \(summary.positionText)"
+                )
+
+                // shop.orders holds ~60 k documents, so page 1 of 20 is not the end of the story.
+                try expect(
+                    summary.positionText.contains("more available"),
+                    "page 1 of a 60 k collection has more after it, got \(summary.positionText)"
+                )
+            },
+
+            SelfTestCase.mainActor(area: area, name: "a-200-column-page-is-measured-off-the-main-thread") {
+                let harness = try makeHarness(
+                    database: DevServers.Seeded.playground,
+                    collection: "wide_docs",
+                    limit: 50
+                )
+                defer { Task { await harness.tearDown() } }
+                harness.model.start()
+                try await load(harness)
+                let table = harness.table
+
+                try expect(
+                    table.orderedColumns.count >= 200,
+                    "wide_docs has \(table.orderedColumns.count) columns"
+                )
+                await table.waitForColumnSizing()
+
+                // Whichever route the page took — inline for a small sample, detached for a big
+                // one — every column ends up measured and inside the clamp.
+                for candidate in table.visibleColumns {
+                    let width = table.width(for: candidate)
+                    try expect(
+                        width >= TableColumnSizer.minimumWidth && width <= TableColumnSizer.maximumWidth,
+                        "\(candidate.field) is \(width) pt, outside the 80–320 clamp"
+                    )
+                }
+
+                // The frame budget is the point of the split: reading the widths back for every
+                // column is what the grid does once per scroll frame, and it must be a dictionary
+                // lookup rather than a measurement.
+                let start = Date()
+                for _ in 0 ..< 60 {
+                    for candidate in table.visibleColumns { _ = table.width(for: candidate) }
+                }
+                let elapsedMS = Date().timeIntervalSince(start) * 1_000
+                try expect(
+                    elapsedMS < 60,
+                    "60 frames of width lookups over \(table.visibleColumns.count) columns took \(elapsedMS) ms"
+                )
+            },
+        ]
     }
 
     // MARK: Grid shape (VIEW-2)
@@ -182,14 +377,19 @@ enum DocumentsTableSelfTests {
                 try expectEqual(try column(table, "placedAt").typeHint, "date", "placedAt hint")
                 try expectEqual(try column(table, "paid").typeHint, "bool", "paid hint")
 
-                // …and the design's column widths, straight from the type defaults.
-                try expectEqual(table.width(for: try column(table, "_id")), 150, "_id width")
-                try expectEqual(table.width(for: try column(table, "status")), 96, "status width")
-                try expectEqual(table.width(for: try column(table, "total")), 90, "total width")
-                try expectEqual(table.width(for: try column(table, "items")), 60, "items width")
-                try expectEqual(table.width(for: try column(table, "customer")), 170, "customer width")
-                try expectEqual(table.width(for: try column(table, "placedAt")), 150, "placedAt width")
-                try expectEqual(table.width(for: try column(table, "paid")), 60, "paid width")
+                // …and column widths derived from what the columns actually hold (visual.html
+                // §3.1). The old assertions pinned the per-type lookup table that produced
+                // `"ful…lled"` in a 96 pt column, so what is checked now is the rule, not the
+                // number: every column inside the clamp, and every column wide enough for its
+                // own content.
+                await table.waitForColumnSizing()
+                for candidate in table.visibleColumns {
+                    let width = table.width(for: candidate)
+                    try expect(
+                        width >= TableColumnSizer.minimumWidth && width <= TableColumnSizer.maximumWidth,
+                        "\(candidate.field) is \(width) pt, outside the 80–320 clamp"
+                    )
+                }
 
                 let row = try expectUnwrap(table.rows.first, "first row")
                 let settings = harness.model.displaySettings
@@ -464,7 +664,11 @@ enum DocumentsTableSelfTests {
 
                 table.resetColumns()
                 try expect(table.hiddenColumns.isEmpty, "Reset Columns un-hides everything")
-                try expectEqual(table.width(for: try column(table, "status")), 96, "Reset Columns restores the default width")
+                let reset = table.width(for: try column(table, "status"))
+                try expect(
+                    reset != 240 && reset <= TableColumnSizer.maximumWidth,
+                    "Reset Columns drops the drag width back to the measured one, got \(reset)"
+                )
                 try expect(
                     TableLayoutStore(defaults: harness.defaults).layout(for: key).isDefault,
                     "Reset Columns cleared the stored layout"
@@ -482,7 +686,9 @@ enum DocumentsTableSelfTests {
                 let standard = table.width(for: customer)
                 table.autosize(customer)
                 let sized = table.width(for: customer)
-                try expect(sized != standard, "autosize changed the width from \(standard)")
+                // Autosize fits the *widest* value on the page; the content-aware default fits
+                // the 95th percentile, so autosize can only ever be the same or wider.
+                try expect(sized >= standard, "autosize \(sized) is not narrower than the measured \(standard)")
                 try expect(
                     sized >= TableMetrics.minColumnWidth && sized <= TableMetrics.maxColumnWidth,
                     "autosize stays inside the legal range, got \(sized)"

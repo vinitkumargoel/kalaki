@@ -39,8 +39,16 @@ enum WelcomeSnapshotFixtures {
     /// shows the window as the user sees it rather than with its links disabled.
     static func installShellEnvironment(editorAvailable: Bool = true) {
         AppActions.shared.register(.connectionManager) {}
-        AppActions.shared.register(.newConnection) {}
         ConnectionEditorLaunch.provider = editorAvailable ? { _ in } : nil
+        // `ConnectionEditorLaunch.isAvailable` is `provider != nil || canPerform(.newConnection)`,
+        // so nilling the provider alone does not produce the unavailable state — the menu-bar
+        // command would still service the click. Both routes have to be closed or the
+        // `editor-unavailable` snapshot renders an identical copy of the ordinary empty state.
+        if editorAvailable {
+            AppActions.shared.register(.newConnection) {}
+        } else {
+            AppActions.shared.unregister(.newConnection)
+        }
     }
 
     static func makeModel(_ profiles: [ConnectionProfile] = [], editorAvailable: Bool = true) -> WelcomeViewModel {

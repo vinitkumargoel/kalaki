@@ -97,11 +97,11 @@ struct MonitoringChartCard: View {
     private var latest: MonitoringSample? { series?.latest }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             header
             content
         }
-        .padding(Theme.spacing10)
+        .padding(Theme.gutterTight)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)
@@ -117,7 +117,7 @@ struct MonitoringChartCard: View {
     }
 
     private var header: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             Image(systemName: metric.symbol)
                 .font(Theme.caption)
                 .foregroundColor(Theme.textTertiary)
@@ -148,7 +148,7 @@ struct MonitoringChartCard: View {
     @ViewBuilder
     private func loaded(_ series: MonitoringSeries) -> some View {
         let sample = series.latest
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             Text(sample.map(metric.headline) ?? "—")
                 .font(Theme.mono(19, .medium))
                 .foregroundColor(isPolling ? Theme.textPrimary : Theme.textSecondary)
@@ -167,7 +167,7 @@ struct MonitoringChartCard: View {
     }
 
     private var waiting: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             SkeletonRows(shape: .list, rows: 1)
                 .frame(height: Theme.dataRowHeight)
             Text(isPolling ? "Sampling…" : "Resume to sample")
@@ -179,7 +179,7 @@ struct MonitoringChartCard: View {
 
     @ViewBuilder
     private func failure(_ error: KalkiError) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             Text(error.headline)
                 .font(Theme.controlStrong)
                 .foregroundColor(Theme.errorText)

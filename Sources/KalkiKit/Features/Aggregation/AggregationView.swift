@@ -99,20 +99,20 @@ struct AggregationToolbar: View {
     @Environment(\.documentsStaticRendering) private var staticRendering
 
     var body: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             modeSwitcher
 
             livePreviewToggle
 
             sampleStepper
 
-            Spacer(minLength: Theme.spacing12)
+            Spacer(minLength: Theme.gapRow)
 
             if model.hasUnsavedChanges {
                 Text("Unsaved")
                     .font(Theme.caption)
                     .foregroundColor(Theme.warningText)
-                    .padding(.horizontal, Theme.spacing6)
+                    .padding(.horizontal, Theme.stepChip)
                     .padding(.vertical, 1)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusChip, style: .continuous)
@@ -134,7 +134,7 @@ struct AggregationToolbar: View {
 
             runButton
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.toolbarHeight - 8)
         .background(Theme.contentBackground)
         .overlay(alignment: .bottom) {
@@ -154,7 +154,7 @@ struct AggregationToolbar: View {
                     Text(mode.title)
                         .font(Theme.uiFixed(11, .semibold))
                         .foregroundColor(isSelected ? Theme.textPrimary : Theme.textSecondary)
-                        .padding(.horizontal, Theme.spacing12)
+                        .padding(.horizontal, Theme.gutterTight)
                         .padding(.vertical, 3)
                         .background(
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -194,7 +194,7 @@ struct AggregationToolbar: View {
     }
 
     private var sampleStepper: some View {
-        HStack(spacing: Theme.spacing4) {
+        HStack(spacing: Theme.gapLabel) {
             Text("Sample")
                 .font(Theme.control)
                 .foregroundColor(Theme.textSecondary)
@@ -259,7 +259,7 @@ struct AggregationToolbar: View {
 
     /// The chrome a `Menu` label draws, so a snapshot shows the control rather than a hazard bar.
     private func menuLabel(_ text: String) -> some View {
-        HStack(spacing: Theme.spacing4) {
+        HStack(spacing: Theme.gapLabel) {
             Text(text)
                 .font(Theme.control)
                 .foregroundColor(Theme.textPrimarySoft)
@@ -357,7 +357,7 @@ struct AggregationToolbar: View {
     private var runButton: some View {
         if model.phase.isRunning {
             Button(action: model.cancel) {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapInline) {
                     Text("Cancel")
                     Text(QueryBarView.elapsedText(model.phase.elapsedMS ?? 0))
                         .font(Theme.keyHintFont)
@@ -407,7 +407,7 @@ struct AggregationBuilderPane: View {
     // MARK: Source row
 
     private var sourceRow: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             Text("SOURCE")
                 .font(Theme.uiFixed(9, .semibold))
                 .kerning(0.4)
@@ -471,22 +471,22 @@ struct AggregationBuilderPane: View {
             .font(Theme.footnote)
             .foregroundColor(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, Theme.spacing8)
+            .padding(.vertical, Theme.step2)
     }
 
     private var addStageButton: some View {
         Button {
             model.picker = AggregationPickerRequest(afterStageID: model.pipeline.stages.last?.id)
         } label: {
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapInline) {
                 Image(systemName: "plus")
                     .font(.system(size: 10, weight: .semibold))
                 Text("Add Stage")
                     .font(Theme.control)
             }
             .foregroundColor(Theme.accent)
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing8)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.vertical, Theme.step2)
             .frame(maxWidth: .infinity, alignment: .center)
             .background(
                 RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)
@@ -505,7 +505,7 @@ struct AggregationBuilderPane: View {
     // MARK: AGG-3 raw editor
 
     private var rawEditor: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             Text("The whole pipeline, including disabled stages. Switching back to Stages parses "
                  + "this text; a stage that does not parse keeps you here.")
                 .font(Theme.caption)
@@ -523,7 +523,7 @@ struct AggregationBuilderPane: View {
             )
 
             if let issue = model.rawError {
-                HStack(alignment: .firstTextBaseline, spacing: Theme.spacing6) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 9))
                     Text(issue.displayText)
@@ -534,7 +534,7 @@ struct AggregationBuilderPane: View {
                 .foregroundColor(Theme.errorText)
                 .accessibilityLabel("Pipeline error: \(issue.displayText)")
             } else {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapInline) {
                     Image(systemName: "checkmark.circle")
                         .font(Theme.caption)
                     Text("\(model.pipeline.stages.count) stage(s) parsed")

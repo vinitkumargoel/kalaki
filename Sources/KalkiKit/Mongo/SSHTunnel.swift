@@ -208,6 +208,12 @@ public struct SSHTunnelFailure: Error, Equatable, LocalizedError {
         case localPortUnavailable
         /// The combination asked for cannot be tunnelled safely (TLS, SRV, empty host list).
         case unsupportedCombination
+        /// Kalki itself was not given enough to open a tunnel with — no bastion host/user, no
+        /// MongoDB host to forward to, or the local askpass helper could not be written to disk.
+        /// Distinct from ``unsupportedCombination`` on purpose: none of these are a TLS problem,
+        /// and ``kalkiError`` used to fold them into the same bucket that genuine TLS-plus-tunnel
+        /// refusals use, which is exactly the misattribution this file exists to prevent.
+        case invalidConfiguration
         /// The caller cancelled while the tunnel was opening.
         case cancelled
     }
@@ -243,7 +249,7 @@ public struct SSHTunnelFailure: Error, Equatable, LocalizedError {
             return .cancelled
         case .unsupportedCombination:
             return .tls(detail)
-        case .binaryMissing, .hostUnreachable, .forwardFailed,
+        case .invalidConfiguration, .binaryMissing, .hostUnreachable, .forwardFailed,
              .diedAfterConnect, .timedOut, .localPortUnavailable:
             return .network(detail)
         }
@@ -266,6 +272,39 @@ enum SSHTunnelDiagnostics {
         bastion: SSHEndpoint,
         wasReady: Bool = false
     ) -> SSHTunnelFailure {
+        if let matched = match(stderr: stderr, bastion: bastion) {
+            return matched
+        }
+
+        let text = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tail = lastMeaningfulLine(text)
+
+        if wasReady {
+            return SSHTunnelFailure(
+                .diedAfterConnect,
+                "SSH tunnel: the tunnel through \(bastion.host) closed unexpectedly."
+                    + (tail.isEmpty ? "" : " \(tail)"),
+                transcript: text
+            )
+        }
+
+        let status = exitStatus.map { " (ssh exited with status \($0))" } ?? ""
+        return SSHTunnelFailure(
+            .hostUnreachable,
+            "SSH tunnel: could not be opened through \(bastion.host)\(status)."
+                + (tail.isEmpty ? "" : " \(tail)"),
+            transcript: text
+        )
+    }
+
+    /// Matches `stderr` against every known-fatal ssh signature, independent of exit status or
+    /// process state. `nil` means the transcript has nothing recognisable in it — which is the
+    /// ordinary, healthy case (ssh prints nothing on stderr while a tunnel is working), so a
+    /// caller with only a transcript in hand and no exit status yet (the readiness gate, after
+    /// its post-connect grace sleep) must not treat that as evidence of a failure. ``classify``
+    /// itself calls this first and only falls back to "died" / "generic" once it has come back
+    /// empty, so the two functions can never disagree about what counts as a match.
+    static func match(stderr: String, bastion: SSHEndpoint) -> SSHTunnelFailure? {
         let text = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = text.lowercased()
         let tail = lastMeaningfulLine(text)
@@ -335,7 +374,10 @@ enum SSHTunnelDiagnostics {
         }
 
         // "channel 2: open failed: connect failed: Connection refused" — the bastion is fine, the
-        // database host behind it is not. Also covers a server that forbids forwarding outright.
+        // database host behind it is not. Also covers a server that forbids forwarding outright,
+        // and a local bind conflict on the loopback port ssh was handed (`cannot listen to port` /
+        // `bind: address already in use`) — the exact signature a squatter on the freed port
+        // leaves behind.
         if lower.contains("open failed")
             || lower.contains("administratively prohibited")
             || lower.contains("cannot listen to port")
@@ -348,22 +390,7 @@ enum SSHTunnelDiagnostics {
             )
         }
 
-        if wasReady {
-            return SSHTunnelFailure(
-                .diedAfterConnect,
-                "SSH tunnel: the tunnel through \(bastion.host) closed unexpectedly."
-                    + (tail.isEmpty ? "" : " \(tail)"),
-                transcript: text
-            )
-        }
-
-        let status = exitStatus.map { " (ssh exited with status \($0))" } ?? ""
-        return SSHTunnelFailure(
-            .hostUnreachable,
-            "SSH tunnel: could not be opened through \(bastion.host)\(status)."
-                + (tail.isEmpty ? "" : " \(tail)"),
-            transcript: text
-        )
+        return nil
     }
 
     /// The last non-empty line, minus OpenSSH's noisy banner lines — that is nearly always the
@@ -561,7 +588,7 @@ struct SSHAskpassHelper {
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
         } catch {
             throw SSHTunnelFailure(
-                .unsupportedCombination,
+                .invalidConfiguration,
                 "SSH tunnel: Kalki could not prepare the password helper "
                     + "(\(error.localizedDescription)). Use a key-based login instead."
             )
@@ -632,11 +659,13 @@ public actor ProcessTunnel: SSHTunnelProviding {
         if config.port != 22 { arguments += ["-p", String(config.port)] }
 
         // One -L per remote: a replica set's seed list has to arrive intact or the driver will
-        // dial a host that has no tunnel.
+        // dial a host that has no tunnel. `forward.remote.description` (not `.host`/`.port` raw)
+        // is what puts brackets around an IPv6 literal — without them ssh's `-L` parser sees five
+        // colon-separated fields instead of the four it expects and rejects the spec outright.
         for forward in forwards {
             arguments += [
                 "-L",
-                "127.0.0.1:\(forward.local.port):\(forward.remote.host):\(forward.remote.port)",
+                "127.0.0.1:\(forward.local.port):\(forward.remote.description)",
             ]
         }
 
@@ -651,13 +680,13 @@ public actor ProcessTunnel: SSHTunnelProviding {
 
         guard !config.remotes.isEmpty else {
             throw SSHTunnelFailure(
-                .unsupportedCombination,
+                .invalidConfiguration,
                 "SSH tunnel: there is no MongoDB host to forward to."
             )
         }
         guard !config.host.isEmpty, !config.user.isEmpty else {
             throw SSHTunnelFailure(
-                .unsupportedCombination,
+                .invalidConfiguration,
                 "SSH tunnel: the SSH host and user are both required."
             )
         }
@@ -804,15 +833,23 @@ public actor ProcessTunnel: SSHTunnelProviding {
                 // The probe connections above each opened a direct-tcpip channel. If the bastion
                 // cannot reach the database host, ssh stays up but logs the refusal — this is the
                 // only moment a forward failure is observable before the driver hits it.
+                //
+                // `accepts` only proves *something* answers on the loopback port — a squatter that
+                // grabbed the port in the window between `LoopbackPort.reserve()` freeing it and
+                // ssh binding it looks identical from here. Re-checking the exit status after
+                // giving ssh a moment to either bind or give up, and running the full transcript
+                // through the same classifier the rest of this file uses (not a narrower ad hoc
+                // substring pair), is what tells a squatter's echo apart from a live tunnel.
                 try? await Task.sleep(nanoseconds: 120_000_000)
-                let text = transcript.text
-                if text.localizedCaseInsensitiveContains("open failed")
-                    || text.localizedCaseInsensitiveContains("administratively prohibited") {
+                if let exit = status.exitStatusIfExited {
                     throw SSHTunnelDiagnostics.classify(
-                        stderr: text,
-                        exitStatus: nil,
+                        stderr: transcript.text,
+                        exitStatus: exit,
                         bastion: bastion
                     )
+                }
+                if let failure = SSHTunnelDiagnostics.match(stderr: transcript.text, bastion: bastion) {
+                    throw failure
                 }
                 return
             }

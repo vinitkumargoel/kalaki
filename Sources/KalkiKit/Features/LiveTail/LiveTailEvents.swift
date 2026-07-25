@@ -239,6 +239,28 @@ enum LiveTailSummary {
     }
 }
 
+/// Zebra-striping for the event list, keyed to the event's own identity rather than its position.
+///
+/// The list is newest-first and grows at the head (``LiveTailRing/newestFirst``), so a stripe
+/// derived from an enumerated index flips every already-visible row's banding every time a new
+/// event arrives — a strobe, not a stable zebra table. The resume token (``ChangeEvent/id``) never
+/// changes for a given event once it has arrived, so hashing it gives every row a band that stays
+/// put for as long as the row itself is on screen, regardless of how many events are prepended
+/// ahead of it.
+/// `Hashable.hashValue` is seeded per process, so it would give the same event a different band on
+/// every launch and make the rendered list unreproducible. This is a fixed FNV-1a over the token's
+/// bytes instead: same event, same band, every run.
+enum LiveTailBanding {
+    static func isStriped(for event: ChangeEvent) -> Bool {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in event.id.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 0x0000_0100_0000_01b3
+        }
+        return hash.isMultiple(of: 2) == false
+    }
+}
+
 /// The uppercase pill each operation renders as, matching the app's badge vocabulary.
 enum LiveTailOperationLabel {
 

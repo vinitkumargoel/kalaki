@@ -48,7 +48,7 @@ struct QueryBarView: View {
     // MARK: Bar row
 
     private var barRow: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text("FILTER")
                 .font(Theme.uiFixed(10, .semibold))
                 .kerning(0.4)
@@ -82,7 +82,10 @@ struct QueryBarView: View {
 
             runButton
         }
-        .padding(.horizontal, Theme.spacing12)
+        // visual.html §3 draws `.qbar` at the full `--gutter`, not the dense-chrome edge: the
+        // FILTER label has to land on the same line as the breadcrumb above it and the status
+        // bar below it. `gutterTight` is for the sidebar and the tab strip, and nothing else.
+        .padding(.horizontal, Theme.gutter)
         .padding(.vertical, 9)
     }
 
@@ -92,15 +95,15 @@ struct QueryBarView: View {
                 model.optionsExpanded.toggle()
             }
         } label: {
-            HStack(spacing: Theme.spacing4) {
+            HStack(spacing: Theme.gapLabel) {
                 Text("Options")
                     .font(Theme.control)
                 Image(systemName: model.optionsExpanded ? "chevron.up" : "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
             }
             .foregroundColor(model.hasOptionIssues ? Theme.errorText : Theme.textSecondary)
-            .padding(.horizontal, Theme.spacing6)
-            .padding(.vertical, Theme.spacing4)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.vertical, Theme.step1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -135,7 +138,7 @@ struct QueryBarView: View {
     private var runButton: some View {
         if model.phase.isRunning {
             Button(action: model.cancel) {
-                HStack(spacing: Theme.spacing6) {
+                HStack(spacing: Theme.gapLabel) {
                     Text("Cancel")
                     Text(Self.elapsedText(model.phase.elapsedMS ?? 0))
                         .font(Theme.keyHintFont)
@@ -174,7 +177,7 @@ struct QueryBarView: View {
         Button {
             model.caretRequest = issue.position
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.spacing6) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.gapLabel) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 9))
                 Text(issue.displayText)
@@ -183,8 +186,8 @@ struct QueryBarView: View {
                 Spacer(minLength: 0)
             }
             .foregroundColor(Theme.errorText)
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.bottom, Theme.spacing8)
+            .padding(.horizontal, Theme.gutter)
+            .padding(.bottom, Theme.step2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -199,7 +202,7 @@ struct QueryBarView: View {
     /// Amber, not the burnt orange of ``parseErrorRow``, and it never touches ``QueryDraft/
     /// isRunnable``: this is advice about cost, and the answer to it is sometimes "yes, I know".
     private func scanWarningRow(_ warning: QueryPlanHint.ScanWarning) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.spacing6) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.gapLabel) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 9))
             Text(warning.message)
@@ -208,8 +211,8 @@ struct QueryBarView: View {
             Spacer(minLength: 0)
         }
         .foregroundColor(Theme.warningText)
-        .padding(.horizontal, Theme.spacing12)
-        .padding(.bottom, Theme.spacing8)
+        .padding(.horizontal, Theme.gutter)
+        .padding(.bottom, Theme.step2)
         .help(warning.advice)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(warning.message) \(warning.advice)")
@@ -274,7 +277,7 @@ struct SaveQueryPrompt: View {
     @Environment(\.documentsStaticRendering) private var staticRendering
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             Text("Save query")
                 .font(Theme.sheetTitle)
                 .foregroundColor(Theme.textPrimary)
@@ -297,7 +300,7 @@ struct SaveQueryPrompt: View {
                     .accessibilityLabel("Query name")
             }
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -313,7 +316,7 @@ struct SaveQueryPrompt: View {
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(Theme.spacing20)
+        .padding(Theme.padSheet)
         .frame(width: 380)
         .background(Theme.sheetBackground)
     }

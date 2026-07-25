@@ -42,9 +42,20 @@ struct DocumentsTableView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            surface(viewport: proxy.size)
+            VStack(spacing: 0) {
+                // The footer is chrome, not content: the grid gets what is left of the viewport
+                // so a short page ends in the footer band instead of in dead white.
+                surface(
+                    viewport: CGSize(
+                        width: proxy.size.width,
+                        height: max(0, proxy.size.height - TableMetrics.footerHeight)
+                    )
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                TableFooterBar(table: table)
+            }
         }
-        .background(Theme.contentBackground)
+        .background(Theme.contentBackgroundAlt)
         .focusable(!staticRendering)
         .focused($gridFocused)
         .onAppear {
@@ -109,7 +120,7 @@ struct DocumentsTableView: View {
     private func surface(viewport: CGSize) -> some View {
         let columns = table.visibleColumns
         if columns.isEmpty {
-            allColumnsHidden
+            noColumns
         } else {
             let geometry = TableGeometry.make(
                 columns: columns,
@@ -183,6 +194,7 @@ struct DocumentsTableView: View {
                     Rectangle().fill(Theme.contentBackgroundAlt).frame(height: filler)
                 }
             }
+            .background(Theme.contentBackgroundAlt)
         }
     }
 
@@ -196,6 +208,25 @@ struct DocumentsTableView: View {
             focusedField: table.focusedCell?.key == row.key ? table.focusedCell?.field : nil,
             displaySettings: model.displaySettings
         )
+    }
+
+    // MARK: No columns to draw
+
+    /// There are two ways a grid ends up with nothing to lay out, and they need different words:
+    /// the page carried no documents, or CTX-6 hid every column there was. The second has a
+    /// **Reset columns** CTA; offering it for the first would be a dead control, and the old
+    /// shared copy read "hides all 0 column(s)", which blames the user for an empty result.
+    @ViewBuilder
+    private var noColumns: some View {
+        if table.orderedColumns.isEmpty {
+            EmptyStateView(
+                icon: "tablecells",
+                title: "Nothing to lay out",
+                message: "This page carries no documents, so the grid has no columns to draw."
+            )
+        } else {
+            allColumnsHidden
+        }
     }
 
     // MARK: Every column hidden (CTX-6)
@@ -260,27 +291,39 @@ struct TableHeaderCell: View {
     private var direction: Int? { table.sortDirection(for: column.field) }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: TableMetrics.headerNameTypeGap) {
+        // Spacing 0 for the same reason as ``TableCell``: the gaps are written on the pieces that
+        // own them, so what the header measures is exactly what it draws.
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
             if TableColumnWidths.isNumeric(column.typeHint) { Spacer(minLength: 0) }
-            // Field names truncate at the tail and win the layout fight against the type hint:
-            // PRD §3.1 reserves middle truncation for ObjectIds and long *values*, and a
-            // middle-truncated header reads as gibberish ("items" → "i…s") in a narrow column.
+            // visual.html §3.1: a header never clips its type chip. The chip is three characters
+            // that say what the column *is*; the name is usually guessable from the values below
+            // it, and is the part a reader can afford to lose. So the chip and the sort arrow are
+            // fixed-size and the name is what gives way — the previous priorities had it exactly
+            // backwards and produced `items …` and `paid b…`.
+            //
+            // The name truncates at the tail: PRD §3.1 reserves middle truncation for ObjectIds
+            // and long *values*, and a middle-truncated header reads as gibberish ("customer" →
+            // "cu…er") in a narrow column.
             Text(column.field)
                 .font(Theme.ui(11, .semibold))
                 .foregroundColor(Theme.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .layoutPriority(2)
+                .layoutPriority(0)
+                .padding(.trailing, TableMetrics.headerNameTypeGap)
             Text(column.typeHint)
                 .font(Theme.mono(TableMetrics.typeHintSize))
                 .foregroundColor(Theme.textQuaternary)
                 .lineLimit(1)
-                .truncationMode(.tail)
+                .fixedSize()
                 .layoutPriority(1)
             if let direction {
                 Text(direction > 0 ? "▲" : "▼")
                     .font(Theme.mono(TableMetrics.typeHintSize))
                     .foregroundColor(Theme.accent)
+                    .fixedSize()
+                    .layoutPriority(1)
+                    .padding(.leading, TableMetrics.headerNameTypeGap)
             }
             if !TableColumnWidths.isNumeric(column.typeHint) { Spacer(minLength: 0) }
         }
@@ -381,13 +424,20 @@ struct DocumentTableRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            // The number gutter is its own band (design 1a: `.gut` on `--bg-content-2` with a
+            // hairline down its trailing edge), so the row number reads as chrome rather than as
+            // a first data column.
             Text(String(row.index + 1))
                 .font(Theme.mono(TableMetrics.rowNumberSize))
                 .foregroundColor(Theme.textQuaternary)
                 .lineLimit(1)
                 .frame(width: TableMetrics.gutterWidth, alignment: .trailing)
                 .padding(.trailing, TableMetrics.gutterTrailingPadding)
-                .frame(width: TableMetrics.gutterWidth, alignment: .trailing)
+                .frame(width: TableMetrics.gutterWidth, height: Theme.rowHeight, alignment: .trailing)
+                .background(isSelected ? Color.clear : Theme.contentBackgroundAlt)
+                .overlay(alignment: .trailing) {
+                    Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline)
+                }
 
             Color.clear.frame(width: geometry.leadingPad(before: range))
 
@@ -426,6 +476,15 @@ struct DocumentTableRow: View {
         .background(background)
         // STATE-10: a row that was just written fades an accent tint out over the row background.
         .documentFlashHighlight(key: row.key)
+        // visual.html §3.1: selection is an accent tint at .09 *plus* a .22 inset border. The
+        // tint alone is barely visible against a white grid at 9 % — the border is what makes a
+        // selected row findable when the window is not the focused one.
+        .overlay {
+            if isSelected {
+                Rectangle()
+                    .strokeBorder(Theme.accentRowBorder, lineWidth: Theme.hairline)
+            }
+        }
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
         }
@@ -440,7 +499,9 @@ struct DocumentTableRow: View {
         if isSelected {
             Theme.accentRowTint
         } else if isHovering {
-            Theme.tableHeaderBackground
+            // #FDFDFC (visual.html §3.1). The header's #FAFAF8 used to double as the hover tint,
+            // which made a hovered row look like a second header band.
+            Theme.contentBackgroundAlt
         } else {
             Theme.contentBackground
         }
@@ -458,12 +519,16 @@ struct TableCell: View {
     let isFocused: Bool
 
     var body: some View {
-        HStack(spacing: Theme.spacing6) {
+        // Spacing 0, with the gap written on the chip instead. An `HStack` puts its spacing
+        // between *every* pair of subviews including the alignment `Spacer`, so a non-zero
+        // spacing here silently charged every cell 6 pt the sizer had no way to know about —
+        // which is what still truncated `"fulfilled"` in a column measured to hold it.
+        HStack(spacing: 0) {
             if case .document = render.kind {
                 Text("{…}")
                     .font(Theme.mono(TableMetrics.chipSize))
                     .foregroundColor(Theme.textSecondarySoft)
-                    .padding(.horizontal, Theme.spacing4)
+                    .padding(.horizontal, Theme.step1)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusChip)
                             .fill(Theme.chipBackground)
@@ -473,14 +538,18 @@ struct TableCell: View {
                             )
                     )
                     .fixedSize()
+                    .padding(.trailing, Theme.stepChip)
             }
             if render.isNumeric { Spacer(minLength: 0) }
             Text(render.text)
-                .font(Theme.dataFont())
+                // Tabular figures on numeric columns so decimal points line up down the column
+                // (visual.html §3.1). SF Mono is already tabular; a custom SET-2 data font may
+                // not be, and this is the one place where that would be visible as a wobble.
+                .font(render.isNumeric ? Theme.dataFont().monospacedDigit() : Theme.dataFont())
                 .italic(render.isItalic)
                 .foregroundColor(foreground)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .truncationMode(render.truncation == .middle ? .middle : .tail)
             if !render.isNumeric { Spacer(minLength: 0) }
         }
         .padding(

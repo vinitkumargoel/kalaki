@@ -100,7 +100,12 @@ final class WelcomeViewModel: ObservableObject {
 
     private var cancellables: Set<AnyCancellable> = []
     private var connectTasks: [UUID: Task<Void, Never>] = [:]
-    private var storedSecretIDs: Set<UUID> = []
+
+    /// Profiles that really do have a password in the Keychain, so their row can mask it.
+    ///
+    /// `@Published` because it is filled in one main-actor turn *after* ``recents`` — see
+    /// ``resolveStoredSecrets(for:)`` for why the Keychain is not consulted inline.
+    @Published private var storedSecretIDs: Set<UUID> = []
 
     // MARK: Init
 
@@ -151,15 +156,33 @@ final class WelcomeViewModel: ObservableObject {
         let rows = Self.recents(from: list, limit: Self.recentLimit)
         recents = rows
 
-        // Resolve Keychain presence once per refresh, never per render (a row body must not do
-        // `SecItemCopyMatching`).
-        storedSecretIDs = Set(rows.map(\.id).filter { secrets.hasSecret(profileID: $0) })
-
         let liveIDs = Set(rows.map(\.id))
         phases = phases.filter { liveIDs.contains($0.key) }
+        storedSecretIDs.formIntersection(liveIDs)
 
-        if let selectedID, liveIDs.contains(selectedID) { return }
-        selectedID = rows.first?.id
+        // A selection that survived the refresh stays where the user put it; anything else falls
+        // back to the top row.
+        if selectedID.map(liveIDs.contains) != true {
+            selectedID = rows.first?.id
+        }
+
+        Task { [weak self] in self?.resolveStoredSecrets(for: rows) }
+    }
+
+    /// Asks the Keychain which of `rows` has a stored password, once per refresh rather than once
+    /// per render — a row body must never call `SecItemCopyMatching`.
+    ///
+    /// Deliberately reached through a `Task` instead of inline in ``apply(_:)``. That call is a
+    /// synchronous round trip to `securityd` which can block indefinitely when the process cannot
+    /// be granted Keychain authorisation, and running it inline put that wait on the path that
+    /// builds the window's very first frame: the whole welcome window was gated on the Keychain
+    /// answering. It also hung `--snapshot`, whose render loop is synchronous, at `shell-welcome`.
+    ///
+    /// Scheduling it as a follow-up main-actor turn means the rows reach the screen first and the
+    /// masks arrive a turn later — imperceptible in the app, and a headless render simply never
+    /// takes that turn, so it draws the unmasked URI instead of waiting forever for an answer.
+    private func resolveStoredSecrets(for rows: [ConnectionProfile]) {
+        storedSecretIDs = Set(rows.map(\.id).filter { secrets.hasSecret(profileID: $0) })
     }
 
     func phase(for id: UUID) -> RowPhase { phases[id] ?? .idle }

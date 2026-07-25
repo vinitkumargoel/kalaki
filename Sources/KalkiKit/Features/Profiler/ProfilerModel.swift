@@ -60,7 +60,12 @@ final class ProfilerModel: ObservableObject, TabActions {
     @Published private(set) var phase: Phase = .idle
     /// The live `{ profile: -1 }` answer.
     @Published private(set) var status: ProfilingStatus?
-    @Published private(set) var entries: [ProfilerEntry] = []
+    @Published private(set) var entries: [ProfilerEntry] = [] {
+        // The one thing that actually invalidates the grouping cache below: a version counter
+        // bumped on every write, so `groupings` never needs to compare 500 entries against 500
+        // entries to know whether it is stale.
+        didSet { entriesVersion &+= 1 }
+    }
     @Published private(set) var loadedAt: Date?
     /// Raw server text behind the STATE-3 banner's "Details ⌄".
     @Published private(set) var failureDetail: String?
@@ -86,6 +91,13 @@ final class ProfilerModel: ObservableObject, TabActions {
     /// Index catalogues per collection, so a scan can be told from an index the planner ignored.
     @Published private(set) var indexesByCollection: [String: [IndexKeyPath]] = [:]
 
+    /// Collections whose most recent `listIndexes` read failed. The verdict still degrades to
+    /// "missing index" — the server's own COLLSCAN already said that much, and an unread
+    /// catalogue must not soften it (`ProfilerAdvice.insight`) — but ``suggestion(for:)`` checks
+    /// this before handing out a `createIndex` command, so a swallowed permissions error or
+    /// timeout can never be the reason a possibly-redundant index gets built.
+    @Published private(set) var indexCatalogueFailures: Set<String> = []
+
     // MARK: Private
 
     private var loadTask: Task<Void, Never>?
@@ -94,6 +106,44 @@ final class ProfilerModel: ObservableObject, TabActions {
     private var isStarted = false
     private var isFixture = false
     private var entryLimit = ProfilerModel.defaultEntryLimit
+
+    /// Bumped on every write to ``entries``. The cache key for ``groupings`` — see there.
+    private var entriesVersion = 0
+
+    /// The expensive half of ``groups``/``ungroupedRows``/``flaggedCount``, computed once per
+    /// ``entries`` snapshot instead of once per read.
+    ///
+    /// A single `ProfilerView` render pass reads `groups`/`rows`/`flaggedCount` roughly a dozen
+    /// times, and every one of those was re-running `ProfilerGrouping.groups(from:)` — a BSON
+    /// predicate/sort extraction, a recursive `normalised()` walk and a signature-string build,
+    /// per entry — over all (up to 500) entries. The text filter and the sort still run on every
+    /// read below, uncached, because both are cheap and both change on every keystroke; only the
+    /// shape extraction, which does not depend on `filterText` or `sort` at all, is memoised here.
+    private struct Groupings {
+        let version: Int
+        let groups: [ProfilerGroup]
+        let rows: [ProfilerGroup]
+    }
+
+    private var groupingsCache: Groupings?
+
+    /// How many times ``groupings`` has actually recomputed rather than served the cache — a cache
+    /// miss count, not a read count. `internal` rather than `private` only so a test can prove one
+    /// refresh's worth of entries produces one recomputation no matter how many times the view
+    /// reads `groups`/`rows`/`flaggedCount` in between.
+    private(set) var groupingRecomputeCount = 0
+
+    private var groupings: Groupings {
+        if let groupingsCache, groupingsCache.version == entriesVersion { return groupingsCache }
+        groupingRecomputeCount += 1
+        let built = Groupings(
+            version: entriesVersion,
+            groups: ProfilerGrouping.groups(from: entries),
+            rows: ProfilerGrouping.rows(from: entries)
+        )
+        groupingsCache = built
+        return built
+    }
 
     // MARK: Init
 
@@ -221,7 +271,7 @@ final class ProfilerModel: ObservableObject, TabActions {
     /// flagged shape.
     private func loadIndexCatalogues() {
         let collections = Set(
-            ProfilerGrouping.groups(from: entries)
+            groupings.groups
                 .filter { $0.efficiency.verdict == .wasteful || $0.efficiency.verdict == .severe }
                 .compactMap(\.shape.collection)
         )
@@ -235,6 +285,7 @@ final class ProfilerModel: ObservableObject, TabActions {
                 let namespace = database + "." + collection
                 if let cached = indexHints.entry(connectionID: profile.id, namespace: namespace) {
                     indexesByCollection[collection] = cached.keyPaths
+                    indexCatalogueFailures.remove(collection)
                     continue
                 }
                 do {
@@ -242,10 +293,14 @@ final class ProfilerModel: ObservableObject, TabActions {
                     if Task.isCancelled { return }
                     indexHints.store(indexes, connectionID: profile.id, namespace: namespace)
                     indexesByCollection[collection] = IndexHintCache.keyPaths(from: indexes)
+                    indexCatalogueFailures.remove(collection)
                 } catch {
-                    // The advice degrades to "missing index", which is what the server's own
-                    // COLLSCAN already said. Not worth interrupting the user for — an unreadable
-                    // catalogue surfaces in the Indexes tab, where it belongs.
+                    // The verdict still degrades to "missing index" — what the server's own
+                    // COLLSCAN already said — but a failed read must not additionally unlock a
+                    // createIndex suggestion for an index that may already exist. Recorded rather
+                    // than discarded, so `suggestion(for:)` can withhold it and the detail card can
+                    // say why (no swallowed errors); this also self-heals on the next refresh.
+                    indexCatalogueFailures.insert(collection)
                     continue
                 }
             }
@@ -284,7 +339,7 @@ final class ProfilerModel: ObservableObject, TabActions {
     // MARK: - Derived state
 
     var groups: [ProfilerGroup] {
-        let all = ProfilerGrouping.groups(from: entries)
+        let all = groupings.groups
         let matched = filterText.isEmpty ? all : all.filter { $0.matches(filterText) }
         return sort.sorted(matched)
     }
@@ -292,7 +347,7 @@ final class ProfilerModel: ObservableObject, TabActions {
     /// Ungrouped rows, for the "every operation" toggle — one group per entry so the table draws
     /// one shape of row either way.
     var ungroupedRows: [ProfilerGroup] {
-        let all = ProfilerGrouping.rows(from: entries)
+        let all = groupings.rows
         let matched = filterText.isEmpty ? all : all.filter { $0.matches(filterText) }
         return sort.sorted(matched)
     }
@@ -327,7 +382,28 @@ final class ProfilerModel: ObservableObject, TabActions {
         let insight = insight(for: group)
         guard insight == .missingIndex || insight == .inefficientIndex || insight == .collectionScan
         else { return nil }
+        // `.missingIndex` is also what a failed `listIndexes` degrades to (see
+        // `loadIndexCatalogues()`), and unlike a genuinely absent catalogue, that failure is not
+        // evidence the field is unindexed — so withhold the command rather than risk recommending
+        // a redundant index build on a server that already has one.
+        if insight == .missingIndex,
+           let collection = group.shape.collection,
+           indexCatalogueFailures.contains(collection) {
+            return nil
+        }
         return ProfilerIndexAdvisor.suggestion(for: group.shape)
+    }
+
+    /// `nil` unless a failed `listIndexes` — not a genuinely empty catalogue — is the reason
+    /// ``suggestion(for:)`` has nothing to offer for a shape that otherwise reads as a missing
+    /// index. The one place the swallowed error in ``loadIndexCatalogues()`` becomes visible.
+    func suggestionWithheldReason(for group: ProfilerGroup) -> String? {
+        guard insight(for: group) == .missingIndex,
+              let collection = group.shape.collection,
+              indexCatalogueFailures.contains(collection)
+        else { return nil }
+        return "Kalki could not read the index catalogue for \(collection) on the last refresh, "
+            + "so it is not suggesting an index that might already exist. Refresh to try again."
     }
 
     /// `true` when the tab has read the server and the profiler has never recorded anything here.
@@ -632,6 +708,7 @@ final class ProfilerModel: ObservableObject, TabActions {
         phase fixturePhase: Phase,
         loadedAt date: Date? = Date(),
         indexes: [String: [IndexKeyPath]] = [:],
+        indexCatalogueFailures failures: Set<String> = [],
         failureDetail detail: String? = nil,
         originalLevel original: ProfilingStatus.Level? = nil
     ) {
@@ -641,6 +718,7 @@ final class ProfilerModel: ObservableObject, TabActions {
         phase = fixturePhase
         loadedAt = date
         indexesByCollection = indexes
+        indexCatalogueFailures = failures
         failureDetail = detail
         originalLevel = original ?? fixtureStatus?.level
         if let fixtureStatus {

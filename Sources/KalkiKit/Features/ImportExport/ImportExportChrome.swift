@@ -23,7 +23,7 @@ struct ImportExportSheetCard<Body: View, Footer: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.spacing10) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                 Text(title)
                     .font(Theme.sheetTitle)
                     .foregroundColor(Theme.textPrimary)
@@ -34,7 +34,7 @@ struct ImportExportSheetCard<Body: View, Footer: View>: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 if let trailingBadge {
                     OutlineBadge(
@@ -85,13 +85,13 @@ struct ImportExportPanel<Content: View>: View {
         Group {
             if staticRendering {
                 content()
-                    .padding(Theme.spacing8)
+                    .padding(Theme.step2)
                     .frame(maxWidth: .infinity, maxHeight: height, alignment: .topLeading)
                     .clipped()
             } else {
                 ScrollView {
                     content()
-                        .padding(Theme.spacing8)
+                        .padding(Theme.step2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(height: height)
@@ -133,7 +133,7 @@ struct SegmentedChoice<Value: Hashable>: View {
                             .font(Theme.control)
                             .foregroundColor(option.value == selection ? Theme.textPrimary : Theme.textSecondary)
                             .lineLimit(1)
-                            .padding(.horizontal, Theme.spacing10)
+                            .padding(.horizontal, Theme.gapInline)
                             .frame(maxWidth: .infinity)
                             .frame(height: 22)
                             .background(
@@ -223,8 +223,8 @@ struct TransferProgressView: View {
     let verb: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
-            HStack(spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
+            HStack(spacing: Theme.gapInline) {
                 Text(verb)
                     .font(Theme.controlStrong)
                     .foregroundColor(Theme.textPrimary)
@@ -244,7 +244,7 @@ struct TransferProgressView: View {
             }
             .frame(height: 6)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Text(progress.bytesText)
                     .font(Theme.monoSmall)
                     .foregroundColor(Theme.textSecondarySoft)
@@ -281,7 +281,7 @@ struct ImportExportStat: View {
     var tone: Color = Theme.textPrimary
 
     var body: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Text(label)
                 .font(Theme.footnote)
                 .foregroundColor(Theme.textSecondary)

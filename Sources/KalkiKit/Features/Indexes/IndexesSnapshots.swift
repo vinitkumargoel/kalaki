@@ -143,7 +143,7 @@ enum IndexesSnapshots {
         @ViewBuilder _ content: @MainActor () -> Content
     ) -> some View {
         content()
-            .padding(Theme.spacing20)
+            .padding(Theme.gutter)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.sheetScrim)
     }
@@ -243,7 +243,7 @@ enum IndexesSnapshots {
     /// shows the same items, in the same order, with the same enabled/disabled reasoning.
     @MainActor
     private static func menuCard(model: IndexesModel, index: IndexInfo) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             MonoText(index.name, color: Theme.textPrimary, weight: .semibold)
             Divider().overlay(Theme.borderHairlineWarm)
             menuItem("Copy Key Spec", enabled: true)
@@ -256,7 +256,7 @@ enum IndexesSnapshots {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(Theme.spacing12)
+        .padding(Theme.gutterTight)
         .frame(width: 340, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)

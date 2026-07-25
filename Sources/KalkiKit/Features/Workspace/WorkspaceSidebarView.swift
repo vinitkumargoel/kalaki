@@ -58,8 +58,7 @@ struct WorkspaceSidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            trafficLightHeader
-            filterRow
+            header
             tree
             footer
         }
@@ -71,18 +70,18 @@ struct WorkspaceSidebarView: View {
         .onChange(of: model.filterFocusRequests) { filterFocused = true }
     }
 
-    // MARK: Header
+    // MARK: Header — traffic lights and the filter, in one 48 pt band (NAV-2)
 
-    /// 48 pt of clearance so the hidden-title-bar window's traffic lights sit in the sidebar.
-    private var trafficLightHeader: some View {
-        Color.clear
-            .frame(height: Theme.sidebarHeaderHeight)
-            .accessibilityHidden(true)
-    }
-
-    // MARK: Filter (NAV-2)
-
-    private var filterRow: some View {
+    /// The filter lives *inside* the 48 pt header band rather than under it (visual.html §3).
+    /// The old layout spent 48 pt on traffic-light clearance and then a further 34 on a filter
+    /// row of its own, so the tree began 82 pt down a pane only 232 pt wide.
+    ///
+    /// The band is split top-to-bottom instead of centring the field the way the spec mock does,
+    /// because this window hides its title bar: AppKit draws the close/minimise/zoom buttons in
+    /// the top-left of this very pane, over roughly its first 21 pt. The field therefore takes
+    /// the lower `sidebarRowHeight` of the band and the lane above it is left clear. A centred
+    /// field would sit under the buttons.
+    private var header: some View {
         SearchField(
             text: $sidebar.filterText,
             placeholder: "Filter databases…",
@@ -91,8 +90,9 @@ struct WorkspaceSidebarView: View {
             staticRendering: staticRendering
         )
         .focused($filterFocused)
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.bottom, Theme.spacing8)
+        .frame(height: Theme.sidebarRowHeight)
+        .padding(.horizontal, Theme.gutterTight)
+        .frame(height: Theme.sidebarHeaderHeight, alignment: .bottom)
         .onExitCommand { sidebar.clearFilter() }
     }
 
@@ -104,13 +104,15 @@ struct WorkspaceSidebarView: View {
             // `ImageRenderer` rasterises a `ScrollView` as empty, so the snapshot harness draws
             // the same rows in a plain stack. Only the container differs; every row is identical.
             VStack(alignment: .leading, spacing: 0) { treeRows }
-                .padding(.horizontal, Theme.spacing6)
+                .padding(.horizontal, Self.pillInset)
+                .padding(.vertical, Theme.gapInline)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .clipped()
         } else {
             ScrollView(.vertical) {
                 LazyVStack(alignment: .leading, spacing: 0) { treeRows }
-                    .padding(.horizontal, Theme.spacing6)
+                    .padding(.horizontal, Self.pillInset)
+                    .padding(.vertical, Theme.gapInline)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .scrollContentBackground(.hidden)
@@ -169,14 +171,14 @@ struct WorkspaceSidebarView: View {
         } else {
             ForEach(model.profiles) { profile in
                 connectionSection(profile)
-                Spacer().frame(height: Theme.spacing8)
+                Spacer().frame(height: Theme.gapInline)
             }
         }
     }
 
     /// STATE-1: no saved connections at all.
     private var noConnectionsRow: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             Text("No connections yet")
                 .font(Theme.controlStrong)
                 .foregroundColor(Theme.textSecondary)
@@ -184,8 +186,12 @@ struct WorkspaceSidebarView: View {
                 .font(Theme.caption)
                 .foregroundColor(Theme.textTertiary)
         }
-        .padding(.horizontal, Theme.spacing6)
-        .padding(.vertical, Theme.spacing10)
+        .padding(.horizontal, Self.rowInset)
+        .padding(.vertical, Theme.gutterTight)
+        // Without this the row is the only thing in the tree, so the stack shrinks to fit it and
+        // the enclosing frame centres it — the one empty state that did not start on the
+        // sidebar's left edge.
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Connection level
@@ -201,7 +207,7 @@ struct WorkspaceSidebarView: View {
             if node.phase.isLoading, node.databases.isEmpty {
                 SkeletonRows(shape: .sidebarTree, rows: 3)
                     .frame(height: Theme.sidebarRowHeight * 3)
-                    .padding(.leading, Theme.spacing20)
+                    .padding(.leading, databaseIndent)
             } else if let failure = node.phase.failure {
                 errorRow(message: failure.message, retryable: failure.retryable) {
                     sidebar.loadDatabases(profile: profile, force: true)
@@ -240,26 +246,35 @@ struct WorkspaceSidebarView: View {
             sidebar.selection = .connection(profile.id)
             sidebar.toggle(connection: profile)
         } label: {
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapLabel) {
                 Disclosure(expanded: expanded, tinted: selected)
                 connectionIndicator(state: state, node: node)
+                    .frame(width: Theme.statusDotSize)
                 HighlightedLabel(
                     text: profile.name,
                     matches: [],
                     font: Theme.bodyStrong,
                     color: selected ? Theme.accentDark : Theme.textPrimary
                 )
-                if let badge = EnvBadge(rawEnvironment: profile.environment.rawValue) { badge }
-                if profile.isReadOnly { ReadOnlyBadge() }
-                if profile.isFavorite {
-                    Image(systemName: "star.fill")
-                        .font(Theme.badgeSmall)
-                        .foregroundColor(Theme.warningDot)
-                        .accessibilityLabel("Favorite")
+                // The badges are a trailing column, not a suffix on the name. Pushed right by
+                // this spacer they form a straight edge down the tree; left where they were,
+                // they landed wherever each connection's name happened to end (visual.html §1,
+                // "ragged badges"). A long name truncates instead — its full text is in the
+                // tooltip and the accessibility label either way.
+                Spacer(minLength: Theme.gapInline)
+                HStack(spacing: Theme.gapLabel) {
+                    if profile.isFavorite {
+                        Image(systemName: "star.fill")
+                            .font(Theme.badgeSmall)
+                            .foregroundColor(Theme.warningDot)
+                            .accessibilityLabel("Favorite")
+                    }
+                    if profile.isReadOnly { ReadOnlyBadge() }
+                    if let badge = EnvBadge(rawEnvironment: profile.environment.rawValue) { badge }
                 }
-                Spacer(minLength: 0)
+                .layoutPriority(1)
             }
-            .padding(.horizontal, Theme.spacing6)
+            .padding(.horizontal, Self.rowInset)
             .frame(height: Theme.sidebarGroupRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(rowBackground(selected: selected))
@@ -350,7 +365,7 @@ struct WorkspaceSidebarView: View {
             sidebar.toggle(database: key)
             model.openTab(kind: .overview, target: TabTarget(connectionID: profile.id, database: database.name))
         } label: {
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapLabel) {
                 Disclosure(expanded: expanded, tinted: selected)
                 Image(systemName: "cylinder.split.1x2")
                     .font(Theme.caption)
@@ -367,8 +382,8 @@ struct WorkspaceSidebarView: View {
                     ProgressView().controlSize(.mini)
                 }
             }
-            .padding(.leading, Theme.spacing20)
-            .padding(.trailing, Theme.spacing6)
+            .padding(.leading, databaseIndent)
+            .padding(.trailing, Self.rowInset)
             .frame(height: Theme.sidebarRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(rowBackground(selected: selected))
@@ -404,26 +419,29 @@ struct WorkspaceSidebarView: View {
                 inNewTab: NSEvent.modifierFlags.contains(.command)
             )
         } label: {
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapLabel) {
                 HighlightedLabel(
                     text: info.name,
                     matches: sidebar.highlight(info.name),
                     font: selected ? Theme.bodyStrong : Theme.body,
                     color: selected ? Theme.accentDark : Theme.textPrimarySoft
                 )
+                // The VIEW badge belongs in the same trailing column as the document counts and
+                // the connection rows' env badges — it is what a view has *instead of* a count.
+                // Left beside the name it trailed off wherever the name ended, which is the
+                // ragged-badge defect one level down the tree.
+                Spacer(minLength: Theme.gapInline)
                 if info.isView { ViewBadge() }
-                Spacer(minLength: Theme.spacing6)
                 countLabel(info, selected: selected)
             }
-            .padding(.leading, Theme.spacing6)
-            .padding(.trailing, Theme.spacing8)
+            .padding(.leading, collectionIndent + Self.rowInset)
+            .padding(.trailing, Self.rowInset)
             .frame(height: Theme.sidebarRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(rowBackground(selected: selected))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.leading, collectionIndent)
         .help(collectionHelp(info))
         .accessibilityLabel(accessibilityLabel(for: info))
         .contextMenu {
@@ -473,12 +491,12 @@ struct WorkspaceSidebarView: View {
 
     /// STATE-3 inline error row with a Retry affordance.
     private func errorRow(message: String, retryable: Bool, retry: @escaping () -> Void) -> some View {
-        HStack(alignment: .top, spacing: Theme.spacing6) {
+        HStack(alignment: .top, spacing: Theme.gapLabel) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(Theme.badge)
                 .foregroundColor(Theme.errorText)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Theme.stepMicro) {
                 Text(message)
                     .font(Theme.caption)
                     .foregroundColor(Theme.errorText)
@@ -491,9 +509,9 @@ struct WorkspaceSidebarView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Theme.spacing8)
-        .padding(.vertical, Theme.spacing6)
-        .padding(.leading, Theme.spacing12)
+        .padding(.horizontal, Self.rowInset)
+        .padding(.vertical, Theme.gapInline)
+        .padding(.leading, Self.indentStep)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
@@ -506,7 +524,7 @@ struct WorkspaceSidebarView: View {
         Text(text)
             .font(Theme.caption)
             .foregroundColor(Theme.textTertiary)
-            .padding(.leading, collectionIndent)
+            .padding(.leading, collectionIndent + Self.rowInset)
             .frame(height: Theme.sidebarRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -521,7 +539,7 @@ struct WorkspaceSidebarView: View {
         help: String,
         action: @escaping () -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             Text(text)
                 .font(Theme.caption)
                 .foregroundColor(Theme.textTertiary)
@@ -530,8 +548,8 @@ struct WorkspaceSidebarView: View {
                 .disabled(disabledReason != nil)
                 .help(disabledReason ?? help)
         }
-        .padding(.leading, collectionIndent)
-        .padding(.vertical, Theme.spacing6)
+        .padding(.leading, collectionIndent + Self.rowInset)
+        .padding(.vertical, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -540,8 +558,32 @@ struct WorkspaceSidebarView: View {
             .fill(selected ? Theme.accentTint : Color.clear)
     }
 
-    /// 34 pt in the design — the database indent plus the disclosure/icon pair.
-    private var collectionIndent: CGFloat { Theme.spacing20 + Theme.spacing14 }
+    // MARK: The sidebar's left edge
+
+    // Three constants, and every row in the tree is built from them. The sum that matters is
+    // `pillInset + rowInset == Theme.gutterTight` — a top-level row's label lands exactly on the
+    // sidebar's 12 pt edge, the same edge the filter field and the footer use, so the pane has
+    // one left edge rather than the four it grew by hand.
+
+    /// How far the selection pill is held off the pane's edges. Small on purpose: the pill is a
+    /// highlight, not a card, and a wide inset makes a 232 pt pane feel narrower still.
+    private static let pillInset = Theme.step1
+
+    /// Inside the pill, between its edge and the row's first glyph.
+    private static let rowInset = Theme.gapInline
+
+    /// One level of tree depth. Wide enough that a child is unmistakably a child, and a whole
+    /// step of the scale rather than a number chosen to make one screenshot look right.
+    private static let indentStep = Theme.gutter
+
+    /// Leading inset for a database row — one level in from its connection.
+    private var databaseIndent: CGFloat { Self.rowInset + Self.indentStep }
+
+    /// Two levels in — a collection's label lands 44 pt from the pane edge, matching
+    /// visual.html §3. The indent is padding *inside* the row, so the selection pill spans the
+    /// full width the way every other row's does; indenting the pill itself would give the
+    /// selected row a different right edge from the rows above and below it.
+    private var collectionIndent: CGFloat { Self.indentStep * 2 }
 
     // MARK: Footer (NAV-3)
 
@@ -549,18 +591,20 @@ struct WorkspaceSidebarView: View {
         Button {
             WorkspaceIntegration.requestNewConnection()
         } label: {
-            HStack(spacing: Theme.spacing6) {
+            // `Spacer` between the label and the hint, so ⌘N sits on the sidebar's trailing
+            // edge under the tree's counts rather than trailing the words "New Connection".
+            HStack(spacing: Theme.gapLabel) {
                 Image(systemName: "plus")
                     .font(Theme.caption)
                     .accessibilityHidden(true)
                 Text("New Connection")
                     .font(Theme.control)
-                Spacer()
+                Spacer(minLength: Theme.gapInline)
                 if let hint = Shortcuts.display(for: .newConnection) { KeyHint(hint) }
             }
             .foregroundColor(Theme.textSecondary)
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing8)
+            .padding(.horizontal, Theme.gutterTight)
+            .padding(.vertical, Theme.gapInline)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }

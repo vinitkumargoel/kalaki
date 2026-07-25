@@ -59,13 +59,13 @@ public enum KalkiLauncher {
             launchApp(smoke: smoke)
 
         case .selfTest(let area):
-            await runSelfTests(area: area)
+            runHeadless { await runSelfTests(area: area) }
 
         case .snapshot(let directory):
-            await renderSnapshots(directory: directory)
+            runHeadless { await renderSnapshots(directory: directory) }
 
         case .idleFootprint:
-            await reportIdleFootprint()
+            runHeadless { await reportIdleFootprint() }
 
         case .writeIconset(let directory):
             writeIconset(directory: directory)
@@ -137,6 +137,32 @@ public enum KalkiLauncher {
     }
 
     // MARK: - Modes
+
+    /// Runs a headless mode without letting Swift's async `main` decide the program is over.
+    ///
+    /// `swift_task_asyncMainDrainQueue` calls `exit(0)` once the top-level task suspends and the
+    /// main queue drains. A long headless run suspends off the main actor constantly — every
+    /// self-test case that awaits the server does — so eventually the queue is momentarily empty
+    /// while cases are still running and the process vanishes with a *success* status and no
+    /// summary. That is how `--selftest all` came to report ~397 of 461 cases and exit 0, losing
+    /// the verdict entirely. Confirmed by breaking on `exit`:
+    /// `_swift_exit ← swift_task_asyncMainDrainQueue ← Kalki_main`.
+    ///
+    /// The work therefore moves off the top-level task and the main thread parks on the run loop.
+    /// `RunLoop.main.run()` rather than `dispatchMain()`: the main queue has to keep draining
+    /// *and* CFRunLoop has to keep turning, because `ImageRenderer` and the rest of headless
+    /// AppKit are driven by the run loop. `dispatchMain()` supplies only the first and stalls the
+    /// first snapshot case. Every mode still ends in its own `exit()`, so that stays the only way
+    /// out and the verdict is still the process's exit code.
+    @MainActor
+    private static func runHeadless(_ body: @escaping @MainActor () async -> Never) -> Never {
+        Task { @MainActor in await body() }
+        RunLoop.main.run()
+        // `RunLoop.main.run()` only returns if every input source is gone, which cannot happen
+        // before a mode calls `exit()`. Never silently fall out of a harness with status 0.
+        FileHandle.standardError.write(Data("Kalki: headless run loop ended unexpectedly\n".utf8))
+        exit(70)
+    }
 
     /// Boots the real SwiftUI app. In smoke mode, arms a watchdog and queues the smoke steps to
     /// run once the run loop is up and a window is on screen.

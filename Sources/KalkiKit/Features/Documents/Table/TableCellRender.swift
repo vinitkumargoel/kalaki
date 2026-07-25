@@ -18,6 +18,17 @@ struct TableCellRender: Equatable {
         case array(count: Int)
     }
 
+    /// Where the ellipsis goes when the value is wider than its column (visual.html §3.1).
+    ///
+    /// Only ObjectIds middle-truncate. They are the one type whose ends carry the meaning — the
+    /// leading bytes are a timestamp and the trailing bytes a counter, so `68a1f0c2…3b9e4d1a`
+    /// still identifies a document while `68a1f0c200000…` identifies a minute. Every other type
+    /// reads left to right and loses least from the tail: `"ful…lled"` was the bug.
+    enum Truncation: Equatable {
+        case middle
+        case tail
+    }
+
     let kind: Kind
     /// The text drawn in the cell — already capped and middle-truncated.
     let text: String
@@ -25,9 +36,29 @@ struct TableCellRender: Equatable {
     let isItalic: Bool
     /// Right-aligned, per design 1a's `total` column.
     let isNumeric: Bool
+    /// Where the view puts the ellipsis when the text overflows its column.
+    let truncation: Truncation
     /// Longer rendering shown on hover (`.help`), capped so a 5 MB string cannot build a
     /// multi-megabyte tooltip.
     let tooltip: String
+
+    init(
+        kind: Kind,
+        text: String,
+        token: BSONColorToken,
+        isItalic: Bool,
+        isNumeric: Bool,
+        truncation: Truncation = .tail,
+        tooltip: String
+    ) {
+        self.kind = kind
+        self.text = text
+        self.token = token
+        self.isItalic = isItalic
+        self.isNumeric = isNumeric
+        self.truncation = truncation
+        self.tooltip = tooltip
+    }
 
     static let empty = TableCellRender(
         kind: .missing,
@@ -37,6 +68,35 @@ struct TableCellRender: Equatable {
         isNumeric: false,
         tooltip: "Field not present in this document"
     )
+}
+
+// MARK: - Grid date formatters
+
+/// The two compact date shapes the grid draws (visual.html §3.1).
+///
+/// Built once, like `KalkiFormatters`: a `DateFormatter` costs microseconds to construct and is
+/// asked for a string once per date cell. Both are configured here and never mutated afterwards,
+/// which is what makes them safe to read from the background sizing pass as well as from the main
+/// thread.
+enum TableDateFormatters {
+
+    /// `2026-07-18 12:11Z` — the design's own rendering.
+    static let compactUTC: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd HH:mm'Z'"
+        return formatter
+    }()
+
+    /// The same shape in the viewer's own zone. No `Z`: the value is not UTC and must not claim
+    /// to be.
+    static let compactLocal: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter
+    }()
 }
 
 // MARK: - Formatter
@@ -126,6 +186,9 @@ enum TableCellFormatter {
         let text: String
         if value is String {
             text = "\"" + truncate(raw, limit: max(4, limit - 2)) + "\""
+        } else if let date = value as? Date {
+            // The grid shows the minute; the tooltip and the inspector keep the full instant.
+            text = gridDateText(date, settings: settings)
         } else {
             text = truncate(raw, limit: limit)
         }
@@ -136,23 +199,113 @@ enum TableCellFormatter {
             token: token,
             isItalic: token.isItalic,
             isNumeric: TableColumnWidths.isNumeric(typeName),
+            truncation: value is ObjectId ? .middle : .tail,
             tooltip: truncate(raw, limit: tooltipLimit)
         )
     }
 
-    /// The text drawn beside a nested document's `{…}` chip (VIEW-2).
+    /// The date as the grid draws it: `2026-07-18 12:11Z` (visual.html §3.1).
+    ///
+    /// A full ISO 8601 instant is 24 characters of which the seconds, the milliseconds and the
+    /// `T` are noise at a glance — they are what forced a 290 pt `placedAt` column to
+    /// middle-truncate the one part of the value anybody scans. The minute is what a table is
+    /// read for; the seconds are one hover away, because ``render(_:settings:)`` builds the
+    /// tooltip from the uncapped ``rawText(_:settings:)``.
+    ///
+    /// SET-4's other two date styles are explicit user choices and are left alone: `local` gets
+    /// the same compact shape in the viewer's own zone (no `Z`, because it is not UTC), and
+    /// `relative` is already short.
+    static func gridDateText(_ date: Date, settings: DisplaySettings) -> String {
+        switch settings.dateStyle {
+        case .isoUTC: return TableDateFormatters.compactUTC.string(from: date)
+        case .local: return TableDateFormatters.compactLocal.string(from: date)
+        case .relative: return KalkiFormatters.relative.localizedString(for: date, relativeTo: Date())
+        }
+    }
+
+    /// Field names that identify a sub-document to a human, **best first**.
+    ///
+    /// Matched case-insensitively against the sub-document's keys before anything else is
+    /// considered, so `{ seq: 4, name: "A. Sørensen" }` previews as the name rather than as `4`.
+    ///
+    /// The order is a preference, not a fallback chain, and it beats the document's own field
+    /// order — see ``identifyingRank``.
+    static let identifyingKeys = [
+        "name", "displayname", "fullname", "title", "label",
+        "email", "username", "slug", "sku", "code", "key", "id", "_id",
+    ]
+
+    /// ``identifyingKeys`` as a lowercased key → preference map, so ranking a field is a lookup
+    /// rather than a linear scan of the list once per field of every nested document on the page.
+    private static let identifyingRank: [String: Int] = {
+        var rank: [String: Int] = [:]
+        rank.reserveCapacity(identifyingKeys.count)
+        for (index, key) in identifyingKeys.enumerated() { rank[key] = index }
+        return rank
+    }()
+
+    /// The text drawn beside a nested document's `{…}` chip (VIEW-2, visual.html §3.1).
     ///
     /// Design 1a shows `{…} A. Sørensen` for the `customer` column — the identifying value, not a
-    /// list of keys — so the preview is the first **scalar** field's value. A document that leads
-    /// with another document or an array has no such value, and falls back to naming its fields,
-    /// which is still more informative than an empty cell.
+    /// list of keys, and emphatically not an index. The old rule ("first field that is not a
+    /// document or a null") produced `{…} 0` and `{…} 1` for the very common shape whose first
+    /// field is a counter, position or quantity, which tells the reader nothing and is what
+    /// §3.1 calls out. The order is now:
+    ///
+    /// 1. the **best-ranked** value under one of ``identifyingKeys`` — that is what the field is
+    ///    *for*;
+    /// 2. otherwise the first non-empty **string**, because prose identifies and numbers do not;
+    /// 3. otherwise the first scalar of any type, **carrying its key** (`seq 0`, not a naked `0`)
+    ///    so the number the reader is left with at least says what it counts;
+    /// 4. otherwise the field names, which beats an empty cell.
+    ///
+    /// Step 1 ranks by ``identifyingKeys`` order rather than by the document's own field order,
+    /// and that distinction is the whole point of it. A denormalised or `$lookup`-ed sub-document
+    /// almost always leads with `_id`, so "first identifying key encountered" would preview
+    /// `{ _id: ObjectId(…), name: "A. Sørensen" }` as a raw ObjectId — a different flavour of the
+    /// same useless cell §3.1 is about. `name` outranks `_id` wherever the two sit in the document.
+    ///
+    /// A purely positional key (`0`, `1`, `12`) is never used as the label in step 3: a document
+    /// shaped like an array carries its meaning in the values, and `0 0` is worse than `0`.
     static func documentPreview(_ document: Document, settings: DisplaySettings) -> String {
+        var identified: (rank: Int, value: Primitive)?
+        var firstString: Primitive?
+        var firstScalar: (key: String, value: Primitive)?
+
         for pair in document.pairs {
-            if pair.value is Document || pair.value is Null { continue }
-            return rawText(pair.value, settings: settings)
+            guard isScalar(pair.value) else { continue }
+            if let rank = identifyingRank[pair.key.lowercased()], rank < identified?.rank ?? .max {
+                // Nothing outranks the top of the list, so the scan can stop the moment it is hit.
+                guard rank > 0 else { return rawText(pair.value, settings: settings) }
+                identified = (rank, pair.value)
+            }
+            if firstString == nil, let text = pair.value as? String, !text.isEmpty {
+                firstString = pair.value
+            }
+            if firstScalar == nil {
+                firstScalar = (pair.key, pair.value)
+            }
         }
+
+        if let identified { return rawText(identified.value, settings: settings) }
+        if let firstString { return rawText(firstString, settings: settings) }
+        if let firstScalar {
+            let text = rawText(firstScalar.value, settings: settings)
+            return isPositionalKey(firstScalar.key) ? text : "\(firstScalar.key) \(text)"
+        }
+
         let keys = document.keys
         return keys.prefix(4).joined(separator: ", ") + (keys.count > 4 ? ", …" : "")
+    }
+
+    /// A value that can stand on its own in a one-line preview.
+    private static func isScalar(_ value: Primitive) -> Bool {
+        !(value is Document) && !(value is Null)
+    }
+
+    /// `"0"`, `"12"` — a key that is only a position, never a label.
+    private static func isPositionalKey(_ key: String) -> Bool {
+        !key.isEmpty && key.allSatisfy(\.isNumber)
     }
 
     /// Uncapped rendering of a scalar, with the oversized-binary guard applied.

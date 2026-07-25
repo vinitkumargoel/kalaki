@@ -52,7 +52,7 @@ struct ExportSheet: View {
     // MARK: Configure
 
     private var configuring: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             scopeSection
             formatSection
             if model.options.format == .csv {
@@ -62,11 +62,11 @@ struct ExportSheet: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, Theme.spacing4)
+        .padding(.top, Theme.step1)
     }
 
     private var scopeSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             SectionLabel("SCOPE")
 
             SegmentedChoice(
@@ -88,7 +88,7 @@ struct ExportSheet: View {
                 .foregroundColor(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: Theme.spacing6) {
+            HStack(spacing: Theme.gapInline) {
                 if let count = model.totalCount {
                     Text("\(count.displayText) documents")
                         .font(Theme.monoSmall)
@@ -107,7 +107,7 @@ struct ExportSheet: View {
     }
 
     private var formatSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             SectionLabel("FORMAT")
             SegmentedChoice(
                 title: "Format",
@@ -122,9 +122,9 @@ struct ExportSheet: View {
     }
 
     private var jsonSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             SectionLabel("JSON")
-            HStack(spacing: Theme.spacing12) {
+            HStack(spacing: Theme.gapRow) {
                 SegmentedChoice(
                     title: "Flavor",
                     selection: $model.options.flavor,
@@ -153,8 +153,8 @@ struct ExportSheet: View {
     }
 
     private var csvSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing6) {
-            HStack(spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
+            HStack(spacing: Theme.gapRow) {
                 SectionLabel("COLUMNS")
                 Spacer()
                 Picker("Delimiter", selection: $model.options.csv.delimiter) {
@@ -187,7 +187,7 @@ struct ExportSheet: View {
                     }
                 }
 
-                HStack(spacing: Theme.spacing8) {
+                HStack(spacing: Theme.gapInline) {
                     Button("All") { model.setAllFields(included: true) }
                         .buttonStyle(.kalkiQuiet)
                         .help("Include every column")
@@ -207,7 +207,7 @@ struct ExportSheet: View {
     }
 
     private func fieldRow(_ field: CSVExportField) -> some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Toggle(isOn: Binding(
                 get: { field.isIncluded },
                 set: { _ in model.toggleField(field.path) }
@@ -219,7 +219,7 @@ struct ExportSheet: View {
             .toggleStyle(.checkbox)
             .help(field.isIncluded ? "Exclude \(field.path)" : "Include \(field.path)")
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             IconButton(systemName: "chevron.up", help: "Move \(field.path) up") {
                 model.moveField(field.path, by: -1)
@@ -234,7 +234,7 @@ struct ExportSheet: View {
     // MARK: Run
 
     private var running: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing16) {
+        VStack(alignment: .leading, spacing: Theme.step4) {
             TransferProgressView(progress: model.progress, verb: "Exporting \(model.namespaceText)")
             if let destination = model.destination {
                 ImportExportStat(label: "Writing to", value: destination.path)
@@ -244,13 +244,13 @@ struct ExportSheet: View {
                 .foregroundColor(Theme.textTertiary)
             Spacer(minLength: 0)
         }
-        .padding(.top, Theme.spacing12)
+        .padding(.top, Theme.gutterTight)
     }
 
     private func finished(_ outcome: ExportOutcome) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             SuccessPill(text: "Exported \(ShortCount.exact(Int64(outcome.documentsWritten))) documents")
-            VStack(alignment: .leading, spacing: Theme.spacing6) {
+            VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 ImportExportStat(label: "File", value: outcome.url.path)
                 ImportExportStat(label: "Size", value: BSONBridge.byteCountText(Int(outcome.bytesWritten)))
                 ImportExportStat(label: "Elapsed", value: String(format: "%.1f s", outcome.elapsed))
@@ -258,11 +258,11 @@ struct ExportSheet: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, Theme.spacing12)
+        .padding(.top, Theme.gutterTight)
     }
 
     private func failed(_ error: KalkiError) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             ErrorBanner(
                 text: error.errorDescription ?? error.headline,
                 detail: String(describing: error),
@@ -273,11 +273,11 @@ struct ExportSheet: View {
                 .foregroundColor(Theme.textSecondary)
             Spacer(minLength: 0)
         }
-        .padding(.top, Theme.spacing12)
+        .padding(.top, Theme.gutterTight)
     }
 
     private var cancelled: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             MessageBanner(
                 tone: .warning,
                 text: "Export cancelled after \(ShortCount.exact(Int64(model.progress.processed))) documents.",
@@ -288,7 +288,7 @@ struct ExportSheet: View {
                 .foregroundColor(Theme.textSecondary)
             Spacer(minLength: 0)
         }
-        .padding(.top, Theme.spacing12)
+        .padding(.top, Theme.gutterTight)
     }
 
     private var formatDescription: String {
@@ -305,7 +305,7 @@ struct ExportSheet: View {
     private var footer: some View {
         switch model.phase {
         case .configuring, .cancelled:
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 if let reason = model.blockingReason {
                     Text(reason)
                         .font(Theme.caption)
@@ -324,14 +324,14 @@ struct ExportSheet: View {
                 .disabled(!model.canStart)
             }
         case .running:
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Cancel", help: "Stop the export and delete the partial file") {
                     model.cancel()
                 }
             }
         case .finished(let outcome):
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Reveal in Finder", help: "Show the exported file in Finder") {
                     ExportModel.reveal(outcome.url)
@@ -339,7 +339,7 @@ struct ExportSheet: View {
                 AccentButton("Done", prominent: true, action: close)
             }
         case .failed:
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Close", shortcutText: "esc", action: close)
                     .keyboardShortcut(.cancelAction)

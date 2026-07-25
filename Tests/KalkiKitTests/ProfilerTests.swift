@@ -810,6 +810,200 @@ final class ProfilerModelStateTests: XCTestCase {
     }
 }
 
+// MARK: - Layout (horizontal scroll floor)
+
+/// The whole point of `ProfilerLayout.minimumContentWidth`: pin down the widths that make the
+/// horizontal-scroll floor real, so a future change to a column's width or to `Theme.gutter`/
+/// `Theme.gapInline` cannot silently make this number wrong without a test failing.
+final class ProfilerLayoutTests: XCTestCase {
+
+    func testMinimumContentWidthMatchesTheColumnMath() {
+        let expected: CGFloat = 108 + 70 + 74 + 150 + 180 + 52 + 72 + 96 + 62 + 116 + 9 * 8 + 2 * 16
+        XCTAssertEqual(ProfilerLayout.minimumContentWidth, expected)
+        XCTAssertEqual(ProfilerLayout.minimumContentWidth, 1_084)
+    }
+
+    /// The failure scenario itself: the content pane at the app's documented minimum window is
+    /// narrower than the table needs, which is exactly why the table needs its own horizontal
+    /// scroll rather than relying on the window ever being wide enough.
+    func testTheTableNeedsMoreThanTheMinimumWindowOffers() {
+        let contentWidthAtMinimumWindow = Theme.minWindowWidth - Theme.sidebarWidth
+        XCTAssertLessThan(contentWidthAtMinimumWindow, ProfilerLayout.minimumContentWidth)
+    }
+}
+
+// MARK: - Grouping cache (PERF)
+
+/// A single `ProfilerView` render pass reads `groups`/`rows`/`flaggedCount` roughly a dozen times,
+/// and each read used to re-run the whole query-shape grouping — a BSON predicate/sort extraction,
+/// a recursive `normalised()` walk and a signature-string build, per entry — over every entry.
+/// This proves the fix: the expensive half runs once per `entries` snapshot no matter how many
+/// times the derived properties are read in between, and only a genuinely new snapshot may
+/// invalidate it — not the filter or the sort changing, which happen on every keystroke.
+@MainActor
+final class ProfilerGroupingCacheTests: XCTestCase {
+
+    private func model(entries: [ProfilerEntry]) -> ProfilerModel {
+        let profile = ConnectionProfile(name: "p", environment: .dev, uriString: "mongodb://127.0.0.1:27017")
+        let model = ProfilerModel(
+            session: MongoSession(profile: profile, secret: nil),
+            profile: profile,
+            target: TabTarget(connectionID: profile.id, database: "shop"),
+            database: "shop",
+            toasts: ToastCenter(),
+            confirms: ConfirmCenter(),
+            indexHints: IndexHintCache()
+        )
+        model.installFixture(
+            status: ProfilingStatus(database: "shop", level: .slow, slowMS: 100),
+            entries: entries,
+            phase: .loaded
+        )
+        return model
+    }
+
+    private func scanEntry(tier: String) throws -> ProfilerEntry {
+        let document: BSONDocument = [
+            "op": "query",
+            "ns": "shop.orders",
+            "command": ["find": "orders", "filter": ["tier": tier] as BSONDocument] as BSONDocument,
+            "keysExamined": 0,
+            "docsExamined": 3_000,
+            "nreturned": 5,
+            "planSummary": "COLLSCAN",
+            "millis": 40,
+            "ts": Date(),
+        ]
+        return try XCTUnwrap(ProfilerEntry(document: document))
+    }
+
+    /// Reads everything one render pass of `ProfilerView` reads — `groups`, `flaggedCount` several
+    /// times over, `rows`, and the ungrouped toggle — the same rough shape as the finding's count.
+    private func simulateOneRenderPass(_ model: ProfilerModel) {
+        _ = model.groups.count
+        _ = model.flaggedCount
+        _ = model.flaggedCount
+        _ = model.rows.count
+        _ = model.rows.first
+        _ = model.flaggedCount
+        _ = model.groups.count
+        _ = model.ungroupedRows.count
+    }
+
+    func testOneRenderPassRegroupsExactlyOnce() throws {
+        let entries = try (0 ..< 200).map { try scanEntry(tier: "tier-\($0 % 5)") }
+        let model = model(entries: entries)
+
+        simulateOneRenderPass(model)
+        XCTAssertEqual(
+            model.groupingRecomputeCount, 1,
+            "one render pass over one unchanged set of entries must regroup exactly once"
+        )
+
+        // A second render pass — the filter changing, the sort changing, the same dozen reads
+        // again — must not regroup a second time: nothing about `entries` itself changed.
+        model.filterText = "tier-1"
+        model.sort = .duration
+        simulateOneRenderPass(model)
+        XCTAssertEqual(
+            model.groupingRecomputeCount, 1,
+            "changing filterText/sort must not invalidate the shape cache — only new entries may"
+        )
+
+        // Only a genuinely new `entries` snapshot may invalidate it, and even then only once.
+        model.installFixture(
+            status: ProfilingStatus(database: "shop", level: .slow, slowMS: 100),
+            entries: entries + [try scanEntry(tier: "tier-9")],
+            phase: .loaded
+        )
+        simulateOneRenderPass(model)
+        XCTAssertEqual(
+            model.groupingRecomputeCount, 2,
+            "a new entries snapshot must invalidate the cache exactly once, not once per reader"
+        )
+    }
+}
+
+// MARK: - Index catalogue failures (no swallowed errors)
+
+/// A failed `listIndexes` must not unlock a `createIndex` suggestion for an index that may already
+/// exist — the harm the finding names directly. The verdict itself still degrades to "missing
+/// index" (``ProfilerInsightTests/testUnknownIndexCatalogueStillReadsAsMissingIndex()`` already
+/// covers that this must not change), but the suggestion — and the reason it is withheld — must
+/// react to *why* the catalogue is empty.
+@MainActor
+final class ProfilerIndexCatalogueFailureTests: XCTestCase {
+
+    private func wastefulScanEntry() throws -> ProfilerEntry {
+        let document: BSONDocument = [
+            "op": "query",
+            "ns": "shop.orders",
+            "command": ["find": "orders", "filter": ["status": "pending"] as BSONDocument] as BSONDocument,
+            "keysExamined": 0,
+            "docsExamined": 60_000,
+            "nreturned": 3,
+            "planSummary": "COLLSCAN",
+            "millis": 700,
+            "ts": Date(),
+        ]
+        return try XCTUnwrap(ProfilerEntry(document: document))
+    }
+
+    private func model(
+        indexes: [String: [IndexKeyPath]] = [:],
+        failures: Set<String> = []
+    ) throws -> (ProfilerModel, ProfilerGroup) {
+        let profile = ConnectionProfile(name: "p", environment: .dev, uriString: "mongodb://127.0.0.1:27017")
+        let model = ProfilerModel(
+            session: MongoSession(profile: profile, secret: nil),
+            profile: profile,
+            target: TabTarget(connectionID: profile.id, database: "shop"),
+            database: "shop",
+            toasts: ToastCenter(),
+            confirms: ConfirmCenter(),
+            indexHints: IndexHintCache()
+        )
+        model.installFixture(
+            status: ProfilingStatus(database: "shop", level: .slow, slowMS: 100),
+            entries: [try wastefulScanEntry()],
+            phase: .loaded,
+            indexes: indexes,
+            indexCatalogueFailures: failures
+        )
+        let group = try XCTUnwrap(model.rows.first)
+        return (model, group)
+    }
+
+    func testAFailedReadWithholdsTheSuggestionButNotTheVerdict() throws {
+        let (model, group) = try model(indexes: [:], failures: ["orders"])
+
+        XCTAssertEqual(model.insight(for: group), .missingIndex, "the verdict must not soften")
+        XCTAssertNil(model.suggestion(for: group), "must not recommend an index that may already exist")
+        let reason = try XCTUnwrap(model.suggestionWithheldReason(for: group))
+        XCTAssertTrue(reason.contains("orders"))
+    }
+
+    func testAGenuinelyUnindexedCollectionStillGetsTheSuggestion() throws {
+        let (model, group) = try model(indexes: [:], failures: [])
+
+        XCTAssertEqual(model.insight(for: group), .missingIndex)
+        XCTAssertNotNil(model.suggestion(for: group), "a real absence of indexes must still be actionable")
+        XCTAssertNil(model.suggestionWithheldReason(for: group))
+    }
+
+    func testAnIndexedCollectionIsUnusedNotMissingRegardlessOfFailureState() throws {
+        let indexes: [IndexKeyPath] = [
+            IndexKeyPath(path: "status", indexName: "status_1", position: 0, isUnique: false, isHidden: false),
+        ]
+        let (model, group) = try model(indexes: ["orders": indexes], failures: ["orders"])
+
+        // A stale failure flag left over from an earlier refresh must not matter once a read has
+        // actually succeeded and populated the catalogue.
+        XCTAssertEqual(model.insight(for: group), .unusedIndex)
+        XCTAssertNil(model.suggestion(for: group), "unusedIndex is suppressed by design, not by the failure flag")
+    }
+}
+
 // MARK: - Self-test suite
 
 /// Runs every registered `profiler` self-test through the real runner, so the evidence

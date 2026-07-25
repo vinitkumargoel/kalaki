@@ -642,6 +642,14 @@ final class LiveTailModel: ObservableObject, TabActions {
     }
 
     func copyCommand() {
+        // The button is disabled while `filterError` is set (LiveTailView), but the guard stays
+        // here too: `mongoshText`'s `try?` is a display fallback for an unparseable filter, not
+        // permission to copy a watch() that silently drops the $match and the operation filter
+        // while claiming success.
+        if let filterError {
+            toasts.error("Can't copy the watch command — fix the filter first: \(filterError)")
+            return
+        }
         Pasteboard.copy(mongoshText)
         toasts.success("Copied the mongosh watch command.")
     }

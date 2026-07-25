@@ -50,7 +50,7 @@ struct DataDisplaySettingsPane: View {
     private var valuesGroup: some View {
         SettingsGroup(title: "Values") {
             SettingsRow(label: "Dates", separated: false) {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     KalkiSegmented(
                         options: DateDisplaySetting.allCases,
                         selection: $settings.dateDisplay,
@@ -65,7 +65,7 @@ struct DataDisplaySettingsPane: View {
                 label: "Number precision",
                 caption: "Significant digits used for doubles. Decimal128 always prints exactly."
             ) {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     KalkiStepper(
                         value: $settings.numberPrecision,
                         range: Self.precisionRange,
@@ -77,7 +77,7 @@ struct DataDisplaySettingsPane: View {
             }
 
             SettingsRow(label: "ObjectId") {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     KalkiSegmented(
                         options: ObjectIDDisplaySetting.allCases,
                         selection: $settings.objectIDDisplay,
@@ -89,7 +89,7 @@ struct DataDisplaySettingsPane: View {
             }
 
             SettingsRow(label: "Binary") {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     KalkiSegmented(
                         options: BinaryDisplaySetting.allCases,
                         selection: $settings.binaryDisplay,
@@ -113,7 +113,7 @@ struct DataDisplaySettingsPane: View {
                     : "Canonical wraps every value in its type so a document round-trips exactly.",
                 separated: false
             ) {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     KalkiSegmented(
                         options: ExtendedJSONFlavorSetting.allCases,
                         selection: $settings.extendedJSONFlavor,
@@ -144,7 +144,7 @@ struct DataDisplaySettingsPane: View {
                     + "in the tooltip, the editor and the clipboard.",
                 separated: false
             ) {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     KalkiStepper(
                         value: $settings.maxCellPreviewCharacters,
                         range: Self.previewCharacterRange,
@@ -163,7 +163,7 @@ struct DataDisplaySettingsPane: View {
                     : "The tree view opens with \(settings.maxAutoExpandedTreeDepth) "
                         + "\(settings.maxAutoExpandedTreeDepth == 1 ? "level" : "levels") expanded."
             ) {
-                VStack(alignment: .leading, spacing: Theme.spacing6) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     KalkiStepper(
                         value: $settings.maxAutoExpandedTreeDepth,
                         range: Self.treeDepthRange,
@@ -215,7 +215,7 @@ struct TreeDepthPreview: View {
         VStack(alignment: .leading, spacing: 1) {
             ForEach(Array(Self.nodes.enumerated()), id: \.offset) { _, node in
                 let visible = node.indent <= depth
-                HStack(spacing: Theme.spacing4) {
+                HStack(spacing: Theme.gapLabel) {
                     Image(systemName: node.indent < depth ? "chevron.down" : "chevron.right")
                         .font(Theme.monoTiny)
                         .foregroundColor(Theme.textQuaternary)
@@ -231,7 +231,7 @@ struct TreeDepthPreview: View {
                 .opacity(visible ? 1 : 0.25)
             }
         }
-        .padding(Theme.spacing8)
+        .padding(Theme.step2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusChip, style: .continuous)

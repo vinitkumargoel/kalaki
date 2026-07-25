@@ -17,8 +17,8 @@ struct InlineCellEditorView: View {
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
-            HStack(spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
+            HStack(spacing: Theme.gapLabel) {
                 Text(model.fieldLabel)
                     .font(Theme.ui(11, .semibold))
                     .foregroundColor(Theme.textSecondary)
@@ -28,7 +28,7 @@ struct InlineCellEditorView: View {
                     .font(Theme.monoTiny)
                     .foregroundColor(Theme.textQuaternary)
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 KeyHint("↩")
                 Text("save")
@@ -50,8 +50,8 @@ struct InlineCellEditorView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(Theme.spacing8)
-        .frame(width: model.cellWidth + Theme.spacing16 * 2, alignment: .leading)
+        .padding(Theme.step2)
+        .frame(width: model.cellWidth + Theme.step4 * 2, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)
                 .fill(Theme.contentBackground)
@@ -77,7 +77,7 @@ struct InlineCellEditorView: View {
                 .font(Theme.dataFont())
                 .foregroundColor(Theme.textPrimary)
                 .lineLimit(1)
-                .padding(.horizontal, Theme.spacing8)
+                .padding(.horizontal, Theme.step2)
                 .frame(width: model.cellWidth, height: Theme.dataRowHeight, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
@@ -99,7 +99,7 @@ struct InlineCellEditorView: View {
                 .onSubmit(commit)
                 .onChange(of: model.text) { _, _ in model.validate() }
                 .onExitCommand(perform: cancel)
-                .padding(.horizontal, Theme.spacing8)
+                .padding(.horizontal, Theme.step2)
                 .frame(width: model.cellWidth, height: Theme.dataRowHeight)
                 .background(
                     RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)

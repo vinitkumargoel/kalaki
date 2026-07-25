@@ -19,7 +19,7 @@ struct DocumentFindBar: View {
     }
 
     var body: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             field
 
             if let countText = json.find.countText {
@@ -31,7 +31,7 @@ struct DocumentFindBar: View {
                     )
             }
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             Button {
                 json.previousMatch()
@@ -59,8 +59,8 @@ struct DocumentFindBar: View {
                 .keyboardShortcut(.cancelAction)
                 .help("Close the find bar (Esc)")
         }
-        .padding(.horizontal, Theme.spacing12)
-        .padding(.vertical, Theme.spacing6)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.gapInline)
         // The bar spans the results pane the way every macOS find bar does; the field keeps its
         // 320 pt width on the leading edge and the steppers ride the trailing edge.
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +72,7 @@ struct DocumentFindBar: View {
     }
 
     private var field: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapLabel) {
             Image(systemName: "magnifyingglass")
                 .font(Theme.control)
                 .foregroundColor(Theme.textSecondarySoft)
@@ -106,8 +106,8 @@ struct DocumentFindBar: View {
                 .accessibilityLabel("Clear the search text")
             }
         }
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.vertical, Theme.spacing4)
+        .padding(.horizontal, Theme.gapInline)
+        .padding(.vertical, Theme.step1)
         .frame(maxWidth: 320)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)

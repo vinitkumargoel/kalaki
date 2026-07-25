@@ -278,7 +278,7 @@ enum MonitoringSnapshots {
 
             SnapshotCase(name: "monitoring-charts", size: CGSize(width: 1_060, height: 140)) {
                 sectionPage {
-                    HStack(alignment: .top, spacing: Theme.spacing10) {
+                    HStack(alignment: .top, spacing: Theme.gutter) {
                         ForEach(MonitoringMetric.allCases) { metric in
                             MonitoringChartCard(
                                 metric: metric,
@@ -292,7 +292,7 @@ enum MonitoringSnapshots {
 
             SnapshotCase(name: "monitoring-charts-waiting", size: CGSize(width: 1_060, height: 140)) {
                 sectionPage {
-                    HStack(alignment: .top, spacing: Theme.spacing10) {
+                    HStack(alignment: .top, spacing: Theme.gutter) {
                         ForEach(MonitoringMetric.allCases) { metric in
                             MonitoringChartCard(metric: metric, phase: .loading, isPolling: true)
                         }
@@ -316,7 +316,7 @@ enum MonitoringSnapshots {
 
     private static func sectionPage<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
-            .padding(Theme.spacing12)
+            .padding(Theme.gutterTight)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Theme.contentBackground)
     }
@@ -363,7 +363,7 @@ enum MonitoringSnapshots {
 
     private static func sheetPage<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
-            .padding(Theme.spacing20)
+            .padding(Theme.padSheet)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.sheetScrim)
     }

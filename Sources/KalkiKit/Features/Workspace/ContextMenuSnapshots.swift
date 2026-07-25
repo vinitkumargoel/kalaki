@@ -179,12 +179,12 @@ enum ContextMenuSnapshots {
         items: [SidebarMenuItem],
         height: CGFloat? = nil
     ) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             SectionLabel(title, trailingNote: note)
             menuBody(items)
             Spacer(minLength: 0)
         }
-        .padding(Theme.spacing16)
+        .padding(Theme.padCard)
         .frame(width: size.width, height: height ?? size.height, alignment: .topLeading)
         .background(Theme.contentBackground)
     }
@@ -197,13 +197,13 @@ enum ContextMenuSnapshots {
                     Rectangle()
                         .fill(Theme.borderMid)
                         .frame(height: Theme.hairline)
-                        .padding(.vertical, Theme.spacing4)
+                        .padding(.vertical, Theme.gapLabel)
                 } else {
-                    HStack(spacing: Theme.spacing6) {
+                    HStack(spacing: Theme.gapLabel) {
                         Text(item.title)
                             .font(Theme.body)
                             .foregroundColor(color(for: item))
-                        Spacer(minLength: Theme.spacing8)
+                        Spacer(minLength: Theme.gapInline)
                         if !item.isEnabled {
                             Text(item.help)
                                 .font(Theme.caption)
@@ -213,12 +213,12 @@ enum ContextMenuSnapshots {
                                 .frame(maxWidth: 210, alignment: .trailing)
                         }
                     }
-                    .padding(.horizontal, Theme.spacing10)
+                    .padding(.horizontal, Theme.gutterTight)
                     .frame(height: 24)
                 }
             }
         }
-        .padding(.vertical, Theme.spacing4)
+        .padding(.vertical, Theme.gapLabel)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                 .fill(Theme.contentBackground)

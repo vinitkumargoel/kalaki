@@ -49,8 +49,8 @@ struct MonitoringInfoCard: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
-            HStack(spacing: Theme.spacing6) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
+            HStack(spacing: Theme.gapInline) {
                 Image(systemName: "server.rack")
                     .font(Theme.caption)
                     .foregroundColor(Theme.textTertiary)
@@ -61,7 +61,7 @@ struct MonitoringInfoCard: View {
 
             content
         }
-        .padding(Theme.spacing12)
+        .padding(Theme.gutterTight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous)
@@ -102,8 +102,8 @@ struct MonitoringInfoCard: View {
 
     @ViewBuilder
     private func loaded(_ info: ServerInfo) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
-            HStack(alignment: .top, spacing: Theme.spacing20) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
+            HStack(alignment: .top, spacing: Theme.gapRow) {
                 field("Version", value: "MongoDB \(info.version)")
                 field("Topology", value: topologyText(info))
                 field("Uptime", value: info.uptimeSeconds.map(MonitoringFormat.uptime) ?? "—",
@@ -117,13 +117,13 @@ struct MonitoringInfoCard: View {
                     .fill(Theme.borderHairline)
                     .frame(height: Theme.hairline)
 
-                VStack(alignment: .leading, spacing: Theme.spacing4) {
+                VStack(alignment: .leading, spacing: Theme.gapLabel) {
                     SectionLabel(
                         "MEMBERS",
                         trailingNote: info.setName.map { "replica set \($0)" }
                     )
                     ForEach(info.members, id: \.host) { member in
-                        HStack(spacing: Theme.spacing8) {
+                        HStack(spacing: Theme.gapInline) {
                             MonoText(member.host, color: Theme.textPrimarySoft)
                                 .frame(width: 220, alignment: .leading)
                             MemberStateChip(state: member.state)

@@ -10,7 +10,7 @@ struct AggregationResultsHeader: View {
     @ObservedObject var model: AggregationModel
 
     var body: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             viewSwitcher
 
             Text("⌘1–3")
@@ -35,13 +35,13 @@ struct AggregationResultsHeader: View {
                     + "change the underlying documents."
             )
 
-            Spacer(minLength: Theme.spacing12)
+            Spacer(minLength: Theme.gapRow)
 
             rangeText
 
             pagingControls
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: 32)
         .background(Theme.contentBackground)
         .overlay(alignment: .bottom) {
@@ -72,7 +72,7 @@ struct AggregationResultsHeader: View {
             Text(mode.title)
                 .font(Theme.uiFixed(11, .semibold))
                 .foregroundColor(isSelected ? Theme.textPrimary : Theme.textSecondary)
-                .padding(.horizontal, Theme.spacing12)
+                .padding(.horizontal, Theme.gutterTight)
                 .padding(.vertical, 3)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -108,7 +108,7 @@ struct AggregationResultsHeader: View {
     }
 
     private var pagingControls: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             Button(action: model.previousPage) {
                 Image(systemName: "chevron.left").font(Theme.control)
             }
@@ -201,16 +201,16 @@ struct AggregationResultsArea: View {
                 detail: model.mongoshCommand,
                 retry: error.isRetryable ? { model.retry() } : nil
             )
-            .padding(Theme.spacing12)
+            .padding(Theme.gutterTight)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 SecondaryButton("Copy error") { model.copyError() }
                 if !error.isRetryable {
                     SecondaryButton("Run again") { model.retry() }
                 }
                 Spacer()
             }
-            .padding(.horizontal, Theme.spacing12)
+            .padding(.horizontal, Theme.gutterTight)
 
             Spacer(minLength: 0)
         }

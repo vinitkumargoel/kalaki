@@ -126,8 +126,8 @@ struct KalkiSettingsView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Theme.spacing8)
-        .padding(.vertical, Theme.spacing12)
+        .padding(.horizontal, Theme.step2)
+        .padding(.vertical, Theme.gutterTight)
         .frame(width: 186)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.sidebarBackground)
@@ -140,7 +140,7 @@ struct KalkiSettingsView: View {
         return Button {
             selection = pane
         } label: {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Image(systemName: pane.symbol)
                     .font(Theme.control)
                     .foregroundColor(selected ? Theme.accentDark : Theme.textSecondary)
@@ -150,7 +150,7 @@ struct KalkiSettingsView: View {
                     .foregroundColor(selected ? Theme.accentDark : Theme.textPrimarySoft)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, Theme.spacing8)
+            .padding(.horizontal, Theme.step2)
             .frame(height: Theme.sidebarGroupRowHeight)
             .background(
                 RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)

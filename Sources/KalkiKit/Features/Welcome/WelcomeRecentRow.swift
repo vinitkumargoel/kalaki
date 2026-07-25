@@ -47,7 +47,7 @@ struct ConnectionErrorChip: View {
     @State private var showsDetails = false
 
     var body: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapTight) {
             Text(error.headline)
                 .font(Theme.badge)
                 .foregroundColor(Theme.errorText)
@@ -69,7 +69,7 @@ struct ConnectionErrorChip: View {
             .help("Show why the connection failed")
             .accessibilityLabel("Show connection failure details")
         }
-        .padding(.horizontal, Theme.spacing8)
+        .padding(.horizontal, Theme.gapInline)
         .padding(.vertical, 3)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
@@ -103,17 +103,39 @@ struct ConnectionErrorDetails: View {
             dismiss: dismiss,
             initiallyExpanded: true
         )
-        .padding(Theme.spacing12)
+        .padding(Theme.gutter)
         .frame(width: 340)
         .background(Theme.contentBackground)
     }
 }
 
-// MARK: - Recent row (design 2a)
+// MARK: - Recent row (design 2a · visual.html §6)
 
-/// One row of the RECENT list: colour dot, name, redacted mono URI, env badge, RO badge, and a
-/// trailing area that is the relative last-used time, the accent `Connect ↩` button, an inline
-/// connecting spinner, or the failure chip.
+/// Fixed geometry of a RECENT row.
+///
+/// These two tracks are the entire fix for §6. Before them the env badge simply followed the
+/// URI, so DEV/STG/PROD landed wherever the connection string happened to end — three different
+/// x positions in a three-row list. And the trailing area held *either* a relative timestamp
+/// *or* the Connect button, which are different widths, so selecting a row re-laid out
+/// everything to its left while the pointer was still over it.
+///
+/// Reserving both tracks on every row turns the badges into a column and turns selection into a
+/// change of content rather than a change of layout.
+enum WelcomeLayout {
+    /// Env badge, plus `RO` beside it on a read-only profile — the widest pair the list shows.
+    static let badgeColumn: CGFloat = 84
+
+    /// The row's action. `Connect ↩` when the row is selected or under the pointer, the relative
+    /// last-used stamp otherwise. Both fit inside this, so neither displaces the other.
+    static let actionColumn: CGFloat = 96
+
+    /// Row height: two lines of text with ``Theme/gapInline`` above and below.
+    static let rowHeight: CGFloat = 44
+}
+
+/// One row of the RECENT list: colour dot, name, redacted mono URI, a fixed badge track, and a
+/// fixed action track holding the relative last-used time, the accent `Connect ↩` button, an
+/// inline connecting spinner, or the failure chip.
 struct WelcomeRecentRow: View {
 
     let profile: ConnectionProfile
@@ -130,8 +152,14 @@ struct WelcomeRecentRow: View {
     var dismissError: () -> Void
     var cancel: () -> Void
 
+    @State private var isHovered = false
+
+    /// The Connect button is revealed by selection *or* by hover. Both are "you are about to
+    /// open this one", and neither changes the geometry, because the track is there either way.
+    private var showsConnect: Bool { isSelected || isHovered }
+
     var body: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: Theme.gapInline) {
             Circle()
                 .fill(Theme.color(for: profile.colorTag))
                 .frame(width: Theme.statusDotSizeLarge, height: Theme.statusDotSizeLarge)
@@ -149,68 +177,111 @@ struct WelcomeRecentRow: View {
                     size: 10.5
                 )
             }
-            .frame(minWidth: 0, alignment: .leading)
+            // The only elastic cell. Everything to its right is a fixed track, so the URI is what
+            // gives way on a narrow window — and a middle-truncated URI still shows host and port.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
+            badges
+                .frame(width: WelcomeLayout.badgeColumn, alignment: .leading)
+
+            trailing
+                .frame(minWidth: WelcomeLayout.actionColumn, alignment: .trailing)
+        }
+        .padding(.horizontal, Theme.gutterTight)
+        .frame(height: WelcomeLayout.rowHeight)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.radiusRow, style: .continuous)
+                .fill(rowFill)
+        )
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: Theme.radiusRow, style: .continuous)
+                    .strokeBorder(Theme.accentRowBorder, lineWidth: Theme.hairline)
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var rowFill: Color {
+        if isSelected { return Theme.accentTint }
+        return isHovered ? Theme.accentRowTint : Color.clear
+    }
+
+    // MARK: Badge track
+
+    /// Left-aligned inside the fixed track, so the leading edge of every row's first badge lines
+    /// up whatever the URI above it did.
+    @ViewBuilder
+    private var badges: some View {
+        HStack(spacing: Theme.gapTight) {
             if let badge = EnvBadge(rawEnvironment: profile.environment.rawValue) {
                 badge
             }
             if profile.isReadOnly {
                 ReadOnlyBadge()
             }
-
-            Spacer(minLength: Theme.spacing6)
-
-            trailing
         }
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.vertical, Theme.spacing8)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.radiusRow, style: .continuous)
-                .fill(isSelected ? Theme.accentTint : Color.clear)
-        )
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(accessibilityLabel)
     }
 
-    // MARK: Trailing area
+    // MARK: Action track
 
     @ViewBuilder
     private var trailing: some View {
         switch phase {
         case .connecting:
-            HStack(spacing: Theme.spacing6) {
+            // Connecting and failed are the two states allowed to outgrow the track: they are
+            // transient, they carry text the user has to read, and clipping an error to 96 pt to
+            // protect an alignment would be protecting the wrong thing. `minWidth` above lets
+            // them grow; idle content never reaches the limit, so the steady state cannot move.
+            HStack(spacing: Theme.gapInline) {
                 InlineSpinner()
                 Text("Connecting…")
                     .font(Theme.caption)
                     .foregroundColor(Theme.textSecondarySoft)
+                    // Without this the label wraps to "Connecting" over "…" when the row is
+                    // narrow, which reads as two lines of nothing.
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 Button("Cancel", action: cancel)
                     .buttonStyle(.kalkiQuiet(tone: Theme.textSecondary))
                     .help("Stop connecting to \(profile.name)")
             }
+            // The URI beside it is the elastic cell, so this group has to claim its ideal width
+            // outright — otherwise SwiftUI shares the squeeze and "Cancel" breaks across lines.
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityLabel("Connecting to \(profile.name)")
 
         case .failed(let error):
             ConnectionErrorChip(error: error, retry: retry, dismiss: dismissError)
 
         case .idle:
-            if isSelected {
-                Button(action: connect) {
-                    HStack(spacing: Theme.spacing6) {
-                        Text("Connect")
-                        KeyHint("↩", onAccent: true)
-                    }
-                }
-                .buttonStyle(.kalkiAccent)
-                .keyboardShortcut(.return, modifiers: [])
-                .help("Connect to \(profile.name) and open a workspace window")
+            if showsConnect {
+                connectButton
             } else if let lastUsedAt = profile.lastUsedAt {
                 Text(WelcomeRelativeTime.text(for: lastUsedAt, now: now))
                     .font(Theme.caption)
                     .foregroundColor(Theme.textTertiary)
+                    .lineLimit(1)
                     .accessibilityLabel("Last used \(WelcomeRelativeTime.spoken(for: lastUsedAt, now: now))")
             }
         }
+    }
+
+    private var connectButton: some View {
+        Button(action: connect) {
+            HStack(spacing: Theme.gapTight) {
+                Text("Connect")
+                KeyHint("↩", onAccent: true)
+            }
+        }
+        .buttonStyle(.kalkiAccent)
+        // Only the *selected* row binds ↩. Hover reveals the same button on any row, and two
+        // views claiming Return at once is an ambiguous shortcut SwiftUI resolves arbitrarily.
+        .keyboardShortcut(isSelected ? KeyboardShortcut(.return, modifiers: []) : nil)
+        .help("Connect to \(profile.name) and open a workspace window")
     }
 
     // MARK: Details

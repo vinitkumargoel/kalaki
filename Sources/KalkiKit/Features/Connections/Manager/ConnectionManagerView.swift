@@ -53,7 +53,7 @@ struct ConnectionManagerView: View {
     // MARK: - Toolbar
 
     private var toolbar: some View {
-        HStack(spacing: Theme.spacing12) {
+        HStack(spacing: Theme.gapInline) {
             // Room for the hidden-title-bar window's traffic lights.
             Color.clear.frame(width: 52, height: 12).accessibilityHidden(true)
 
@@ -62,7 +62,7 @@ struct ConnectionManagerView: View {
                 .foregroundColor(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
 
-            Spacer(minLength: Theme.spacing12)
+            Spacer(minLength: Theme.gapRow)
 
             ConnectionSearchField(
                 text: $model.searchText,
@@ -84,8 +84,8 @@ struct ConnectionManagerView: View {
             // the module installer registers — no second local binding for the same key.
             .disabled(!model.canCreateConnection)
         }
-        .padding(.horizontal, Theme.spacing16)
-        .frame(height: 46)
+        .padding(.horizontal, Theme.gutter)
+        .frame(height: Theme.toolbarHeight)
         .frame(maxWidth: .infinity)
         .background(Theme.tabStripBackground)
         .overlay(alignment: .bottom) {
@@ -129,9 +129,9 @@ struct ConnectionManagerView: View {
         if staticRendering {
             // `ImageRenderer` gives a ScrollView no viewport, so nothing inside one is ever laid
             // out. The snapshot pass therefore stacks the same rows eagerly.
-            VStack(spacing: Theme.spacing2) { rowViews }
-                .padding(.horizontal, Theme.spacing10)
-                .padding(.vertical, Theme.spacing8)
+            VStack(spacing: Theme.stepMicro) { rowViews }
+                .padding(.horizontal, ConnectionRowMetrics.listInset)
+                .padding(.vertical, Theme.gapInline)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             liveRows
@@ -141,9 +141,9 @@ struct ConnectionManagerView: View {
     private var liveRows: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: Theme.spacing2) { rowViews }
-                    .padding(.horizontal, Theme.spacing10)
-                    .padding(.vertical, Theme.spacing8)
+                LazyVStack(spacing: Theme.stepMicro) { rowViews }
+                    .padding(.horizontal, ConnectionRowMetrics.listInset)
+                    .padding(.vertical, Theme.gapInline)
             }
             .focusable()
             .focusEffectDisabled()
@@ -214,7 +214,7 @@ struct ConnectionManagerView: View {
     // MARK: - Footer
 
     private var footer: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             Text("Passwords and private keys are stored in the macOS Keychain — never in the export file.")
                 .font(Theme.caption)
                 .foregroundColor(Theme.textTertiary)
@@ -223,7 +223,7 @@ struct ConnectionManagerView: View {
                 .font(Theme.monoSmall)
                 .foregroundColor(Theme.textTertiary)
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Theme.statusBarHeight)
         .frame(maxWidth: .infinity)
         .background(Theme.toolbarBackground)
@@ -262,7 +262,7 @@ struct ConnectionSearchField: View {
     var staticRendering: Bool = false
 
     var body: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapTight) {
             Image(systemName: "magnifyingglass")
                 .font(Theme.control)
                 .foregroundColor(Theme.textSecondarySoft)
@@ -296,8 +296,8 @@ struct ConnectionSearchField: View {
                 KeyHint(hint)
             }
         }
-        .padding(.horizontal, Theme.spacing10)
-        .padding(.vertical, Theme.spacing4)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.gapLabel)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
                 .fill(Theme.contentBackground)

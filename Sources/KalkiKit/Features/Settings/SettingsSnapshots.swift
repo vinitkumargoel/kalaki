@@ -396,7 +396,7 @@ private struct SettingsControlGallery: View {
     @State private var stepper = 30_000
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing16) {
+        VStack(alignment: .leading, spacing: Theme.step4) {
             KalkiSwitch(isOn: $onSwitch, label: "Switch, on", help: "on")
             KalkiSwitch(isOn: $offSwitch, label: "Switch, off", help: "off")
 
@@ -436,7 +436,7 @@ private struct SettingsControlGallery: View {
                 accessibilityName: "Time budget"
             )
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 ForEach(AccentOption.allCases, id: \.self) { option in
                     AccentSwatch(option: option, isSelected: option == .evergreen) {}
                 }
@@ -445,7 +445,7 @@ private struct SettingsControlGallery: View {
             SettingsDangerButton(title: "Danger…", help: "destructive", isEnabled: true) {}
             SettingsDangerButton(title: "Danger, disabled…", help: "nothing to do", isEnabled: false) {}
         }
-        .padding(Theme.spacing20)
+        .padding(Theme.gutter)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.sheetBackground)
     }

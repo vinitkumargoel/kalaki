@@ -26,6 +26,11 @@ struct AccentButtonStyle: ButtonStyle {
                     RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                         .fill(configuration.isPressed ? Theme.accentDark : Theme.accent)
                 )
+                // `.compositingGroup()` is what makes this *one* control at 40 % rather than a
+                // label at 40 % sitting on a fill at 40 %. Without it SwiftUI fades each layer
+                // separately, so the white label blends into its own washed-out fill and the
+                // button reads as half-enabled — the exact thing visual.html §8 forbids.
+                .compositingGroup()
                 .opacity(isEnabled ? 1 : 0.4)
                 .contentShape(Rectangle())
         }
@@ -56,6 +61,8 @@ struct SecondaryButtonStyle: ButtonStyle {
                     RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                         .strokeBorder(Theme.inputBorder, lineWidth: Theme.hairline)
                 )
+                // Border, fill and label fade as one — see ``AccentButtonStyle``.
+                .compositingGroup()
                 .opacity(isEnabled ? 1 : 0.45)
                 .contentShape(Rectangle())
         }
@@ -83,6 +90,9 @@ struct DestructiveButtonStyle: ButtonStyle {
                     RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                         .fill(Theme.destructive.opacity(configuration.isPressed ? 0.82 : 1))
                 )
+                // See ``AccentButtonStyle`` — a destructive button that is still armed-looking
+                // while disabled is the worst place in the app to get this wrong.
+                .compositingGroup()
                 .opacity(isEnabled ? 1 : 0.4)
                 .contentShape(Rectangle())
         }
@@ -138,6 +148,8 @@ struct IconButtonStyle: ButtonStyle {
                     RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                         .strokeBorder(Theme.inputBorder, lineWidth: Theme.hairline)
                 )
+                // Border, fill and label fade as one — see ``AccentButtonStyle``.
+                .compositingGroup()
                 .opacity(isEnabled ? 1 : 0.45)
                 .contentShape(Rectangle())
         }

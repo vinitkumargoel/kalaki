@@ -21,6 +21,33 @@ struct TableRow: Identifiable, Equatable {
     }
 }
 
+// MARK: - Sizing cancellation
+
+/// A cancellation flag `Task.detached` can actually observe.
+///
+/// Cancelling an unstructured `Task` only flips that task's own flag; a `Task.detached { … }`
+/// launched from inside it has no parent, so it never sees that cancellation and runs to
+/// completion regardless. This is the channel that crosses that boundary: `remeasureColumns` (or
+/// `detach`) sets it directly, and the detached closure's `isCancelled` argument reads it back,
+/// so a stale measurement pass actually stops mid-row instead of merely having its result thrown
+/// away once it finishes.
+private final class SizingCancellationFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var flagged = false
+
+    func cancel() {
+        lock.lock()
+        flagged = true
+        lock.unlock()
+    }
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return flagged
+    }
+}
+
 // MARK: - Model
 
 /// The table's own state on top of ``DocumentsModel``: column order, widths, hidden set, cell
@@ -55,6 +82,11 @@ final class DocumentsTableModel: ObservableObject {
     /// Field currently being dragged by its header, for the reorder affordance.
     @Published var reorderingField: String?
 
+    /// Content-derived column widths (visual.html §3.1), recomputed once per page. Empty until
+    /// the first measurement lands, which is why ``width(for:)`` still has a type default behind
+    /// it rather than a placeholder.
+    @Published private(set) var measuredWidths: [String: CGFloat] = [:]
+
     // MARK: Internals
 
     /// Cell render cache — see ``TableCellCache``.
@@ -64,6 +96,25 @@ final class DocumentsTableModel: ObservableObject {
     private var anchorIndex: Int?
     private var subscriptions: Set<AnyCancellable> = []
     private var didAttach = false
+
+    /// The in-flight background measurement, if the page was too big to size inline.
+    private var sizingTask: Task<Void, Never>?
+
+    /// The cancellation signal for whatever is currently running inside `sizingTask`.
+    ///
+    /// `Task.detached` — used below so the 40 000-cell pass never blocks the main actor — starts
+    /// an unstructured top-level task with no parent link, so cancelling the outer `sizingTask`
+    /// never reaches it: the detached task's own `Task.isCancelled` reads its own, never-cancelled
+    /// state. This flag is the only channel that actually crosses that boundary; `remeasureColumns`
+    /// flips it before starting a new pass, and the detached closure polls it directly instead of
+    /// asking the concurrency runtime.
+    private var sizingCancellation: SizingCancellationFlag?
+
+    /// Memoised footer aggregate, keyed by the column it sums and the page it sums over. The
+    /// footer is read once per body evaluation, i.e. once per scroll frame, and re-summing 200
+    /// rows at 60 fps to print a number that cannot have changed is exactly the kind of work
+    /// VIEW-6 exists to forbid.
+    private var aggregateMemo: (field: String, rows: Int, value: TableFooterSummary.Aggregate?)?
 
     // MARK: Init
 
@@ -105,13 +156,22 @@ final class DocumentsTableModel: ObservableObject {
             .sink { [weak self] page in self?.apply(page: page) }
             .store(in: &subscriptions)
 
-        // SET-4 changes (date style, ObjectId style, preview cap…) change every cell.
+        // SET-4 changes (date style, ObjectId style, preview cap…) change every cell — and with
+        // it every cell's width, so the sizing pass has to run again too.
         settings.objectWillChange
-            .sink { [weak self] _ in self?.cache.invalidate() }
+            .sink { [weak self] _ in
+                self?.cache.invalidate()
+                self?.aggregateMemo = nil
+                self?.remeasureColumns()
+            }
             .store(in: &subscriptions)
     }
 
     func detach() {
+        sizingTask?.cancel()
+        sizingCancellation?.cancel()
+        sizingTask = nil
+        sizingCancellation = nil
         subscriptions.removeAll()
         didAttach = false
     }
@@ -132,6 +192,8 @@ final class DocumentsTableModel: ObservableObject {
             self.focusedCell = nil
         }
         anchorIndex = nil
+        aggregateMemo = nil
+        remeasureColumns()
     }
 
     // MARK: - Columns (VIEW-2 / CTX-6)
@@ -181,8 +243,149 @@ final class DocumentsTableModel: ObservableObject {
         orderedColumns.filter { model.hiddenColumns.contains($0.field) }
     }
 
+    /// The width a column is drawn at, in falling order of authority:
+    ///
+    /// 1. what the user dragged or autosized it to, restored from disk (CTX-6);
+    /// 2. what its content measures (visual.html §3.1);
+    /// 3. the per-type default, which is all there is before the first page lands.
     func width(for column: DocumentColumn) -> CGFloat {
-        model.columnWidths[column.field] ?? TableColumnWidths.standardWidth(for: column)
+        if let explicit = model.columnWidths[column.field] { return explicit }
+        if let measured = measuredWidths[column.field] { return measured }
+        return TableColumnWidths.standardWidth(for: column)
+    }
+
+    // MARK: - Content-aware sizing (visual.html §3.1)
+
+    /// Re-derives every column's width from the page.
+    ///
+    /// Called on a page change and on a SET-4 display change — **never** from a render pass, a
+    /// scroll or a resize. The grid reads ``width(for:)`` once per column per frame and that read
+    /// is a dictionary lookup; the measurement behind it happens once per page, which is the
+    /// whole reason a 1.2 M-document collection can be scrolled at 60 fps.
+    ///
+    /// Small pages are measured inline. That is not laziness: `attach()` → `apply(page:)` →
+    /// render has no run loop in it, so a snapshot or a self-test would otherwise photograph the
+    /// type defaults and prove nothing. A design-1a orders page is 108 cells and costs
+    /// microseconds; the shapes that are genuinely expensive — the 200-column ones — go to a
+    /// detached task and land a frame later.
+    private func remeasureColumns() {
+        sizingTask?.cancel()
+        sizingCancellation?.cancel()
+        sizingTask = nil
+        sizingCancellation = nil
+
+        let columns = orderedColumns
+        let documents = model.page?.docs ?? []
+        guard !columns.isEmpty else {
+            measuredWidths = [:]
+            return
+        }
+
+        let ruler = makeRuler(for: columns)
+        let settings = model.displaySettings
+
+        if TableColumnSizer.fitsSynchronousBudget(rows: documents.count, columns: columns.count) {
+            measuredWidths = TableColumnSizer.widths(
+                documents: documents,
+                columns: columns,
+                settings: settings,
+                ruler: ruler
+            ) ?? [:]
+            return
+        }
+
+        // `Task` inside a `@MainActor` method inherits the main actor, so the assignment below is
+        // already back on it; only the measurement itself is detached.
+        let cancellation = SizingCancellationFlag()
+        sizingCancellation = cancellation
+        sizingTask = Task { [weak self] in
+            let measured = await Task.detached(priority: .userInitiated) {
+                TableColumnSizer.widths(
+                    documents: documents,
+                    columns: columns,
+                    settings: settings,
+                    ruler: ruler,
+                    // `Task.detached` has no parent, so `Task.isCancelled` in here would read the
+                    // detached task's own state — never cancelled from outside. `cancellation` is
+                    // flipped directly by `remeasureColumns`/`detach`, so a page landing (or a
+                    // settings change) while this pass is still running actually stops it inside
+                    // the row loop, rather than merely discarding its result after a full pass.
+                    isCancelled: { cancellation.isCancelled }
+                )
+            }.value
+            // A newer page cancelled us: its widths are the ones that belong to the grid on
+            // screen, and applying ours would size it against documents it is no longer showing.
+            guard !cancellation.isCancelled, let measured else { return }
+            self?.measuredWidths = measured
+        }
+    }
+
+    /// Waits for any in-flight background measurement.
+    ///
+    /// Self-tests only. The app never needs it — the grid renders at the type default for one
+    /// frame and then re-lays out — but a test that asserts a measured width has to know the
+    /// measurement has landed rather than sleep and hope.
+    func waitForColumnSizing() async {
+        await sizingTask?.value
+    }
+
+    /// A handle onto the cancellation flag driving the in-flight background measurement.
+    ///
+    /// Self-tests only, and deliberately opaque outside this file (only ``isCancelled`` is
+    /// visible): it exists so a test can prove that starting a new pass actually flips the flag
+    /// the *previous* pass's `Task.detached` closure polls, rather than only the outer wrapper
+    /// `Task` — which `Task.detached` does not inherit cancellation from, the exact gap this type
+    /// was introduced to close.
+    struct SizingCancellationTokenForTesting {
+        fileprivate let flag: SizingCancellationFlag
+        var isCancelled: Bool { flag.isCancelled }
+    }
+
+    /// Self-tests only. `nil` when no background measurement is in flight (the page fit the
+    /// synchronous budget, or nothing has been measured yet).
+    var sizingCancellationTokenForTesting: SizingCancellationTokenForTesting? {
+        sizingCancellation.map(SizingCancellationTokenForTesting.init)
+    }
+
+    /// Measures the fonts once, on the main thread, so the background pass never touches AppKit.
+    private func makeRuler(for columns: [DocumentColumn]) -> TableTextRuler {
+        let data = dataFont()
+        let headerFont = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        let hintFont = NSFont.monospacedSystemFont(ofSize: TableMetrics.typeHintSize, weight: .regular)
+
+        // Ten digits divided by ten, rather than one character, so a font whose advance is
+        // fractional rounds off across the sample instead of once per character.
+        let advance = measure("0123456789", font: data) / 10
+
+        // The chip is `{…}` plus its own horizontal padding plus the gap to the preview text.
+        let chipWidth = measure("{…}", font: NSFont.monospacedSystemFont(ofSize: TableMetrics.chipSize, weight: .regular))
+            + 2 * Theme.step1
+            + Theme.stepChip
+
+        // Every header reserves room for the sort arrow whether or not it is sorted, so sorting a
+        // column cannot re-flow the grid — or, worse, push its type chip out of the cell.
+        let sortRoom = measure("▾", font: hintFont) + TableMetrics.headerNameTypeGap
+
+        var headers: [String: CGFloat] = [:]
+        headers.reserveCapacity(columns.count)
+        for column in columns {
+            headers[column.field] = measure(column.field, font: headerFont)
+                + TableMetrics.headerNameTypeGap
+                + measure(column.typeHint, font: hintFont)
+                + sortRoom
+                + TableMetrics.cellTrailingPadding
+        }
+
+        return TableTextRuler(advance: advance, chipWidth: chipWidth, headerWidths: headers)
+    }
+
+    /// The face the grid actually draws values in (SET-2), so the measurement matches the render.
+    private func dataFont() -> NSFont {
+        if let name = ThemeSettings.dataFontName, !name.isEmpty,
+           let custom = NSFont(name: name, size: ThemeSettings.dataFontSize) {
+            return custom
+        }
+        return NSFont.monospacedSystemFont(ofSize: ThemeSettings.dataFontSize, weight: .regular)
     }
 
     /// Live update while a resize drag is in flight — deliberately not persisted per frame.
@@ -202,7 +405,7 @@ final class DocumentsTableModel: ObservableObject {
     /// is actually on screen rather than a character-count guess.
     func autosize(_ column: DocumentColumn) {
         let display = model.displaySettings
-        let font = NSFont.monospacedSystemFont(ofSize: ThemeSettings.dataFontSize, weight: .regular)
+        let font = dataFont()
         let headerFont = NSFont.systemFont(ofSize: 11, weight: .semibold)
 
         var widest = measure(column.field, font: headerFont)
@@ -290,6 +493,47 @@ final class DocumentsTableModel: ObservableObject {
 
     /// What the store currently holds — used by the persistence self-test.
     var persistedLayout: TableColumnLayout { store.layout(for: layoutKey) }
+
+    // MARK: - Footer (visual.html §3)
+
+    /// The column the footer totals: the focused one when it is numeric, otherwise the page's
+    /// first numeric column.
+    ///
+    /// The fallback is what makes the footer useful without a click — design 1a's own footer
+    /// reads `sum total 1,896.34` with the selection sitting on `status` — and clicking a numeric
+    /// cell retargets it, which is the "focused numeric column" §3.1 asks for.
+    var aggregateField: String? {
+        if let focused = focusedCell?.field,
+           let column = visibleColumns.first(where: { $0.field == focused }),
+           TableColumnWidths.isNumeric(column.typeHint) {
+            return focused
+        }
+        return visibleColumns.first { TableColumnWidths.isNumeric($0.typeHint) }?.field
+    }
+
+    /// Row count, aggregate and page position — see ``TableFooterSummary``.
+    var footerSummary: TableFooterSummary {
+        TableFooterSummary(
+            rowCountText: TableFooterMath.rowCountText(rows.count),
+            aggregate: cachedAggregate(),
+            positionText: TableFooterMath.positionText(
+                skip: model.pageSkip,
+                limit: model.pageLimit,
+                rowsOnPage: rows.count,
+                hasMore: model.canGoNextPage
+            )
+        )
+    }
+
+    private func cachedAggregate() -> TableFooterSummary.Aggregate? {
+        guard let field = aggregateField else { return nil }
+        if let aggregateMemo, aggregateMemo.field == field, aggregateMemo.rows == rows.count {
+            return aggregateMemo.value
+        }
+        let value = TableFooterMath.aggregate(rows.map(\.document), field: field)
+        aggregateMemo = (field, rows.count, value)
+        return value
+    }
 
     // MARK: - Sorting (VIEW-2, server-side)
 

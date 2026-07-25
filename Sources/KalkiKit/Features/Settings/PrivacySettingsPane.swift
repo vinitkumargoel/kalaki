@@ -28,9 +28,9 @@ struct PrivacySettingsPane: View {
     private var statementGroup: some View {
         SettingsGroup(title: "Where your data lives") {
             SettingsBlock(separated: false) {
-                VStack(alignment: .leading, spacing: Theme.spacing10) {
+                VStack(alignment: .leading, spacing: Theme.gapRow) {
                     ForEach(Self.statements, id: \.self) { line in
-                        HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(Theme.control)
                                 .foregroundColor(Theme.successText)
@@ -73,13 +73,13 @@ struct PrivacySettingsPane: View {
             }
 
             SettingsBlock {
-                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                VStack(alignment: .leading, spacing: Theme.gapInline) {
                     Text(reportStatus)
                         .font(Theme.caption)
                         .foregroundColor(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    HStack(spacing: Theme.spacing8) {
+                    HStack(spacing: Theme.gapInline) {
                         SecondaryButton(
                             "Show crash logs",
                             help: reportCount == 0

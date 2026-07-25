@@ -107,7 +107,7 @@ struct QueryEditorView: NSViewRepresentable {
         textView.isContinuousSpellCheckingEnabled = false
         textView.isGrammarCheckingEnabled = false
         textView.drawsBackground = false
-        textView.textContainerInset = NSSize(width: Theme.spacing10, height: Theme.spacing4)
+        textView.textContainerInset = NSSize(width: Theme.gapInline, height: Theme.step1)
         textView.font = style.font
         textView.insertionPointColor = style.insertionPointColor
         textView.selectedTextAttributes = [.backgroundColor: style.selectionColor]
@@ -262,11 +262,15 @@ struct QueryEditorField: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
+            // All three leading insets below — placeholder, static twin and the live NSTextView's
+            // `textContainerInset` — must be the same number, or the text jumps sideways when you
+            // start typing and the snapshot stops showing what the app draws. visual.html §3 sets
+            // it: `.qinput{padding:0 var(--s2)}`, i.e. `gapInline`.
             if text.isEmpty {
                 Text(placeholder)
                     .font(Theme.monoField)
                     .foregroundColor(Theme.textTertiary)
-                    .padding(.leading, Theme.spacing12)
+                    .padding(.leading, Theme.gapInline)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -274,7 +278,7 @@ struct QueryEditorField: View {
                 Text(QueryEditorField.highlighted(text))
                     .font(Theme.monoField)
                     .lineLimit(1)
-                    .padding(.leading, Theme.spacing12)
+                    .padding(.leading, Theme.gapInline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel(accessibilityLabel)
             } else {

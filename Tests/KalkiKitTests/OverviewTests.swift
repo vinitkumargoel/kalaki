@@ -85,37 +85,77 @@ final class OverviewTests: XCTestCase {
         XCTAssertEqual(OverviewColumn.name.text(for: info), "orders")
     }
 
-    func testViewsRenderAnEmDashInEveryNumericColumn() {
+    /// A view has no statistics in existence, so its row says so in words across the numeric span
+    /// instead of drawing six em-dashes that are indistinguishable from six failed reads
+    /// (visual.html §5). The em-dash survives for the case it was always right for: a collection
+    /// whose `$collStats` the server refused.
+    func testAViewSaysWhyItHasNoNumbersAndARefusedCollectionKeepsTheEmDash() {
         let view = collection("daily_revenue", nil, kind: .view)
+        XCTAssertTrue(view.isView)
+        XCTAssertEqual(OverviewFormat.viewStatsNote, "views have no storage of their own")
         for column in OverviewColumn.allCases where column.isNumeric {
-            XCTAssertEqual(column.text(for: view), "—", "column \(column.rawValue)")
-            XCTAssertNil(column.value(for: view))
+            XCTAssertNil(column.value(for: view), "column \(column.rawValue)")
+        }
+
+        var refused = collection("products", nil)
+        refused.statsError = "not authorized on shop to execute command { aggregate: \"products\" }"
+        XCTAssertFalse(refused.isView)
+        for column in OverviewColumn.allCases where column.isNumeric {
+            XCTAssertEqual(column.text(for: refused), "—", "column \(column.rawValue)")
         }
     }
 
-    func testColumnWidthsMatchTheDesignGrid() {
+    /// Even tracks are the point: the old 120/110/100/100/80/100 was wider than anything it ever
+    /// held, which is what produced the 233/217/218/170/225 px gaps between the rendered figures.
+    func testColumnWidthsAreTheEvenTracksFromTheSpec() {
         XCTAssertNil(OverviewColumn.name.width)
         XCTAssertEqual(
             OverviewColumn.allCases.compactMap(\.width),
-            [120, 110, 100, 100, 80, 100]
+            [104, 96, 96, 96, 80, 104]
         )
-        XCTAssertEqual(OverviewLayout.actionsWidth, 90)
+        XCTAssertEqual(OverviewLayout.actionsWidth, 22)
     }
 
-    func testStalenessTextFollowsTheDesignCopy() {
+    /// The overview starts its content at the same x as the toolbar, the table and the status
+    /// bar, and uses one gap between every pair of cells (visual.html §2.2).
+    func testTableGeometryComesFromTheSpacingVocabulary() {
+        XCTAssertEqual(OverviewLayout.rowPadding, Theme.gutter)
+        XCTAssertEqual(OverviewLayout.columnGap, Theme.gapInline)
+        XCTAssertEqual(OverviewLayout.footerHeight, Theme.headerRowHeight)
+
+        // The view row's note is sized to exactly the six numeric tracks plus the five gaps
+        // between them, so a view's name stays in the same column as every other name.
+        let widths = OverviewColumn.allCases.compactMap(\.width)
+        XCTAssertEqual(widths.count, 6)
+        XCTAssertEqual(
+            OverviewLayout.numericSpanWidth,
+            widths.reduce(0, +) + Theme.gapInline * 5
+        )
+    }
+
+    /// DBOV-2's staleness stamp folded into the toolbar, next to the ⟳ it describes. It lost the
+    /// subject ("Stats") and the trailing dash, which only existed to introduce a `refresh` link
+    /// that duplicated that same ⟳ (visual.html §5).
+    func testStalenessStampIsToolbarCopy() {
         let now = Date()
         XCTAssertEqual(
             OverviewFormat.stalenessText(refreshedAt: now.addingTimeInterval(-240), now: now),
-            "Stats refreshed 4 min ago —"
+            "refreshed 4 min ago"
         )
         XCTAssertEqual(
             OverviewFormat.stalenessText(refreshedAt: now, now: now),
-            "Stats refreshed just now —"
+            "refreshed just now"
         )
         XCTAssertEqual(
             OverviewFormat.stalenessText(refreshedAt: nil, now: now),
-            "Stats not loaded yet —"
+            "not refreshed yet"
         )
+        for stamp in [
+            OverviewFormat.stalenessText(refreshedAt: now, now: now),
+            OverviewFormat.stalenessText(refreshedAt: nil, now: now),
+        ] {
+            XCTAssertFalse(stamp.hasSuffix("—"), "the dash introduced a link that no longer exists")
+        }
     }
 
     // MARK: - Totals (DBOV-1)
@@ -136,6 +176,35 @@ final class OverviewTests: XCTestCase {
         XCTAssertTrue(summary.hasPrefix("3 collections · 1 view · "), summary)
         XCTAssertTrue(summary.contains(" docs · "), summary)
         XCTAssertTrue(summary.hasSuffix(" indexes"), summary)
+    }
+
+    /// The footer that closes the table (visual.html §5). Its counts are exact where the toolbar
+    /// summary is compact: a total sits directly beneath the column it sums, so it has to be
+    /// checkable against the rows, and `1.57M` is not checkable against anything.
+    func testFooterQuotesExactTotalsWhereTheHeaderCompactsThem() {
+        let totals = OverviewTotals(sampleRows)
+        XCTAssertEqual(totals.footerCountText, "3 collections · 1 view")
+        XCTAssertTrue(
+            totals.footerTotalsText.hasPrefix("1,348,603 docs · "),
+            totals.footerTotalsText
+        )
+        XCTAssertTrue(totals.footerTotalsText.hasSuffix(" indexes"), totals.footerTotalsText)
+        XCTAssertTrue(totals.summaryText.contains("1.35M docs"), totals.summaryText)
+        XCTAssertFalse(totals.footerTotalsText.contains("1.35M"), "the footer must not round")
+    }
+
+    func testFooterSingularisesTheCollectionCountAndSurvivesAnEmptyDatabase() {
+        let one = OverviewTotals([collection("orders", stats(1))])
+        XCTAssertEqual(one.footerCountText, "1 collection")
+        XCTAssertTrue(one.footerTotalsText.hasPrefix("1 docs · "), one.footerTotalsText)
+
+        let viewOnly = OverviewTotals([collection("daily_revenue", nil, kind: .view)])
+        XCTAssertEqual(viewOnly.footerCountText, "0 collections · 1 view")
+        XCTAssertEqual(viewOnly.footerTotalsText, "", "a view has nothing to total")
+
+        let empty = OverviewTotals([])
+        XCTAssertEqual(empty.footerCountText, "0 collections")
+        XCTAssertEqual(empty.footerTotalsText, "", "nothing loaded means nothing to total")
     }
 
     func testSummaryDropsZeroSegments() {

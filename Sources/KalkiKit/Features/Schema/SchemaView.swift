@@ -39,13 +39,13 @@ struct SchemaView: View {
                     detail: model.errorDetail,
                     retry: { model.analyze() }
                 )
-                .padding(Theme.spacing10)
+                .padding(Theme.padCard)
             }
 
             if let note = model.infoNote, !model.isRunning {
                 MessageBanner(tone: .warning, text: note)
-                    .padding(.horizontal, Theme.spacing10)
-                    .padding(.top, Theme.spacing8)
+                    .padding(.horizontal, Theme.gutter)
+                    .padding(.top, Theme.step2)
             }
 
             content
@@ -62,7 +62,7 @@ struct SchemaView: View {
     // MARK: - Header (SCHEMA-1)
 
     private var header: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             Text("Sample")
                 .font(Theme.control)
                 .foregroundColor(Theme.textSecondary)
@@ -91,7 +91,7 @@ struct SchemaView: View {
                     .lineLimit(1)
             }
 
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             if model.result != nil {
                 IconButton(systemName: "chevron.down.square", help: "Expand every field") {
@@ -105,7 +105,7 @@ struct SchemaView: View {
                 .disabled(!model.canCollapseAll)
             }
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.toolbarHeight)
         .background(Theme.toolbarBackground)
     }
@@ -138,8 +138,8 @@ struct SchemaView: View {
     // MARK: - Progress (STATE-2)
 
     private var progressStrip: some View {
-        VStack(spacing: Theme.spacing6) {
-            HStack(spacing: Theme.spacing8) {
+        VStack(spacing: Theme.gapInline) {
+            HStack(spacing: Theme.gapInline) {
                 if model.progressFraction == nil {
                     // `InlineSpinner`, not `ProgressView`: AppKit draws the stock spinner and
                     // `ImageRenderer` turns it into a hazard glyph, which would leave the sampling
@@ -169,8 +169,8 @@ struct SchemaView: View {
                 .accessibilityLabel("Analysis progress \(SchemaFormat.percent(fraction))")
             }
         }
-        .padding(.horizontal, Theme.spacing12)
-        .padding(.vertical, Theme.spacing8)
+        .padding(.horizontal, Theme.gutterTight)
+        .padding(.vertical, Theme.step2)
         .background(Theme.contentBackgroundAlt)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
@@ -218,8 +218,8 @@ struct SchemaView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .top) {
                         SkeletonRows(shape: .table(columns: [nil, 96, 120, 54]), rows: 14, showsHeader: true)
-                            .padding(.horizontal, Theme.spacing12)
-                            .padding(.top, Theme.spacing8)
+                            .padding(.horizontal, Theme.gutterTight)
+                            .padding(.top, Theme.step2)
                     }
                     .clipped()
             } else {
@@ -296,7 +296,7 @@ struct SchemaView: View {
     @ViewBuilder
     private var summaryLine: some View {
         if let result = model.result {
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Text(result.summaryText)
                     .font(Theme.monoSmall)
                     .foregroundColor(Theme.textSecondary)
@@ -313,7 +313,7 @@ struct SchemaView: View {
                             .font(Theme.caption)
                             .foregroundColor(Theme.warningText)
                     }
-                    .padding(.horizontal, Theme.spacing6)
+                    .padding(.horizontal, Theme.stepChip)
                     .padding(.vertical, 1)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusBadge, style: .continuous)
@@ -322,7 +322,7 @@ struct SchemaView: View {
                     .help("Fields where the sample contained more than one BSON type")
                 }
 
-                Spacer(minLength: Theme.spacing8)
+                Spacer(minLength: Theme.gapInline)
 
                 Text(result.confidenceText)
                     .font(Theme.caption)
@@ -331,7 +331,7 @@ struct SchemaView: View {
                     .truncationMode(.middle)
                     .help(result.confidenceText)
             }
-            .padding(.horizontal, Theme.spacing12)
+            .padding(.horizontal, Theme.gutterTight)
             .frame(height: Theme.headerRowHeight)
             .background(Theme.contentBackgroundAlt)
             .accessibilityElement(children: .combine)
@@ -340,7 +340,7 @@ struct SchemaView: View {
     }
 
     private var columnHeader: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapInline) {
             Text("FIELD")
             Spacer()
             Text("TYPES").frame(width: 96, alignment: .trailing)
@@ -349,8 +349,8 @@ struct SchemaView: View {
         }
         .font(Theme.sectionLabel)
         .foregroundColor(Theme.textTertiary)
-        .padding(.leading, Theme.spacing8 + 16)
-        .padding(.trailing, Theme.spacing12)
+        .padding(.leading, Theme.step2 + 16)
+        .padding(.trailing, Theme.gutterTight)
         .frame(height: Theme.headerRowHeight)
         .background(Theme.tableHeaderBackground)
         .overlay(alignment: .bottom) {

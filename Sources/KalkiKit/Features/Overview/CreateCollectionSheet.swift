@@ -261,7 +261,9 @@ struct CreateCollectionSheet: View {
     }
 
     private var optionSections: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
+        // A divider already separates each section, so these read as form rows sharing one list
+        // rather than as the free-standing sections ``Theme/gapSection`` is for.
+        VStack(alignment: .leading, spacing: Theme.gapRow) {
             cappedSection
             Divider().overlay(Theme.borderHairline)
             timeSeriesSection
@@ -272,8 +274,8 @@ struct CreateCollectionSheet: View {
             Divider().overlay(Theme.borderHairline)
             validatorSection
         }
-        .padding(.top, Theme.spacing8)
-        .padding(.trailing, Theme.spacing8)
+        .padding(.top, Theme.gapInline)
+        .padding(.trailing, Theme.gapInline)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -344,7 +346,7 @@ struct CreateCollectionSheet: View {
     // MARK: Sections
 
     private var cappedSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             Toggle("Capped collection", isOn: $draft.capped)
                 .font(Theme.control)
                 .disabled(!draft.cappedAvailable)
@@ -363,7 +365,7 @@ struct CreateCollectionSheet: View {
     }
 
     private var timeSeriesSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             Toggle("Time-series collection", isOn: $draft.timeSeries)
                 .font(Theme.control)
                 .disabled(!draft.timeSeriesAvailable)
@@ -399,7 +401,7 @@ struct CreateCollectionSheet: View {
     }
 
     private var collationSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             FormRow(label: "Collation") {
                 Picker("", selection: $draft.collationLocale) {
                     ForEach(CollationLocale.all) { locale in
@@ -424,7 +426,7 @@ struct CreateCollectionSheet: View {
     }
 
     private var validatorSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing8) {
+        VStack(alignment: .leading, spacing: Theme.gapInline) {
             Toggle("Add a JSON Schema validator", isOn: $draft.addsValidator)
                 .font(Theme.control)
                 .disabled(!draft.validatorAvailable)
@@ -478,7 +480,7 @@ struct BSONSeedEditor: View {
     let error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
+        VStack(alignment: .leading, spacing: Theme.gapLabel) {
             TextEditor(text: $text)
                 .font(Theme.monoField)
                 .foregroundColor(Theme.textPrimary)

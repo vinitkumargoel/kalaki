@@ -32,8 +32,8 @@ struct IndexesView: View {
             }
             if let error = model.mutationError {
                 ErrorBanner(text: error, dismiss: { model.dismissMutationError() })
-                    .padding(.horizontal, Theme.spacing14)
-                    .padding(.vertical, Theme.spacing8)
+                    .padding(.horizontal, Theme.gutter)
+                    .padding(.vertical, Theme.step2)
             }
             if let status = model.buildStatus {
                 buildProgress(status)
@@ -71,7 +71,7 @@ struct IndexesView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: Theme.spacing10) {
+        HStack(spacing: Theme.gapInline) {
             Text(model.collection)
                 .font(Theme.bodyStrong)
                 .foregroundColor(Theme.textPrimary)
@@ -80,7 +80,7 @@ struct IndexesView: View {
             if model.profile.isReadOnly {
                 ReadOnlyBadge(expanded: true)
             }
-            Spacer(minLength: Theme.spacing8)
+            Spacer(minLength: Theme.gapInline)
 
             AccentButton(
                 "＋ New Index",
@@ -100,7 +100,7 @@ struct IndexesView: View {
                 model.refresh()
             }
         }
-        .padding(.horizontal, Theme.spacing14)
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Theme.toolbarHeight)
         .background(Theme.toolbarBackground)
         .overlay(alignment: .bottom) {
@@ -109,7 +109,7 @@ struct IndexesView: View {
     }
 
     private func buildProgress(_ status: String) -> some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             ProgressView()
                 .controlSize(.small)
                 .accessibilityHidden(true)
@@ -118,7 +118,7 @@ struct IndexesView: View {
                 .foregroundColor(Theme.textSecondary)
             Spacer()
         }
-        .padding(.horizontal, Theme.spacing14)
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Theme.stalenessRowHeight)
         .background(Theme.tabStripBackground)
         .accessibilityLabel(status)
@@ -145,7 +145,7 @@ struct IndexesView: View {
                 Spacer(minLength: 0)
             }
         case .failed(let message):
-            VStack(spacing: Theme.spacing12) {
+            VStack(spacing: Theme.gapRow) {
                 Spacer(minLength: 0)
                 ErrorBanner(
                     text: "Could not read the indexes on \(model.namespace).",
@@ -156,7 +156,7 @@ struct IndexesView: View {
                 .frame(maxWidth: 520)
                 Spacer(minLength: 0)
             }
-            .padding(Theme.spacing20)
+            .padding(Theme.gutter)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .onlyDefaultIndex:
             VStack(spacing: 0) {
@@ -207,7 +207,7 @@ struct IndexesView: View {
     // MARK: Footer
 
     private var footer: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: Theme.gapInline) {
             MonoText(model.summaryText, color: Theme.textSecondary, size: 10.5)
                 .fixedSize()
             if !model.unusedIndexes.isEmpty {
@@ -225,7 +225,7 @@ struct IndexesView: View {
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, Theme.spacing12)
+        .padding(.horizontal, Theme.gutterTight)
         .frame(height: Theme.statusBarHeight)
         .background(Theme.toolbarBackground)
         .overlay(alignment: .top) {
@@ -244,7 +244,7 @@ struct IndexesView: View {
 
 struct IndexTableHeader: View {
     var body: some View {
-        HStack(spacing: Theme.spacing12) {
+        HStack(spacing: Theme.gapRow) {
             Text("name")
                 .frame(minWidth: IndexColumns.nameMinimum, alignment: .leading)
             Text("key")
@@ -261,7 +261,7 @@ struct IndexTableHeader: View {
         }
         .font(Theme.footnote)
         .foregroundColor(Theme.textSecondary)
-        .padding(.horizontal, Theme.spacing14)
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Theme.headerRowHeight + 2)
         .frame(maxWidth: .infinity)
         .background(Theme.tableHeaderBackground)
@@ -287,7 +287,7 @@ struct IndexRowView: View {
     private var isBusy: Bool { model.busyIndexName == index.name }
 
     var body: some View {
-        HStack(spacing: Theme.spacing12) {
+        HStack(spacing: Theme.gapRow) {
             name
             MonoText(IndexPresentation.keySpec(index), color: Theme.textPrimarySoft)
                 .frame(minWidth: IndexColumns.keySpecMinimum, maxWidth: .infinity, alignment: .leading)
@@ -316,7 +316,7 @@ struct IndexRowView: View {
             menu
                 .frame(width: IndexColumns.actions, alignment: .trailing)
         }
-        .padding(.horizontal, Theme.spacing14)
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Theme.overviewRowHeight)
         .frame(maxWidth: .infinity)
         .background(isHovered ? Theme.tabStripBackground : Theme.contentBackground)
@@ -331,7 +331,7 @@ struct IndexRowView: View {
     }
 
     private var name: some View {
-        HStack(spacing: Theme.spacing6) {
+        HStack(spacing: Theme.gapLabel) {
             MonoText(index.name, color: Theme.textPrimary, weight: .semibold)
                 .fixedSize()
             if index.isDefaultIDIndex {
@@ -352,7 +352,7 @@ struct IndexRowView: View {
     }
 
     private var properties: some View {
-        HStack(spacing: Theme.spacing4) {
+        HStack(spacing: Theme.gapLabel) {
             ForEach(IndexPresentation.chips(for: index)) { chip in
                 Text(chip.label)
                     .font(Theme.badgeSmall)
@@ -378,7 +378,7 @@ struct IndexRowView: View {
 
     private var usage: some View {
         VStack(alignment: .trailing, spacing: 0) {
-            HStack(spacing: Theme.spacing4) {
+            HStack(spacing: Theme.gapLabel) {
                 if isUnused {
                     Text("UNUSED")
                         .font(Theme.badgeSmall)
@@ -480,7 +480,7 @@ struct IndexHideConfirmSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
+            VStack(alignment: .leading, spacing: Theme.gapInline) {
                 Text(request.title)
                     .font(Theme.sheetTitle)
                     .foregroundColor(Theme.textPrimary)
@@ -494,19 +494,19 @@ struct IndexHideConfirmSheet: View {
                     size: 11
                 )
             }
-            .padding(.horizontal, Theme.spacing20)
-            .padding(.top, Theme.spacing20)
-            .padding(.bottom, Theme.spacing16)
+            .padding(.horizontal, Theme.padSheet)
+            .padding(.top, Theme.padSheet)
+            .padding(.bottom, Theme.gutter)
 
-            HStack(spacing: Theme.spacing8) {
+            HStack(spacing: Theme.gapInline) {
                 Spacer()
                 SecondaryButton("Cancel", action: cancel)
                     .keyboardShortcut(.cancelAction)
                 AccentButton(request.confirmLabel, action: confirm)
                     .keyboardShortcut(.defaultAction)
             }
-            .padding(.horizontal, Theme.spacing20)
-            .padding(.vertical, Theme.spacing12)
+            .padding(.horizontal, Theme.padSheet)
+            .padding(.vertical, Theme.gutterTight)
             .frame(maxWidth: .infinity)
             .background(Theme.sheetFooterBackground)
             .overlay(alignment: .top) {

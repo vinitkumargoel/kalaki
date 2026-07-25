@@ -116,9 +116,9 @@ enum ConnectionManagerSnapshotFixtures {
         let model = makeModel(.loaded)
         let profiles = model.store.profiles
 
-        return VStack(alignment: .leading, spacing: Theme.spacing8) {
+        return VStack(alignment: .leading, spacing: Theme.gapInline) {
             SectionLabel("ROW STATES")
-            VStack(spacing: Theme.spacing2) {
+            VStack(spacing: Theme.stepMicro) {
                 labelled("selected · connected", profiles.first) { profile in
                     ConnectionRowView(
                         model: model, profile: profile, status: .connected, isSelected: true
@@ -153,7 +153,7 @@ enum ConnectionManagerSnapshotFixtures {
                 }
             }
         }
-        .padding(Theme.spacing16)
+        .padding(Theme.gutter)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.contentBackground)
     }
@@ -165,7 +165,7 @@ enum ConnectionManagerSnapshotFixtures {
         let items = profile.map { model.menuItems(for: $0) } ?? []
         let groups = profile.map { model.groupMenuItems(for: $0) } ?? []
 
-        return VStack(alignment: .leading, spacing: Theme.spacing8) {
+        return VStack(alignment: .leading, spacing: Theme.gapInline) {
             SectionLabel("CONNECTION ROW MENU", trailingNote: "— CTX-8")
 
             VStack(alignment: .leading, spacing: 0) {
@@ -174,9 +174,9 @@ enum ConnectionManagerSnapshotFixtures {
                         Rectangle()
                             .fill(Theme.borderMid)
                             .frame(height: Theme.hairline)
-                            .padding(.vertical, Theme.spacing4)
+                            .padding(.vertical, Theme.gapLabel)
                     }
-                    HStack(spacing: Theme.spacing6) {
+                    HStack(spacing: Theme.gapTight) {
                         Text(item.title)
                             .font(Theme.body)
                             .foregroundColor(menuColor(item))
@@ -192,11 +192,11 @@ enum ConnectionManagerSnapshotFixtures {
                                 .foregroundColor(Theme.textTertiary)
                         }
                     }
-                    .padding(.horizontal, Theme.spacing10)
+                    .padding(.horizontal, Theme.gutterTight)
                     .frame(height: 24)
                 }
             }
-            .padding(.vertical, Theme.spacing4)
+            .padding(.vertical, Theme.gapLabel)
             .background(
                 RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                     .fill(Theme.contentBackground)
@@ -207,11 +207,11 @@ enum ConnectionManagerSnapshotFixtures {
             )
 
             SectionLabel("MOVE TO GROUP ▸")
-                .padding(.top, Theme.spacing8)
+                .padding(.top, Theme.gapInline)
 
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups) { entry in
-                    HStack(spacing: Theme.spacing6) {
+                    HStack(spacing: Theme.gapTight) {
                         Text(entry.isCurrent ? "✓" : " ")
                             .font(Theme.caption)
                             .foregroundColor(Theme.accent)
@@ -221,11 +221,11 @@ enum ConnectionManagerSnapshotFixtures {
                             .foregroundColor(Theme.textPrimarySoft)
                         Spacer()
                     }
-                    .padding(.horizontal, Theme.spacing10)
+                    .padding(.horizontal, Theme.gutterTight)
                     .frame(height: 24)
                 }
             }
-            .padding(.vertical, Theme.spacing4)
+            .padding(.vertical, Theme.gapLabel)
             .background(
                 RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                     .fill(Theme.contentBackground)
@@ -237,7 +237,7 @@ enum ConnectionManagerSnapshotFixtures {
 
             Spacer(minLength: 0)
         }
-        .padding(Theme.spacing16)
+        .padding(Theme.gutter)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.railBackground)
     }
@@ -261,7 +261,7 @@ enum ConnectionManagerSnapshotFixtures {
             ) { _ in },
             resolve: { _ in }
         )
-        .padding(Theme.spacing20)
+        .padding(Theme.padSheet)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.sheetScrim)
     }
@@ -274,7 +274,7 @@ enum ConnectionManagerSnapshotFixtures {
             model.groupPrompt?.name = "Labs"
         }
         return ConnectionGroupPromptSheet(model: model, staticRendering: true)
-            .padding(Theme.spacing20)
+            .padding(Theme.padSheet)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.sheetScrim)
     }
