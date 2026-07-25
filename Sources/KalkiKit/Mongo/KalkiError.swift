@@ -162,6 +162,11 @@ enum MongoErrorClassifier {
     /// `Package.swift`.
     static func classify(_ error: Error) -> KalkiError {
         if let kalki = error as? KalkiError { return kalki }
+        // A tunnel failure is already classified and already carries its "SSH tunnel:" prefix.
+        // It has to be recognised here explicitly: falling through to the reflection below would
+        // reduce it to a struct dump and lose the one thing the user needs — that the fault was
+        // the tunnel, not the database (CONN-4).
+        if let tunnel = error as? SSHTunnelFailure { return tunnel.kalkiError }
         if error is CancellationError { return .cancelled }
 
         if let mongo = error as? MongoError {

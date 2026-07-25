@@ -12,7 +12,7 @@ import SwiftUI
 enum DocumentEditSnapshots {
 
     static var cases: [SnapshotCase] {
-        insertCases + editCases + bulkCases + inlineCases + confirmCases
+        insertCases + editCases + bulkCases + inlineCases + confirmCases + impactCases
     }
 
     private static let sheetSize = CGSize(width: 700, height: 470)
@@ -231,31 +231,24 @@ enum DocumentEditSnapshots {
                 }
             },
 
-            SnapshotCase(name: "document-crud-confirm-delete-many-typed", size: CGSize(width: 500, height: 380)) {
-                frame {
-                    ConfirmDialogView(
-                        request: ConfirmRequest(
-                            style: .destructive,
-                            title: "Delete many documents?",
-                            message: "This permanently removes every document matching the current filter in shop.orders.",
-                            confirmLabel: "Delete 42,118 Documents",
-                            countText: "42,118 document(s) match { status: \"pending\" }",
-                            typeToConfirm: "orders"
-                        ) { _ in },
-                        resolve: { _ in }
-                    )
-                }
-            },
+            // The typed-confirmation state of a *bulk* delete is not rendered here: since Safe
+            // Mode that dialog is built by ``WriteImpact`` and is covered faithfully by
+            // `document-crud-impact-high-typed` below. A hand-written copy of it here would
+            // only show wording the app can no longer produce.
 
             SnapshotCase(name: "document-crud-confirm-delete-prod", size: CGSize(width: 500, height: 380)) {
                 frame {
                     ConfirmDialogView(
                         request: ConfirmRequest(
                             style: .destructive,
-                            title: "Delete 12 documents?",
-                            message: "This permanently removes 12 documents from shop.orders.",
-                            confirmLabel: "Delete 12 Documents",
-                            countText: "12 document(s) selected",
+                            title: "Delete 3 documents?",
+                            message: "This permanently removes 3 documents from shop.orders.",
+                            confirmLabel: "Delete 3 Documents",
+                            // The same builder the live path uses, so this shows the `_id`s the
+                            // shipped dialog shows rather than a count sentence it never writes.
+                            countText: DocumentMutations.identifierPreview(
+                                DocumentsPreviewFixtures.documents().prefix(3).compactMap { $0["_id"] }
+                            ),
                             prodWeight: true
                         ) { _ in },
                         resolve: { _ in }
@@ -272,6 +265,103 @@ enum DocumentEditSnapshots {
                             message: "Your changes will be lost if you don't save them.",
                             confirmLabel: "Save"
                         ) { _ in },
+                        resolve: { _ in }
+                    )
+                }
+            },
+        ]
+    }
+
+    // MARK: - Write-impact preview (Safe Mode)
+
+    /// The dialog Safe Mode raises before a bulk write, at every blast radius it can report.
+    private static var impactCases: [SnapshotCase] {
+        let impactSize = CGSize(width: 520, height: 340)
+        let typedSize = CGSize(width: 520, height: 420)
+        return [
+            // Small write: the impact is stated, but a single click still does it.
+            SnapshotCase(name: "document-crud-impact-low", size: impactSize) {
+                frame {
+                    ConfirmDialogView(
+                        request: DocumentEditFixtures.impactRequest(
+                            DocumentEditFixtures.impact(affected: 12, total: 60_000)
+                        ),
+                        resolve: { _ in }
+                    )
+                }
+            },
+
+            // Most of the collection: the collection name has to be typed.
+            SnapshotCase(name: "document-crud-impact-high", size: typedSize) {
+                frame {
+                    ConfirmDialogView(
+                        request: DocumentEditFixtures.impactRequest(DocumentEditFixtures.impact()),
+                        resolve: { _ in }
+                    )
+                }
+            },
+
+            SnapshotCase(name: "document-crud-impact-high-typed", size: typedSize) {
+                frame {
+                    ConfirmDialogView(
+                        request: DocumentEditFixtures.impactRequest(DocumentEditFixtures.impact()),
+                        resolve: { _ in },
+                        initialInput: "orders"
+                    )
+                }
+            },
+
+            // PROD: banner, 1.5 s beat and the typed name for a write of twelve documents.
+            SnapshotCase(name: "document-crud-impact-prod-typed", size: CGSize(width: 520, height: 470)) {
+                frame {
+                    ConfirmDialogView(
+                        request: DocumentEditFixtures.impactRequest(
+                            DocumentEditFixtures.impact(affected: 12, total: 60_000, isProduction: true)
+                        ),
+                        resolve: { _ in }
+                    )
+                }
+            },
+
+            // The empty filter: everything, and never a one-click write.
+            SnapshotCase(name: "document-crud-impact-whole-collection", size: typedSize) {
+                frame {
+                    ConfirmDialogView(
+                        request: DocumentEditFixtures.impactRequest(
+                            DocumentEditFixtures.impact(
+                                affected: 60_000,
+                                total: 60_000,
+                                matchesWholeCollection: true
+                            )
+                        ),
+                        resolve: { _ in }
+                    )
+                }
+            },
+
+            // The count could not be taken: unknown blast radius, gated anyway.
+            SnapshotCase(name: "document-crud-impact-unknown", size: typedSize) {
+                frame {
+                    ConfirmDialogView(
+                        request: DocumentEditFixtures.impactRequest(
+                            DocumentEditFixtures.impact(
+                                affected: nil,
+                                total: nil,
+                                countFailure: .timeout
+                            )
+                        ),
+                        resolve: { _ in }
+                    )
+                }
+            },
+
+            // Update, so the verb and the button are checkable against the delete cases.
+            SnapshotCase(name: "document-crud-impact-update-high", size: typedSize) {
+                frame {
+                    ConfirmDialogView(
+                        request: DocumentEditFixtures.impactRequest(
+                            DocumentEditFixtures.impact(operation: .update, affected: 42_118, total: 60_000)
+                        ),
                         resolve: { _ in }
                     )
                 }

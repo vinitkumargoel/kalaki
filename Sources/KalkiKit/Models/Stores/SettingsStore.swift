@@ -251,6 +251,41 @@ enum BinaryDisplaySetting: String, Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// SET-10 Safe Mode: how many documents a bulk write may touch before Kalki demands the
+/// collection name be typed out.
+///
+/// Discrete choices rather than a free number: the decision is "roughly how careful am I", and a
+/// stepper that can be dragged to 999 999 invites a user to disable the safeguard by accident.
+enum WriteImpactThresholdSetting: String, Codable, CaseIterable, Hashable, Sendable {
+    case always
+    case hundred
+    case thousand
+    case tenThousand
+    case hundredThousand
+
+    var title: String {
+        switch self {
+        case .always: return "Every bulk write"
+        case .hundred: return "More than 100"
+        case .thousand: return "More than 1 000"
+        case .tenThousand: return "More than 10 000"
+        case .hundredThousand: return "More than 100 000"
+        }
+    }
+
+    /// Typed confirmation kicks in *above* this count. `.always` is 0, so any write that touches
+    /// at least one document is gated.
+    var threshold: Int64 {
+        switch self {
+        case .always: return 0
+        case .hundred: return 100
+        case .thousand: return 1_000
+        case .tenThousand: return 10_000
+        case .hundredThousand: return 100_000
+        }
+    }
+}
+
 /// SET-8 log level.
 enum LogLevelSetting: String, Codable, CaseIterable, Hashable, Sendable {
     case error
@@ -417,6 +452,22 @@ final class SettingsStore: ObservableObject {
         didSet { write(logLevel.rawValue, .logLevel) }
     }
 
+    // MARK: SET-10 Safety (Safe Mode)
+
+    /// Above this many affected documents, a bulk update or delete demands the collection name.
+    @Published var writeImpactThreshold: WriteImpactThresholdSetting = Defaults.writeImpactThreshold {
+        didSet { write(writeImpactThreshold.rawValue, .writeImpactThreshold) }
+    }
+    /// On a PROD connection, demand the collection name regardless of how few documents match.
+    @Published var requiresTypedConfirmationOnProduction: Bool =
+        Defaults.requiresTypedConfirmationOnProduction {
+        didSet { write(requiresTypedConfirmationOnProduction, .requiresTypedConfirmationOnProduction) }
+    }
+    /// Append every write to `~/Library/Application Support/Kalki/write-audit.jsonl`.
+    @Published var writeAuditLogEnabled: Bool = Defaults.writeAuditLogEnabled {
+        didSet { write(writeAuditLogEnabled, .writeAuditLogEnabled) }
+    }
+
     // MARK: - Defaults (PRD SET-1 … SET-8)
 
     enum Defaults {
@@ -457,6 +508,13 @@ final class SettingsStore: ObservableObject {
         static let crashReportsEnabled = false
 
         static let logLevel = LogLevelSetting.info
+
+        // Safe Mode ships protective. A user who never opens Settings gets the impact preview,
+        // the typed confirmation on PROD and the audit log; every one of these has to be turned
+        // *off* deliberately.
+        static let writeImpactThreshold = WriteImpactThresholdSetting.thousand
+        static let requiresTypedConfirmationOnProduction = true
+        static let writeAuditLogEnabled = true
     }
 
     // MARK: - Keys
@@ -499,6 +557,10 @@ final class SettingsStore: ObservableObject {
         case crashReportsEnabled = "kalki.settings.crashReportsEnabled"
 
         case logLevel = "kalki.settings.logLevel"
+
+        case writeImpactThreshold = "kalki.settings.writeImpactThreshold"
+        case requiresTypedConfirmationOnProduction = "kalki.settings.requiresTypedConfirmationOnProduction"
+        case writeAuditLogEnabled = "kalki.settings.writeAuditLogEnabled"
     }
 
     // MARK: - Init
@@ -552,6 +614,13 @@ final class SettingsStore: ObservableObject {
         crashReportsEnabled = bool(.crashReportsEnabled, Defaults.crashReportsEnabled)
 
         logLevel = enumValue(.logLevel, Defaults.logLevel)
+
+        writeImpactThreshold = enumValue(.writeImpactThreshold, Defaults.writeImpactThreshold)
+        requiresTypedConfirmationOnProduction = bool(
+            .requiresTypedConfirmationOnProduction,
+            Defaults.requiresTypedConfirmationOnProduction
+        )
+        writeAuditLogEnabled = bool(.writeAuditLogEnabled, Defaults.writeAuditLogEnabled)
     }
 
     /// SET-8 "Reset All Settings" — clears every stored key and restores the PRD defaults.

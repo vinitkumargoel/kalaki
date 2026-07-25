@@ -108,6 +108,52 @@ enum DocumentEditFixtures {
         return model
     }
 
+    // MARK: Safe Mode
+
+    /// A write-impact measurement for the snapshot harness.
+    ///
+    /// The running app never builds one of these by hand: ``DocumentMutations/writeImpact`` takes
+    /// both numbers off the server. `ImageRenderer` cannot await that, so the pictures of the
+    /// confirmation dialog are handed the measurement they are meant to be showing.
+    static func impact(
+        operation: WriteImpact.Operation = .delete,
+        affected: Int64? = 48_213,
+        total: Int64? = 60_000,
+        isProduction: Bool = false,
+        matchesWholeCollection: Bool = false,
+        countFailure: KalkiError? = nil,
+        filterText: String = "{ status: \"pending\", total: { $gt: 100 } }"
+    ) -> WriteImpact {
+        WriteImpact(
+            operation: operation,
+            namespaceText: "shop.orders",
+            collection: "orders",
+            isProduction: isProduction,
+            matchesWholeCollection: matchesWholeCollection,
+            affected: affected.map { CountResult(value: $0, isEstimate: false, strategy: .exact, elapsedMS: 96) },
+            total: total.map { CountResult(value: $0, isEstimate: false, strategy: .exact, elapsedMS: 12) },
+            countFailure: countFailure,
+            filterText: matchesWholeCollection ? "{ }" : filterText
+        )
+    }
+
+    /// The confirmation the impact would raise under `policy`.
+    static func impactRequest(
+        _ impact: WriteImpact,
+        policy: SafeModePolicy = .shipped
+    ) -> ConfirmRequest {
+        ConfirmRequest(
+            style: .destructive,
+            title: impact.title,
+            message: impact.message,
+            confirmLabel: impact.confirmLabel,
+            countText: impact.countText,
+            typeToConfirm: impact.typeToConfirm(policy: policy),
+            prodWeight: impact.isProduction,
+            resolve: { _ in }
+        )
+    }
+
     static func inlineModel(path: String = "total", readOnly: Bool = false, invalid: Bool = false) -> InlineCellEditModel {
         let model = InlineCellEditModel(
             document: document(),

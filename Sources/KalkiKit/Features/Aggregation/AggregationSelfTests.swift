@@ -147,6 +147,268 @@ enum AggregationSelfTests {
 
     static var cases: [SelfTestCase] {
         buildingCases + previewCases + rawModeCases + writeCases + viewCases + persistenceCases
+            + exportCases
+    }
+
+    // MARK: Export to language (GAPS §3)
+
+    /// The wiring between the builder and `CodeExport`. Everything asserted here is checked
+    /// against the live server: the exported array is sent back to `shop.orders` and has to
+    /// return the rows the tab is showing, which is the only way to prove "what you see is what
+    /// you export".
+    private static var exportCases: [SelfTestCase] {
+        [
+            SelfTestCase.mainActor(area: area, name: "export-carries-the-pipeline-that-actually-ran") {
+                let harness = try makeHarness()
+                defer { Task { await harness.tearDown() } }
+                let model = harness.model
+
+                model.installPreviewState(stages: stages(designPipeline), page: nil, phase: .idle)
+                model.run()
+                try await waitForRun(model)
+
+                let shown = try expectUnwrap(model.page, "result page").docs
+                try expect(!shown.isEmpty, "the tab is showing rows to export")
+
+                try expect(model.canExportCode, "export is offered: \(model.codeExportBlockedReason ?? "")")
+                let exported = try expectUnwrap(model.executablePipeline, "exported pipeline")
+
+                // AGG-4's page window is part of the export, or the snippet would read the whole
+                // collection where the tab reads one page.
+                let compiled = try expectUnwrap(model.pipeline.compiled, "compiled stages")
+                try expectEqual(
+                    exported.count,
+                    compiled.count + 1,
+                    "the trailing $limit the session appends is carried into the export"
+                )
+                try expectEqual(exported.last?.keys.first, "$limit", "the window is the last stage")
+                try expectEqual(
+                    exported.last.flatMap { $0.int64(atPath: "$limit") },
+                    Int64(model.pageSpec.limit),
+                    "the exported $limit is the page limit the tab used"
+                )
+
+                // The real proof: send the exported array back and compare against the screen.
+                let replay = try await harness.session.aggregate(
+                    db: DevServers.Seeded.shop,
+                    coll: DevServers.Seeded.ordersCollection,
+                    pipeline: exported,
+                    page: PageSpec(skip: 0, limit: 1_000)
+                )
+                try expectEqual(
+                    replay.docs.count,
+                    shown.count,
+                    "the exported pipeline returns exactly the page the tab is showing"
+                )
+                try expectEqual(
+                    replay.docs.first.flatMap { $0.string(atPath: "_id") },
+                    shown.first.flatMap { $0.string(atPath: "_id") },
+                    "…starting at the same group"
+                )
+
+                // And the generated code says the same thing in every language.
+                let offer = model.codeExportOffer
+                let source = try expectUnwrap(offer.source, "offered source")
+                try expectEqual(offer.kind, .pipeline, "the offer is a pipeline export")
+                try expectEqual(offer.namespace, "shop.orders", "the offer names the source")
+                for language in CodeLanguage.allCases {
+                    let code = CodeExporter.code(
+                        CodeExportRequest(
+                            source: source,
+                            language: language,
+                            connectionURI: harness.profile.uriString
+                        )
+                    )
+                    try expect(
+                        code.contains("$group"),
+                        "\(language.title) carries the pipeline body"
+                    )
+                    try expect(
+                        code.contains("$limit"),
+                        "\(language.title) carries the page window"
+                    )
+                    try expect(
+                        code.contains("orders"),
+                        "\(language.title) names the collection"
+                    )
+                }
+            },
+
+            SelfTestCase.mainActor(area: area, name: "export-follows-the-page-the-user-is-on") {
+                let harness = try makeHarness(collection: "inventory")
+                defer { Task { await harness.tearDown() } }
+                let model = harness.model
+
+                model.installPreviewState(
+                    stages: stages(["{ $sort: { _id: 1 } }"]),
+                    page: nil,
+                    phase: .idle
+                )
+                model.run()
+                try await waitForRun(model)
+                let firstPage = try expectUnwrap(model.page, "first page").docs
+                try expect(firstPage.count > 1, "the seeded inventory has more than one row")
+
+                try expect(model.canGoNextPage, "there is a second page to walk to")
+                model.nextPage()
+                try await waitForRun(model)
+
+                let exported = try expectUnwrap(model.executablePipeline, "exported pipeline")
+                try expectEqual(
+                    exported.dropLast().last?.keys.first,
+                    "$skip",
+                    "paging forward puts a $skip in the export: \(exported)"
+                )
+                try expectEqual(
+                    exported.dropLast().last.flatMap { $0.int64(atPath: "$skip") },
+                    Int64(model.pageSpec.skip),
+                    "the exported $skip is the page the user is on"
+                )
+
+                let replay = try await harness.session.aggregate(
+                    db: DevServers.Seeded.shop,
+                    coll: "inventory",
+                    pipeline: exported,
+                    page: PageSpec(skip: 0, limit: 1_000)
+                )
+                let shown = try expectUnwrap(model.page, "second page").docs
+                try expectEqual(
+                    replay.docs.count,
+                    shown.count,
+                    "the export replays page two, not page one"
+                )
+                try expect(
+                    replay.docs.first?["_id"].map { BSONBridge.rawDisplay($0) }
+                        != firstPage.first?["_id"].map { BSONBridge.rawDisplay($0) },
+                    "…and page two really is a different first row"
+                )
+            },
+
+            SelfTestCase.mainActor(area: area, name: "export-is-refused-while-the-pipeline-is-invalid") {
+                let harness = try makeHarness()
+                defer { Task { await harness.tearDown() } }
+                let model = harness.model
+
+                // Nothing to export yet.
+                model.installPreviewState(stages: [], page: nil, phase: .idle)
+                try expect(!model.canExportCode, "an empty pipeline offers nothing to export")
+                let empty = try expectUnwrap(model.codeExportBlockedReason, "empty-pipeline reason")
+                try expect(empty.contains("stage"), "the tooltip says what to do, got: \(empty)")
+                try expect(model.codeExportOffer.source == nil, "no source is offered")
+
+                // A stage that does not parse.
+                model.installPreviewState(
+                    stages: stages([
+                        "{ $match: { status: \"pending\" } }",
+                        "{ $group: { _id: \"$customer.email\", total: { $sum: } } }",
+                    ]),
+                    page: nil,
+                    phase: .idle
+                )
+                try expect(!model.canExportCode, "a broken stage blocks the export")
+                let broken = try expectUnwrap(model.codeExportBlockedReason, "parse-error reason")
+                try expect(broken.contains("Stage 2"), "the tooltip names the stage, got: \(broken)")
+                try expect(broken.contains("$group"), "…and its operator, got: \(broken)")
+
+                // The action must be inert rather than throwing: a stale ⌘⇧E cannot raise a sheet.
+                CodeExportPresenter.shared.dismiss()
+                model.exportToLanguage()
+                try expect(
+                    !CodeExportPresenter.shared.isPresenting,
+                    "a blocked export raises no sheet"
+                )
+
+                // A misplaced write stage is refused for the server's reason, not Kalki's.
+                model.installPreviewState(
+                    stages: stages([
+                        "{ $match: { status: \"pending\" } }",
+                        "{ $out: \"scratch\" }",
+                        "{ $sort: { _id: 1 } }",
+                    ]),
+                    page: nil,
+                    phase: .idle
+                )
+                let misplaced = try expectUnwrap(model.codeExportBlockedReason, "misplaced-write reason")
+                try expect(
+                    misplaced.contains("$out"),
+                    "the tooltip names the write stage, got: \(misplaced)"
+                )
+
+                // Fixing the pipeline re-enables it, with no restart and no stale reason.
+                model.installPreviewState(stages: stages(designPipeline), page: nil, phase: .idle)
+                try expect(model.canExportCode, "a valid pipeline is exportable again")
+                try expect(model.codeExportBlockedReason == nil, "and the tooltip clears")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "export-reaches-the-palette-for-the-active-tab") {
+                let harness = try makeHarness()
+                defer { Task { await harness.tearDown() } }
+                let model = harness.model
+
+                let workspace = WorkspaceSelfTests.makeHarness(profiles: [harness.profile])
+                defer { Task { await workspace.tearDown() } }
+                CodeExportTargets.reset()
+                PaletteDefaultCommands.install()
+
+                // A real tab, so the palette's `activeTabID` is the one the model publishes under.
+                AggregationModule.install()
+                workspace.model.openTab(
+                    kind: .aggregation,
+                    target: TabTarget(
+                        connectionID: harness.profile.id,
+                        database: DevServers.Seeded.shop,
+                        collection: DevServers.Seeded.ordersCollection
+                    )
+                )
+                let tab = try expectUnwrap(workspace.model.activeTabID, "the aggregation tab is active")
+                CodeExportTargets.register(tab: tab) { [weak model] in model?.codeExportOffer }
+
+                let context = PaletteContext.from(
+                    workspace: workspace.model,
+                    profiles: workspace.profiles,
+                    hub: workspace.hub,
+                    toasts: workspace.toasts
+                )
+
+                // Blocked pipeline: the palette shows no row at all (it has no disabled state).
+                model.installPreviewState(stages: [], page: nil, phase: .idle)
+                try expect(
+                    !PaletteCommandRegistry.available(in: context).contains { $0.id == "codeexport.pipeline" },
+                    "an empty pipeline offers no palette row"
+                )
+
+                // Valid pipeline: the row appears, titled with the live namespace.
+                model.installPreviewState(stages: stages(designPipeline), page: nil, phase: .idle)
+                let available = PaletteCommandRegistry.available(in: context)
+                let command = try expectUnwrap(
+                    available.first { $0.id == "codeexport.pipeline" },
+                    "the pipeline export row: got \(available.map(\.id))"
+                )
+                try expect(
+                    command.title(context).contains("shop.orders"),
+                    "the row names the namespace, got “\(command.title(context))”"
+                )
+                try expect(
+                    !available.contains { $0.id == "codeexport.find" },
+                    "an aggregation tab does not offer the *find* export"
+                )
+
+                // Selecting it raises the real sheet, then closes it again.
+                CodeExportPresenter.shared.dismiss()
+                command.run(context)
+                CodeExportPresenter.shared.dismiss()
+                try expect(
+                    !CodeExportPresenter.shared.isPresenting,
+                    "the sheet closes cleanly after the palette raised it"
+                )
+
+                CodeExportTargets.forget(tab: tab)
+                try expect(
+                    !PaletteCommandRegistry.available(in: context).contains { $0.id == "codeexport.pipeline" },
+                    "a closed tab stops offering its export"
+                )
+            },
+        ]
     }
 
     // MARK: Building and running (AGG-1, AGG-4)

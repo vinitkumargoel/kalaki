@@ -23,6 +23,12 @@ public actor MongoSession {
     /// Keychain secret injected into the URI at connect time. Never logged.
     private let secret: String?
 
+    /// SSH password or key passphrase (CONN-4). Supplied by the caller, or read from the Keychain
+    /// on first use so an existing call site that only knows about the MongoDB password still
+    /// gets a working tunnel. Never logged, never put in an ssh argument.
+    private var sshSecret: String?
+    private var hasResolvedSSHSecret: Bool
+
     private let logger: Logger
 
     // MARK: - Connection state
@@ -32,6 +38,20 @@ public actor MongoSession {
     private var observers: [UUID: AsyncStream<SessionState>.Continuation] = [:]
     private var reconnectTask: Task<Void, Never>?
     private var cachedServerInfo: ServerInfo?
+
+    // MARK: - SSH tunnel state (CONN-4)
+
+    /// The live tunnel, when the profile asks for one. Owned by the session rather than by
+    /// ``SessionHub`` because ``runReconnectLoop()`` has to be able to re-open it: a hub-owned
+    /// tunnel could be torn down but never rebuilt from inside the retry.
+    private var tunnel: SSHTunnelHandle?
+    private var tunnelWatcher: Task<Void, Never>?
+    /// The loopback-rebound connection string the driver actually dials. `nil` when there is no
+    /// tunnel, in which case ``MongoTarget/uri`` is used unchanged.
+    private var tunnelledURI: String?
+    private var tunnelNotes: [String] = []
+    /// Injected by tests and self-tests; production uses ``ProcessTunnel/shared``.
+    private var tunnelProvider: SSHTunnelProviding = ProcessTunnel.shared
 
     /// Cap for the reconnect backoff (CONN-7). 0.5 s, 1 s, 2 s, 4 s, 8 s, then 15 s.
     private static let maximumBackoffSeconds: Double = 15
@@ -55,16 +75,24 @@ public actor MongoSession {
 
     // MARK: - Init
 
-    public init(target: MongoTarget, secret: String? = nil) {
+    public init(target: MongoTarget, secret: String? = nil, sshSecret: String? = nil) {
         self.target = target
         self.secret = secret
+        self.sshSecret = sshSecret
+        self.hasResolvedSSHSecret = sshSecret != nil
         self.logger = Logger(label: "com.kalkidb.session")
     }
 
     /// Contract form: takes any type that can describe itself as a ``MongoTarget`` — which
     /// `ConnectionProfile` (T02) does by implementing ``MongoConnectionDescribing``.
-    public init(profile: some MongoConnectionDescribing, secret: String?) {
-        self.init(target: profile.mongoTarget, secret: secret)
+    public init(profile: some MongoConnectionDescribing, secret: String?, sshSecret: String? = nil) {
+        self.init(target: profile.mongoTarget, secret: secret, sshSecret: sshSecret)
+    }
+
+    /// Swaps the tunnel implementation. Only tests and self-tests call this — production always
+    /// uses ``ProcessTunnel``, and a future `NIOSSHTunnel` would be installed here.
+    func useTunnelProvider(_ provider: SSHTunnelProviding) {
+        tunnelProvider = provider
     }
 
     // MARK: - State (CONN-7)
@@ -111,7 +139,9 @@ public actor MongoSession {
         setState(.connecting)
 
         do {
-            let settings = try MongoURIRewriter.settings(for: target, secret: secret)
+            // The tunnel comes first: everything after this line dials 127.0.0.1, and a tunnel
+            // failure must be reported as a tunnel failure rather than as an unreachable server.
+            let settings = try await settingsForConnect()
 
             if case .failed(let error) = await MongoReachabilityProbe.probe(
                 settings: settings,
@@ -145,11 +175,159 @@ public actor MongoSession {
 
     /// Closes the pool and stops any reconnect attempt. Safe to call repeatedly.
     public func disconnect() async {
+        // Live tails hold their own non-pooled connections, which `cluster.disconnect()` below
+        // does not reach. Stopping them first is what keeps a closed connection from leaving a
+        // server-side change-stream cursor and a running Task behind.
+        cancelAllChangeStreams()
         reconnectTask?.cancel()
         reconnectTask = nil
         await teardownCluster()
+        await teardownTunnel()
         cachedServerInfo = nil
         setState(.disconnected)
+    }
+
+    // MARK: - SSH tunnel (CONN-4)
+
+    /// Sentences the connection surface shows about this session — currently only the replica-set
+    /// pinning warning a tunnel forces. Empty for a direct connection.
+    public var notes: [String] { tunnelNotes }
+
+    /// True once a tunnel is open and serving.
+    public var isTunnelled: Bool { tunnel != nil }
+
+    /// `kalki@bastion:22`, for the status surface. `nil` when this session is direct.
+    public nonisolated var tunnelSummary: String? { target.ssh?.summary }
+
+    /// Builds the settings to connect with, opening the tunnel first when the profile has one.
+    ///
+    /// The rewritten URI is kept in ``tunnelledURI`` so a reconnect re-uses the same shape, and
+    /// so ``MongoTarget/uri`` stays the record of what the user actually configured.
+    private func settingsForConnect() async throws -> ConnectionSettings {
+        guard let options = target.ssh else {
+            tunnelledURI = nil
+            tunnelNotes = []
+            return try MongoURIRewriter.settings(for: target, secret: secret)
+        }
+
+        let plan = try MongoURIRewriter.tunnelPlan(for: target.uri)
+        let handle = try await openTunnel(options: options, plan: plan)
+        let rewritten = try MongoURIRewriter.rebindingHosts(
+            target.uri,
+            to: handle.localEndpoints,
+            pinToOneNode: plan.pinsToOneNode
+        )
+        tunnelledURI = rewritten
+        tunnelNotes = plan.notes
+        return try MongoURIRewriter.settings(for: target, secret: secret, overrideURI: rewritten)
+    }
+
+    /// Opens the tunnel and starts watching it for an unexpected death.
+    private func openTunnel(
+        options: SSHTunnelOptions,
+        plan: MongoURIRewriter.TunnelPlan
+    ) async throws -> SSHTunnelHandle {
+        await teardownTunnel()
+
+        let config = SSHTunnelConfig(
+            host: options.host,
+            port: options.port,
+            user: options.user,
+            authentication: try authentication(for: options),
+            remotes: plan.remotes,
+            connectTimeoutSeconds: max(5, target.connectTimeoutMS / 1000),
+            readinessTimeoutSeconds: max(15, Double(target.connectTimeoutMS) / 1000 * 3)
+        )
+        logger.info("Opening SSH tunnel \(config.redactedDescription)")
+
+        let handle: SSHTunnelHandle
+        do {
+            handle = try await tunnelProvider.open(config)
+        } catch let failure as SSHTunnelFailure {
+            throw failure.kalkiError
+        }
+        tunnel = handle
+
+        tunnelWatcher = Task { [weak self] in
+            for await event in handle.events {
+                guard case .died(let error) = event else { continue }
+                await self?.noteTunnelLost(error)
+            }
+        }
+        return handle
+    }
+
+    /// Chooses the ssh authentication method, pulling the secret from the Keychain when the
+    /// caller did not pass one.
+    ///
+    /// A password profile with no password is **not** silently downgraded to agent auth: that is
+    /// exactly the class of bug this whole lane exists to remove, so it fails with copy that says
+    /// what to do.
+    private func authentication(for options: SSHTunnelOptions) throws -> SSHTunnelConfig.Authentication {
+        let secretForSSH = resolvedSSHSecret()
+        switch options.authKind {
+        case .password:
+            guard let secretForSSH, !secretForSSH.isEmpty else {
+                throw KalkiError.auth(
+                    "SSH tunnel: this connection uses a password for \(options.summary), but no "
+                        + "password is stored in the Keychain. Open the connection and enter it again."
+                )
+            }
+            return .password(secretForSSH)
+        case .privateKey:
+            guard let path = options.privateKeyPath, !path.isEmpty else {
+                // No identity file named: let ssh-agent and ~/.ssh/config decide, which is what a
+                // user with a hardware key or a ProxyJump host expects.
+                return .agent
+            }
+            return .privateKey(path: (path as NSString).expandingTildeInPath, passphrase: secretForSSH)
+        }
+    }
+
+    /// The SSH secret, read from the Keychain once if the caller did not supply it.
+    ///
+    /// Reading here rather than at every call site keeps the tunnel working for the existing
+    /// `MongoSession(profile:secret:)` entry point, which predates SSH support.
+    private func resolvedSSHSecret() -> String? {
+        if hasResolvedSSHSecret { return sshSecret }
+        hasResolvedSSHSecret = true
+        let field: KeychainVault.Field = target.ssh?.authKind == .password ? .sshPassword : .keyPassphrase
+        sshSecret = KeychainVault.secret(for: KeychainVault.key(profileID: target.id, field: field))
+        return sshSecret
+    }
+
+    private func teardownTunnel() async {
+        tunnelWatcher?.cancel()
+        tunnelWatcher = nil
+        if let tunnel {
+            await tunnel.close()
+        }
+        tunnel = nil
+        tunnelledURI = nil
+    }
+
+    /// The tunnel died under a live connection (CONN-7).
+    ///
+    /// The user must be told it was the *tunnel*, not the database: those two have completely
+    /// different fixes, and "connection lost" against a healthy server sends people hunting for a
+    /// problem that is not there.
+    private func noteTunnelLost(_ error: KalkiError) async {
+        guard tunnel != nil else { return }
+        tunnel = nil
+        tunnelledURI = nil
+        await teardownCluster()
+
+        guard target.maximumReconnectAttempts > 0, reconnectTask == nil else {
+            setState(.error(error))
+            return
+        }
+        // Publish the cause before the retry state so an observer that only keeps the latest
+        // value still had a chance to record why the session dropped.
+        setState(.error(error))
+        setState(.reconnecting(attempt: 1))
+        reconnectTask = Task { [weak self] in
+            await self?.runReconnectLoop()
+        }
     }
 
     private func teardownCluster() async {
@@ -178,6 +356,7 @@ public actor MongoSession {
 
     private func runReconnectLoop() async {
         var attempt = 1
+        var lastFailure: KalkiError?
         while attempt <= target.maximumReconnectAttempts, !Task.isCancelled {
             setState(.reconnecting(attempt: attempt))
             let backoff = min(Self.maximumBackoffSeconds, 0.5 * pow(2, Double(attempt - 1)))
@@ -186,7 +365,13 @@ public actor MongoSession {
 
             await teardownCluster()
             do {
-                let settings = try MongoURIRewriter.settings(for: target, secret: secret)
+                // A tunnelled session cannot reconnect through a dead tunnel, so the tunnel is
+                // rebuilt first — `settingsForConnect()` re-opens it and re-derives the loopback
+                // ports, which will not be the same ones as last time.
+                if target.ssh != nil, tunnel == nil {
+                    logger.info("Reconnect attempt \(attempt): re-opening the SSH tunnel first")
+                }
+                let settings = try await settingsForConnect()
                 let cluster = try Self.makeCluster(settings: settings, logger: logger)
                 self.cluster = cluster
                 cachedServerInfo = try await Self.loadServerInfo(
@@ -197,13 +382,24 @@ public actor MongoSession {
                 setState(.connected)
                 return
             } catch {
+                lastFailure = MongoErrorClassifier.classify(error)
                 attempt += 1
             }
         }
         await teardownCluster()
+        await teardownTunnel()
         reconnectTask = nil
         if !Task.isCancelled {
-            setState(.error(.network("Reconnection gave up after \(target.maximumReconnectAttempts) attempts.")))
+            // Carry the last cause forward: for a tunnelled profile that is the difference between
+            // "the bastion refused the key" and a bare "reconnection gave up".
+            let cause = lastFailure?.errorDescription.map { " Last failure: \($0)" } ?? ""
+            setState(
+                .error(
+                    .network(
+                        "Reconnection gave up after \(target.maximumReconnectAttempts) attempts.\(cause)"
+                    )
+                )
+            )
         }
     }
 
@@ -1317,6 +1513,16 @@ public actor MongoSession {
         )
     }
 
+    /// The whole `serverStatus` reply.
+    ///
+    /// ``serverStatus()`` returns the typed MON-2 sample, which deliberately carries only the
+    /// fields the sparklines draw. The change-stream leak check needs
+    /// `metrics.cursor.open.total`, so it reads the raw document rather than widening the
+    /// published snapshot with a field no view uses.
+    func rawServerStatus() async throws -> BSONDocument {
+        try await run(["serverStatus": 1], database: "admin")
+    }
+
     /// Operations currently running on the server (MON-3).
     public func currentOps() async throws -> [CurrentOperation] {
         let command: BSONDocument = [
@@ -1349,6 +1555,374 @@ public actor MongoSession {
         try await run(["killOp": 1, "op": opid], database: "admin", writable: true)
     }
 
+    // MARK: - Change streams (live tail)
+
+    /// One running change stream, so the session can stop it and so the cursor it holds server-side
+    /// is visible to anything that has to prove nothing was leaked.
+    private struct LiveChangeStream {
+        var task: Task<Void, Never>
+        var cursorID: Int64?
+    }
+
+    private var changeStreams: [UUID: LiveChangeStream] = [:]
+
+    /// Cursor ids of every change stream this session currently holds open on the server.
+    ///
+    /// Exists for the leak check: a cancelled tail that leaves an entry here — or an entry the
+    /// server still knows about — is the bug, not a detail.
+    public var openChangeStreamCursorIDs: [Int64] {
+        changeStreams.values.compactMap(\.cursorID)
+    }
+
+    public var liveChangeStreamCount: Int { changeStreams.count }
+
+    /// Watches a collection (or the whole database, with `coll: nil`) and delivers every change.
+    ///
+    /// The returned stream ends when the consumer stops iterating, when the watched namespace is
+    /// invalidated (dropped or renamed — the final event delivered is the `invalidate`), or with a
+    /// classified error the stream could not be resumed from.
+    ///
+    /// # Resuming
+    ///
+    /// Every event carries its ``ResumeToken`` and the pump remembers the last one. A resumable
+    /// failure — a dropped socket, an election, a reaped cursor — re-opens the cursor from that
+    /// token, so the consumer sees a pause and then the changes that happened during it, not a
+    /// hole. ``ChangeStreamResumability`` decides what "resumable" means;
+    /// `ChangeStreamHistoryLost` (286) deliberately is not, and surfaces as its own sentence
+    /// saying the gap is unrecoverable rather than as a generic server error.
+    ///
+    /// Persisting a token across app launches is supported too: hold the last event's
+    /// `resumeToken` and open the next watch with `options.resuming(after:)`.
+    ///
+    /// # Cost
+    ///
+    /// The tail runs on its own connection, taken with `[.new, .notPooled]`, because each
+    /// `getMore` blocks server-side for `maxAwaitTimeMS`; on a pooled connection a single live
+    /// tail would stall every other query the app makes. The connection and its cursor are closed
+    /// on every exit path including cancellation.
+    ///
+    /// Read-only profiles may watch — it is a read. A pipeline containing `$out`/`$merge` is
+    /// refused by the same CONN-8 guard the other read entry points use.
+    public func watch(
+        db: String,
+        coll: String?,
+        pipeline: [BSONDocument] = [],
+        options: ChangeStreamWatchOptions = ChangeStreamWatchOptions()
+    ) async throws -> AsyncThrowingStream<ChangeEvent, Error> {
+        try requireWritableIfPipelineWrites(pipeline)
+        try await requireChangeStreamCapableTopology()
+
+        let pool = try await requirePool()
+        let handle = UUID()
+        let (stream, continuation) = AsyncThrowingStream<ChangeEvent, Error>.makeStream(
+            of: ChangeEvent.self,
+            bufferingPolicy: .bufferingNewest(options.bufferedEventLimit)
+        )
+
+        // Bound here rather than inside the task: the pump must not hold this session alive, and
+        // a weak reference re-read inside a `@Sendable` closure is a Swift 6 error.
+        let noteCursor: @Sendable (Int64?) async -> Void = { [weak self] cursorID in
+            await self?.noteChangeStreamCursor(handle, cursorID)
+        }
+        let socketTimeoutMS = target.socketTimeoutMS
+        let connectTimeoutMS = target.connectTimeoutMS
+
+        // Deliberately detached: the pump spends its life parked in a blocking `getMore`, and a
+        // child task of whoever called `watch` would tie the tail's lifetime to a caller that has
+        // long since returned.
+        let task = Task.detached(priority: .utility) { [weak self] in
+            await MongoSession.pumpChangeStream(
+                pool: pool,
+                database: db,
+                collection: coll,
+                pipeline: pipeline,
+                options: options,
+                socketTimeoutMS: socketTimeoutMS,
+                connectTimeoutMS: connectTimeoutMS,
+                noteCursor: noteCursor,
+                continuation: continuation
+            )
+            await self?.forgetChangeStream(handle)
+        }
+
+        // Recorded before the first suspension point after the task is created, so the pump's own
+        // `noteCursor` hop can never find the entry missing.
+        changeStreams[handle] = LiveChangeStream(task: task, cursorID: nil)
+
+        continuation.onTermination = { [weak self] _ in
+            task.cancel()
+            Task { await self?.forgetChangeStream(handle) }
+        }
+        return stream
+    }
+
+    /// Stops every live tail. Called by ``disconnect()`` so closing a connection cannot leave a
+    /// pump running against a pool that is about to go away.
+    ///
+    /// Cancels without awaiting on purpose: the pump's cleanup hops back onto this actor to clear
+    /// its cursor id, so waiting for it here would deadlock. The kill-cursor itself runs in a
+    /// detached task that cancellation does not reach, exactly as ``killCursor(_:collection:database:pool:)``
+    /// does for ordinary queries.
+    public func cancelAllChangeStreams() {
+        for stream in changeStreams.values { stream.task.cancel() }
+        changeStreams.removeAll()
+    }
+
+    private func noteChangeStreamCursor(_ handle: UUID, _ cursorID: Int64?) {
+        changeStreams[handle]?.cursorID = cursorID
+    }
+
+    private func forgetChangeStream(_ handle: UUID) {
+        changeStreams[handle] = nil
+    }
+
+    /// Refuses a watch against a standalone before it reaches the server.
+    ///
+    /// The raw server error is `40573 … only supported on replica sets`, which is accurate and
+    /// tells a user nothing about what to do. Kalki already knows the topology from the connect
+    /// handshake, so the refusal is immediate and says what is wrong with the *connection*.
+    private func requireChangeStreamCapableTopology() async throws {
+        let info: ServerInfo
+        if let cachedServerInfo { info = cachedServerInfo } else { info = try await serverInfo() }
+        guard info.topology != .standalone else {
+            throw ChangeStreamFault.requiresReplicaSet.kalkiError
+        }
+    }
+
+    /// Opens the cursor, tails it, resumes it, and closes it. Runs off the actor.
+    ///
+    /// Off-actor is not an optimisation: a `getMore` on a change stream blocks for up to
+    /// `maxAwaitTimeMS`, and running that on the actor would make every other call on this session
+    /// queue behind the tail.
+    static func pumpChangeStream(
+        pool: MongoConnectionPool,
+        database: String,
+        collection: String?,
+        pipeline: [BSONDocument],
+        options: ChangeStreamWatchOptions,
+        socketTimeoutMS: Int,
+        connectTimeoutMS: Int,
+        noteCursor: @escaping @Sendable (Int64?) async -> Void,
+        continuation: AsyncThrowingStream<ChangeEvent, Error>.Continuation
+    ) async {
+        var current = options
+        var attempt = 0
+        // A blocking `getMore` must be allowed to outlast the await window it asked for, or every
+        // idle second of a quiet collection would look like a timeout.
+        let getMoreTimeoutMS = max(socketTimeoutMS, options.maxAwaitTimeMS + 10_000)
+
+        while !Task.isCancelled {
+            var connection: MongoConnection?
+            var cursorID: Int64 = 0
+            var cursorCollection = collection ?? ChangeStreamCommands.databaseWideCollection
+
+            do {
+                // `.writable` selects the primary: a change stream against a secondary would work
+                // but would report changes at that member's lag, which is not what "live" means.
+                let opened = try await withDeadline(milliseconds: connectTimeoutMS) {
+                    try await pool.next(for: [.writable, .new, .notPooled])
+                }
+                connection = opened
+
+                let reply = try await execute(
+                    ChangeStreamCommands.open(
+                        collection: collection,
+                        pipeline: pipeline,
+                        options: current
+                    ),
+                    database: database,
+                    on: opened,
+                    timeoutMS: socketTimeoutMS
+                )
+                guard var batch = ChangeStreamCommands.batch(from: reply) else {
+                    throw KalkiError.server(
+                        code: nil,
+                        message: "The server did not return a cursor for the change stream."
+                    )
+                }
+                cursorID = batch.cursorID
+                if let namespace = batch.collection, !namespace.isEmpty { cursorCollection = namespace }
+                // A stream that dies before its first event has no token. The server's clock at
+                // the moment the cursor opened is the resume position that keeps the gap covered;
+                // without it the retry would restart at "now" and silently swallow whatever
+                // happened while the connection was down.
+                if case .now = current.start, let operationTime = batch.operationTime {
+                    current.start = .atOperationTime(
+                        seconds: operationTime.seconds,
+                        increment: operationTime.increment
+                    )
+                }
+                await noteCursor(cursorID == 0 ? nil : cursorID)
+
+                var invalidated = false
+                tail: while true {
+                    for document in batch.events {
+                        guard let event = ChangeEvent(document: document) else { continue }
+                        current = current.resuming(after: event.resumeToken)
+                        continuation.yield(event)
+                        if event.operation.endsTheStream { invalidated = true }
+                    }
+                    // Even an empty batch moves the cursor forward. Taking the server's
+                    // post-batch token is what stops an idle tail from ageing out of the oplog.
+                    if let token = batch.postBatchResumeToken, !invalidated {
+                        current = current.resuming(after: token)
+                    }
+                    if invalidated { break tail }
+                    if Task.isCancelled { throw KalkiError.cancelled }
+                    guard cursorID != 0 else {
+                        // The server closed the cursor without invalidating the namespace —
+                        // a reaped or killed cursor. Resumable: that is what the token is for.
+                        throw KalkiError.network("The server closed the change stream cursor.")
+                    }
+
+                    let next = try await execute(
+                        ChangeStreamCommands.getMore(
+                            cursorID: cursorID,
+                            collection: cursorCollection,
+                            options: current
+                        ),
+                        database: database,
+                        on: opened,
+                        timeoutMS: getMoreTimeoutMS
+                    )
+                    guard let following = ChangeStreamCommands.batch(from: next) else {
+                        throw KalkiError.server(
+                            code: nil,
+                            message: "The server sent a change-stream reply with no cursor."
+                        )
+                    }
+                    batch = following
+                    cursorID = following.cursorID
+                    await noteCursor(cursorID == 0 ? nil : cursorID)
+                    // A completed `getMore` is the only proof the tail is genuinely healthy
+                    // again, so that — not merely re-opening the cursor — is what refunds the
+                    // resume budget. Resetting on a successful open instead would let a stream
+                    // that opens and then fails every time retry for ever.
+                    attempt = 0
+                }
+
+                // The namespace went away. The `invalidate` event has already been delivered, so
+                // the consumer knows why the tail stopped; ending cleanly is correct here.
+                await closeChangeStream(
+                    cursorID: cursorID,
+                    collection: cursorCollection,
+                    database: database,
+                    connection: connection
+                )
+                await noteCursor(nil)
+                continuation.finish()
+                return
+            } catch {
+                let kalki = MongoErrorClassifier.classify(error)
+                await closeChangeStream(
+                    cursorID: cursorID,
+                    collection: cursorCollection,
+                    database: database,
+                    connection: connection
+                )
+                await noteCursor(nil)
+
+                if kalki == .cancelled || Task.isCancelled {
+                    continuation.finish()
+                    return
+                }
+                guard ChangeStreamResumability.isResumable(kalki), attempt < current.maximumResumeAttempts else {
+                    continuation.finish(throwing: kalki)
+                    return
+                }
+                attempt += 1
+                let backoff = min(maximumBackoffSeconds, 0.25 * pow(2, Double(attempt - 1)))
+                try? await Task.sleep(nanoseconds: UInt64(backoff * 1_000_000_000))
+            }
+        }
+
+        await noteCursor(nil)
+        continuation.finish()
+    }
+
+    /// Kills the cursor and closes the tail's private connection, best effort.
+    ///
+    /// Runs in a detached task for the same reason ``killCursor(_:collection:database:pool:)``
+    /// does: the moment the cursor most needs killing is the moment the surrounding task was
+    /// cancelled, and a cancelled task cannot issue a command. Without this a stopped live tail
+    /// leaves a cursor sitting on the server until its ten-minute timeout — measurable in
+    /// `serverStatus().metrics.cursor.open.total`, and asserted by the self-test.
+    static func closeChangeStream(
+        cursorID: Int64,
+        collection: String,
+        database: String,
+        connection: MongoConnection?
+    ) async {
+        guard let connection else { return }
+        let kill = ChangeStreamCommands.killCursors(cursorID: cursorID, collection: collection)
+        await Task.detached {
+            if cursorID != 0, !collection.isEmpty {
+                _ = try? await execute(kill, database: database, on: connection, timeoutMS: 2_000)
+            }
+            await connection.close()
+        }.value
+    }
+
+    // MARK: - Profiler
+
+    /// The `profile` setting of one database (`{ profile: -1 }`), which changes nothing.
+    public func profilingStatus(db: String) async throws -> ProfilingStatus {
+        let reply = try await run(ProfilerCommands.readStatus, database: db)
+        return ProfilingStatus(database: db, reply: reply)
+    }
+
+    /// Sets the profiler level, and returns what it was.
+    ///
+    /// This is a **write to server configuration**, not a client setting: it persists after Kalki
+    /// quits and it costs the server on every subsequent operation. It therefore goes through
+    /// ``requireWritable()`` like any other mutation (CONN-8) — a read-only profile may look at
+    /// the profiler but may not switch it on.
+    ///
+    /// The returned status is the setting that was in force before the call, which is what makes
+    /// "turn it on, look, put it back" possible; discard it if you do not intend to restore.
+    ///
+    /// `slowMS` and `sampleRate` are optional and omitted from the command when `nil`, because
+    /// both are server-wide values that this command happens to set and re-sending the current
+    /// value would silently re-assert a setting the user never touched.
+    @discardableResult
+    public func setProfilingLevel(
+        db: String,
+        level: ProfilingStatus.Level,
+        slowMS: Int? = nil,
+        sampleRate: Double? = nil
+    ) async throws -> ProfilingStatus {
+        try requireWritable()
+        let reply = try await run(
+            ProfilerCommands.setLevel(level, slowMS: slowMS, sampleRate: sampleRate),
+            database: db,
+            writable: true
+        )
+        return ProfilingStatus(database: db, reply: reply)
+    }
+
+    /// Reads `system.profile`, newest first.
+    ///
+    /// An empty result is the normal answer for a database where profiling has never been
+    /// enabled: `system.profile` is created the first time the level is raised, so its absence is
+    /// information, not a failure. Everything else — an unreadable collection, a permission
+    /// problem — still throws.
+    public func profilerEntries(
+        db: String,
+        filter: BSONDocument? = nil,
+        limit: Int = 200
+    ) async throws -> [ProfilerEntry] {
+        do {
+            let reply = try await run(
+                ProfilerCommands.entries(database: db, filter: filter, limit: limit),
+                database: db
+            )
+            let documents = try await drain(reply, database: db, limit: limit, timeoutMS: nil)
+            return documents.compactMap(ProfilerEntry.init(document:))
+        } catch let error as KalkiError where ProfilerCommands.isMissingProfileCollection(error) {
+            return []
+        }
+    }
+
     // MARK: - Connection test (CONN-5)
 
     /// Phased connection probe used by the edit sheet.
@@ -1364,8 +1938,26 @@ public actor MongoSession {
         }
 
         var phase = TestPhase.resolving
+        // Test Connection has to go through the tunnel too. A test that quietly connects direct
+        // while the real connect tunnels (or the reverse) is the exact class of lie CONN-4 is
+        // being fixed for. A session that is already connected reuses its live tunnel; an idle
+        // one opens a throwaway and closes it again below.
+        var openedTemporaryTunnel = false
         do {
-            let settings = try MongoURIRewriter.settings(for: target, secret: secret)
+            let settings: ConnectionSettings
+            if target.ssh != nil, tunnel == nil {
+                settings = try await settingsForConnect()
+                openedTemporaryTunnel = true
+            } else if let tunnelledURI {
+                settings = try MongoURIRewriter.settings(
+                    for: target, secret: secret, overrideURI: tunnelledURI
+                )
+            } else {
+                settings = try MongoURIRewriter.settings(for: target, secret: secret)
+            }
+            defer {
+                if openedTemporaryTunnel { Task { await self.teardownTunnel() } }
+            }
 
             if Task.isCancelled { return TestResult(succeeded: false, phaseReached: phase, elapsedMS: elapsed(), error: .cancelled) }
 
@@ -1408,6 +2000,7 @@ public actor MongoSession {
                 serverInfo: info
             )
         } catch {
+            if openedTemporaryTunnel { await teardownTunnel() }
             return TestResult(
                 succeeded: false,
                 phaseReached: phase,

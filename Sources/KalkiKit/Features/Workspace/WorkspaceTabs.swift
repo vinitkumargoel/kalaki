@@ -41,6 +41,8 @@ enum TabKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case validation
     case explain
     case monitoring
+    case liveTail
+    case profiler
 
     var id: String { rawValue }
 
@@ -54,8 +56,9 @@ enum TabKind: String, Codable, CaseIterable, Identifiable, Sendable {
     var scope: Scope {
         switch self {
         case .monitoring: return .connection
-        case .overview: return .database
-        case .documents, .aggregation, .schema, .indexes, .validation, .explain: return .collection
+        case .overview, .profiler: return .database
+        case .documents, .aggregation, .schema, .indexes, .validation, .explain, .liveTail:
+            return .collection
         }
     }
 
@@ -70,6 +73,8 @@ enum TabKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .validation: return "Open Validation"
         case .explain: return "Open Explain"
         case .monitoring: return "New Tab: Monitoring"
+        case .liveTail: return "Open Live Tail"
+        case .profiler: return "Open Profiler"
         }
     }
 
@@ -84,6 +89,8 @@ enum TabKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .validation: return "Validation"
         case .explain: return "Explain"
         case .monitoring: return "Monitoring"
+        case .liveTail: return "Live Tail"
+        case .profiler: return "Profiler"
         }
     }
 
@@ -99,6 +106,8 @@ enum TabKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .validation: return "Validation rules"
         case .explain: return "Explain plan"
         case .monitoring: return "Server monitoring"
+        case .liveTail: return "Live tail"
+        case .profiler: return "Query profiler"
         }
     }
 
@@ -113,6 +122,8 @@ enum TabKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .validation: return "checkmark.shield"
         case .explain: return "scope"
         case .monitoring: return "waveform.path.ecg"
+        case .liveTail: return "dot.radiowaves.left.and.right"
+        case .profiler: return "gauge.with.dots.needle.33percent"
         }
     }
 

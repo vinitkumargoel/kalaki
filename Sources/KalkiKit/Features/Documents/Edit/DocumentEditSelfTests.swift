@@ -38,6 +38,12 @@ enum DocumentEditSelfTests {
         let toasts: ToastCenter
         let confirms: ConfirmCenter
         let flashes: DocumentFlashCenter
+        /// The tab's own settings, so a case can move the Safe Mode threshold without touching
+        /// the developer's preferences.
+        let settings: SettingsStore
+        /// The write audit this harness's mutations append to — a file under ``directory``, so a
+        /// self-test run never touches the real `~/Library/Application Support/Kalki` log.
+        let audit: WriteAuditLog
         let suiteName: String
         let directory: URL
 
@@ -51,6 +57,8 @@ enum DocumentEditSelfTests {
             toasts: ToastCenter,
             confirms: ConfirmCenter,
             flashes: DocumentFlashCenter,
+            settings: SettingsStore,
+            audit: WriteAuditLog,
             suiteName: String,
             directory: URL
         ) {
@@ -63,8 +71,15 @@ enum DocumentEditSelfTests {
             self.toasts = toasts
             self.confirms = confirms
             self.flashes = flashes
+            self.settings = settings
+            self.audit = audit
             self.suiteName = suiteName
             self.directory = directory
+        }
+
+        /// The audit lines this harness produced, newest first.
+        func auditEntries() async -> [WriteAuditEntry] {
+            await audit.entries()
         }
 
         var namespaceText: String { "\(database).\(collection)" }
@@ -111,6 +126,7 @@ enum DocumentEditSelfTests {
         func tearDown() async {
             model.stop()
             flashes.clearAll()
+            await audit.removeFiles()
             try? await control.dropCollection(db: database, coll: collection)
             await session.disconnect()
             await control.disconnect()
@@ -208,16 +224,30 @@ enum DocumentEditSelfTests {
         )
         model.draft.filterText = filter
 
+        let audit = WriteAuditLog(
+            directory: directory,
+            isEnabled: { settings.writeAuditLogEnabled }
+        )
+
         let harness = Harness(
             database: database,
             collection: collection,
             model: model,
-            mutations: DocumentMutations(model: model, toasts: toasts, confirms: confirms, flashes: flashes),
+            mutations: DocumentMutations(
+                model: model,
+                toasts: toasts,
+                confirms: confirms,
+                flashes: flashes,
+                settings: settings,
+                audit: audit
+            ),
             session: session,
             control: control,
             toasts: toasts,
             confirms: confirms,
             flashes: flashes,
+            settings: settings,
+            audit: audit,
             suiteName: suiteName,
             directory: directory
         )
@@ -351,8 +381,8 @@ enum DocumentEditSelfTests {
     // MARK: - Cases
 
     static var cases: [SelfTestCase] {
-        insertCases + editCases + conflictCases + inlineCases + deleteCases + bulkCases + readOnlyCases
-            + wiringCases + teardownCases
+        insertCases + editCases + conflictCases + inlineCases + deleteCases + bulkCases
+            + safeModeCases + readOnlyCases + wiringCases + teardownCases
     }
 
     // MARK: Insert / clone (CRUD-1, CRUD-4)
@@ -1010,7 +1040,11 @@ enum DocumentEditSelfTests {
 
                 let request = try expectUnwrap(log.last, "the confirmation")
                 try expectEqual(request.confirmLabel, "Update 3 Documents", "the exact count is in the button")
-                try expect(request.countText?.contains("3 document(s) match") == true, request.countText ?? "")
+                try expectEqual(
+                    request.countText,
+                    "Will update 3 of 5 documents (60%).",
+                    "the dialog's mono line is the live blast radius"
+                )
 
                 try expectEqual(
                     harness.lastToast(.success) ?? "",
@@ -1117,6 +1151,352 @@ enum DocumentEditSelfTests {
                     "the message spells out what an empty filter means, got: \(request.message)"
                 )
                 try expectEqual(try await harness.serverCount(), 5, "nothing was deleted")
+            },
+        ]
+    }
+
+    // MARK: Safe Mode (GAPS §4b — write impact, typed confirmation, write audit)
+
+    private static var safeModeCases: [SelfTestCase] {
+        [
+            SelfTestCase.mainActor(area: area, name: "safe-mode-update-preview-matches-what-really-changed") {
+                let harness = try await makeHarness(filter: "{ status: \"pending\" }")
+                defer { Task { await harness.tearDown() } }
+
+                let bulk = BulkUpdateModel(mutations: harness.mutations)
+                bulk.draft.text = "{ $set: { reviewed: true } }"
+
+                // The measurement the dialog will carry, taken against the live server.
+                let impact = await harness.mutations.writeImpact(
+                    operation: .update,
+                    filter: bulk.filter,
+                    filterText: bulk.filterText
+                )
+                let previewed = try expectUnwrap(impact.affectedCount, "the previewed count")
+                let total = try expectUnwrap(impact.totalCount, "the collection total")
+                try expectEqual(previewed, 3, "three orders are pending")
+                try expectEqual(total, 5, "the seed holds five orders")
+                try expectEqual(
+                    impact.impactLine,
+                    "Will update 3 of 5 documents (60%).",
+                    "the impact line"
+                )
+                try expect(
+                    !impact.requiresTypedConfirmation(policy: .shipped),
+                    "three of five is under the shipped threshold"
+                )
+
+                let log = ConfirmLog()
+                answer(harness.confirms, with: .confirm, log: log)
+                try expect(await bulk.run(confirms: harness.confirms), "the update ran — \(harness.toastText)")
+
+                let request = try expectUnwrap(log.last, "the confirmation")
+                try expect(
+                    request.countText?.contains("Will update 3 of 5 documents") == true,
+                    "the dialog states the blast radius, got: \(request.countText ?? "nil")"
+                )
+
+                // What the preview promised is what the server actually changed.
+                try expectEqual(try await harness.serverCount(["reviewed": true]), previewed, "modified == previewed")
+
+                let entries = await harness.auditEntries()
+                let entry = try expectUnwrap(entries.first, "an audit line for the update")
+                try expectEqual(entry.operation, .updateMany, "the audited operation")
+                try expectEqual(entry.outcome, .succeeded, "the audited outcome")
+                try expectEqual(entry.namespace, harness.namespaceText, "the audited namespace")
+                try expectEqual(entry.previewedCount, previewed, "the audited preview")
+                try expectEqual(entry.collectionTotal, total, "the audited collection total")
+                try expectEqual(entry.affectedCount, 3, "the audited affected count")
+                try expectEqual(entry.filter.text, "{ status: <str> }", "the audited filter shape")
+                try expectEqual(entry.update?.text, "{ $set: { reviewed: <bool> } }", "the audited update shape")
+                try expect(!entry.requiredTypedConfirmation, "no typed confirmation at this size")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safe-mode-delete-preview-matches-what-really-went") {
+                let harness = try await makeHarness(filter: "{ status: \"paid\" }")
+                defer { Task { await harness.tearDown() } }
+
+                let bulk = BulkDeleteModel(mutations: harness.mutations)
+                let before = try await harness.serverCount()
+
+                let log = ConfirmLog()
+                answer(harness.confirms, with: .confirm, log: log)
+                try expect(await bulk.run(confirms: harness.confirms), "the delete ran — \(harness.toastText)")
+
+                let impact = try expectUnwrap(bulk.impact, "the measurement the run took")
+                let previewed = try expectUnwrap(impact.affectedCount, "the previewed count")
+                try expectEqual(previewed, 2, "two paid orders")
+                try expectEqual(impact.totalCount, before, "the total is the collection as it was")
+                try expectEqual(
+                    impact.impactLine,
+                    "Will delete 2 of 5 documents (40%).",
+                    "the impact line"
+                )
+
+                let after = try await harness.serverCount()
+                try expectEqual(before - after, previewed, "exactly the previewed documents went")
+
+                let entries = await harness.auditEntries()
+                let entry = try expectUnwrap(entries.first, "an audit line for the delete")
+                try expectEqual(entry.operation, .deleteMany, "the audited operation")
+                try expectEqual(entry.previewedCount, previewed, "the audited preview")
+                try expectEqual(entry.affectedCount, previewed, "the audited affected count")
+                try expectEqual(entry.filter.text, "{ status: <str> }", "the audited filter shape")
+                try expect(entry.update == nil, "a delete has no update document")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safe-mode-empty-filter-always-demands-the-collection-name") {
+                // `{   }` is the bypass the gate exists to close: it parses to the empty document,
+                // so it matches every document while looking like a filter.
+                //
+                // A *blank* box is a different story and is checked first: the query bar refuses
+                // it outright (QRY-3), so it can never reach a bulk write at all. That is the
+                // stronger guarantee, and asserting it here stops anyone "fixing" the query bar by
+                // quietly coercing blank to `{ }`.
+                var blank = QueryDraft(defaultLimit: 50)
+                blank.filterText = "   "
+                try expect(!blank.isRunnable, "a whitespace-only filter box cannot be run at all")
+
+                let harness = try await makeHarness(filter: "{   }")
+                defer { Task { await harness.tearDown() } }
+
+                let bulk = BulkDeleteModel(mutations: harness.mutations)
+                try expect(bulk.matchesWholeCollection, "`{   }` is the empty filter")
+
+                let log = ConfirmLog()
+                answer(harness.confirms, with: .cancel, log: log)
+                try expect(!(await bulk.run(confirms: harness.confirms)), "Cancel stops it")
+
+                let impact = try expectUnwrap(bulk.impact, "the measurement")
+                try expectEqual(impact.affectedCount, 5, "all five match")
+                try expect(
+                    impact.requiresTypedConfirmation(policy: .shipped),
+                    "five documents are well under the threshold, but `{ }` is not"
+                )
+                try expect(
+                    impact.requiresTypedConfirmation(
+                        policy: SafeModePolicy(
+                            typedConfirmationThreshold: 1_000_000,
+                            requiresTypedConfirmationOnProduction: false
+                        )
+                    ),
+                    "no setting relaxes the empty-filter rule"
+                )
+
+                let request = try expectUnwrap(log.last, "the confirmation")
+                try expectEqual(request.typeToConfirm, harness.collection, "the gate is the collection name")
+                try expect(
+                    !request.confirmEnabled(typed: "", prodUnlocked: true),
+                    "an empty box keeps the button disabled"
+                )
+                try expect(
+                    !request.confirmEnabled(typed: "   ", prodUnlocked: true),
+                    "whitespace keeps the button disabled"
+                )
+                try expect(
+                    request.confirmEnabled(typed: harness.collection, prodUnlocked: true),
+                    "the exact name enables it"
+                )
+                try expectEqual(try await harness.serverCount(), 5, "nothing was deleted")
+
+                // A cancel is audited too — a write nearly performed is what an audit is for.
+                let entry = try expectUnwrap(await harness.auditEntries().first, "an audit line")
+                try expectEqual(entry.outcome, .cancelled, "the audited outcome")
+                try expect(entry.requiredTypedConfirmation, "the audit records that the gate was raised")
+                try expectEqual(entry.filter.text, "{ }", "the audited filter shape is the empty one")
+                try expect(entry.affectedCount == nil, "nothing was affected")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safe-mode-prod-connection-demands-the-name-for-one-document") {
+                let harness = try await makeHarness(environment: .prod, filter: "{ sku: \"MG-T17-0\" }")
+                defer { Task { await harness.tearDown() } }
+
+                let bulk = BulkDeleteModel(mutations: harness.mutations)
+                let log = ConfirmLog()
+                answer(harness.confirms, with: .confirm, log: log, typed: harness.collection)
+                try expect(await bulk.run(confirms: harness.confirms), "the delete ran — \(harness.toastText)")
+
+                let impact = try expectUnwrap(bulk.impact, "the measurement")
+                try expectEqual(impact.affectedCount, 1, "one document matches")
+                try expect(impact.isProduction, "the profile is PROD")
+                try expect(
+                    impact.requiresTypedConfirmation(policy: .shipped),
+                    "PROD demands the name whatever the count"
+                )
+                try expect(
+                    !impact.requiresTypedConfirmation(
+                        policy: SafeModePolicy(
+                            typedConfirmationThreshold: 1_000,
+                            requiresTypedConfirmationOnProduction: false
+                        )
+                    ),
+                    "…and the PROD rule is the setting that governs that"
+                )
+
+                let request = try expectUnwrap(log.last, "the confirmation")
+                try expectEqual(request.typeToConfirm, harness.collection, "the typed gate")
+                try expect(request.prodWeight, "the PROD strip and the 1.5 s beat are on")
+                try expectEqual(try await harness.serverCount(), 4, "one document went")
+
+                let entry = try expectUnwrap(await harness.auditEntries().first, "an audit line")
+                try expectEqual(entry.environment, .prod, "the audit records the environment")
+                try expect(entry.requiredTypedConfirmation, "the audit records the typed gate")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safe-mode-threshold-setting-moves-the-gate") {
+                let harness = try await makeHarness(filter: "{ status: \"pending\" }")
+                defer { Task { await harness.tearDown() } }
+
+                let impact = await harness.mutations.writeImpact(
+                    operation: .delete,
+                    filter: ["status": "pending"],
+                    filterText: "{ status: \"pending\" }"
+                )
+                try expectEqual(impact.affectedCount, 3, "three pending orders")
+
+                harness.settings.writeImpactThreshold = .thousand
+                try expect(
+                    !impact.requiresTypedConfirmation(policy: harness.mutations.safeModePolicy),
+                    "three documents are under 1 000"
+                )
+
+                harness.settings.writeImpactThreshold = .always
+                try expect(
+                    impact.requiresTypedConfirmation(policy: harness.mutations.safeModePolicy),
+                    "“Every bulk write” gates three documents too"
+                )
+                try expectEqual(
+                    impact.typeToConfirm(policy: harness.mutations.safeModePolicy),
+                    harness.collection,
+                    "and the string to type is the collection name"
+                )
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safe-mode-audit-never-records-a-document-value") {
+                let harness = try await makeHarness(seed: [], filter: "{ }")
+                defer { Task { await harness.tearDown() } }
+
+                // Every one of these strings is a value. None may reach the log.
+                let secrets = [
+                    "hunter2-the-password",
+                    "4111111111111111",
+                    "ann.ridley@example.com",
+                    "AKIAIOSFODNN7EXAMPLE",
+                ]
+                var secretDocument: BSONDocument = [:]
+                secretDocument["password"] = secrets[0]
+                secretDocument["card"] = secrets[1]
+                secretDocument["email"] = secrets[2]
+                secretDocument["awsKey"] = secrets[3]
+                secretDocument["nested"] = ["inner": secrets[0]] as BSONDocument
+
+                let insert = DocumentInsertModel(mutations: harness.mutations)
+                insert.draft.text = BSONBridge.extendedJSON(value: secretDocument, flavor: .shell, pretty: true)
+                try expect(insert.status.isValid, insert.status.message)
+                try expect(await insert.insert(), "the insert ran — \(harness.toastText)")
+
+                // …and a bulk update whose filter and update both quote a secret.
+                harness.model.draft.filterText = "{ password: \"\(secrets[0])\" }"
+                let bulk = BulkUpdateModel(
+                    mutations: harness.mutations,
+                    previewFilter: ["password": secrets[0]]
+                )
+                bulk.draft.text = "{ $set: { card: \"\(secrets[1])\" } }"
+                answer(harness.confirms, with: .confirm, typed: harness.collection)
+                try expect(await bulk.run(confirms: harness.confirms), "the update ran — \(harness.toastText)")
+
+                await harness.audit.flush()
+                let raw = try expectUnwrap(
+                    try? String(contentsOf: harness.audit.fileURL, encoding: .utf8),
+                    "the audit file at \(harness.audit.fileURL.path)"
+                )
+                try expect(!raw.isEmpty, "the audit file is empty")
+                for secret in secrets {
+                    try expect(
+                        !raw.contains(secret),
+                        "the audit file leaked the value “\(secret)”"
+                    )
+                }
+                try expect(!raw.contains(DevServers.standalone), "the audit file leaked the connection URI")
+
+                let entries = await harness.auditEntries()
+                try expect(entries.count >= 2, "both writes were audited, got \(entries.count)")
+                let update = try expectUnwrap(
+                    entries.first { $0.operation == .updateMany },
+                    "the audited bulk update"
+                )
+                try expectEqual(update.filter.text, "{ password: <str> }", "the filter keeps only its shape")
+                try expectEqual(update.update?.text, "{ $set: { card: <str> } }", "the update keeps only its shape")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safe-mode-audit-switch-really-stops-the-file") {
+                let harness = try await makeHarness(filter: "{ status: \"paid\" }")
+                defer { Task { await harness.tearDown() } }
+
+                harness.settings.writeAuditLogEnabled = false
+                try expect(!harness.audit.isRecording, "the log reports itself off")
+
+                let bulk = BulkDeleteModel(mutations: harness.mutations)
+                answer(harness.confirms, with: .confirm)
+                try expect(await bulk.run(confirms: harness.confirms), "the delete ran — \(harness.toastText)")
+                await harness.audit.flush()
+
+                try expect(
+                    !FileManager.default.fileExists(atPath: harness.audit.fileURL.path),
+                    "the audit file was written with the switch off"
+                )
+                try expectEqual(try await harness.serverCount(["status": "paid"]), 0, "the write itself still happened")
+
+                // Back on, and the next write is recorded.
+                harness.settings.writeAuditLogEnabled = true
+                harness.model.draft.filterText = "{ status: \"pending\" }"
+                let second = BulkDeleteModel(mutations: harness.mutations, previewFilter: ["status": "pending"])
+                answer(harness.confirms, with: .confirm)
+                try expect(await second.run(confirms: harness.confirms), "the second delete ran — \(harness.toastText)")
+
+                let entries = await harness.auditEntries()
+                try expectEqual(entries.count, 1, "only the write performed with the switch on is recorded")
+                try expectEqual(entries[0].operation, .deleteMany, "…and it is the right one")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safe-mode-audit-is-append-only-and-bounded") {
+                // A tiny cap so the rotation is reachable in a self-test rather than theoretical.
+                let directory = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("kalki-t17-audit-\(UUID().uuidString)", isDirectory: true)
+                defer { try? FileManager.default.removeItem(at: directory) }
+                let audit = WriteAuditLog(directory: directory, maxBytes: 4_096, isEnabled: { true })
+
+                for index in 0..<400 {
+                    audit.record(
+                        WriteAuditEntry(
+                            connectionName: "audit-probe",
+                            environment: .prod,
+                            database: "kalki_test_t17",
+                            collection: "rotation_\(index % 3)",
+                            operation: .deleteMany,
+                            filter: FilterShape(redacting: ["status": "pending"]),
+                            previewedCount: Int64(index),
+                            affectedCount: Int64(index),
+                            outcome: .succeeded
+                        )
+                    )
+                }
+                let status = await audit.status()
+
+                try expect(status.byteCount <= 4_096 + 512, "the live file blew past its cap at \(status.byteCount) B")
+                try expect(
+                    status.totalByteCount <= status.ceilingBytes,
+                    "both generations together are \(status.totalByteCount) B, past the \(status.ceilingBytes) B ceiling"
+                )
+                try expect(status.rotatedByteCount > 0, "400 lines at a 4 KB cap should have rotated once")
+                try expectEqual(status.unreadableLines, 0, "every line round-trips")
+                try expect(status.entryCount > 0, "the rotation kept some history")
+                try expect(status.entryCount < 400, "…and dropped the oldest, which is the point of a cap")
+
+                // Append-only: the newest line is still the last one recorded.
+                let entries = await audit.entries(limit: 1)
+                try expectEqual(entries.first?.affectedCount, 399, "the newest line is the last write")
+                await audit.removeFiles()
             },
         ]
     }

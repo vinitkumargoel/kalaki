@@ -253,6 +253,9 @@ enum ConnectionEditSnapshots {
         if !form.password.isEmpty {
             secrets.set(form.password, profileID: profile.id, field: .password)
         }
+        if !form.keyPassphrase.isEmpty {
+            secrets.set(form.keyPassphrase, profileID: profile.id, field: .keyPassphrase)
+        }
         let model = ConnectionEditViewModel(
             request: ConnectionEditRequest(profile: profile),
             profiles: profiles,
@@ -353,6 +356,22 @@ enum ConnectionEditSnapshots {
                 }
             },
 
+            // A saved X.509 profile: the method is still selected and still saveable, the banner
+            // says it cannot connect, and Test Connection has already refused (GAPS.md §1.2).
+            SnapshotCase(name: "connection-edit-auth-unsupported-x509", size: sheetSize) {
+                SnapshotFrame {
+                    ConnectionEditSheet(model: unsupportedAuthModel(), dismiss: {})
+                }
+            },
+
+            // TLS with every control the driver ignores switched on: client cert, key, passphrase
+            // and allow-invalid all disabled; the CA file — which does work — left alone.
+            SnapshotCase(name: "connection-edit-tls-unsupported", size: sheetSize) {
+                SnapshotFrame {
+                    ConnectionEditSheet(model: gatedTLSModel(), dismiss: {})
+                }
+            },
+
             // A malformed string: burnt-orange field, caret marker and the parser's own message.
             SnapshotCase(name: "connection-edit-sheet-invalid-string", size: sheetSize) {
                 SnapshotFrame {
@@ -389,6 +408,36 @@ enum ConnectionEditSnapshots {
             privateKeyPath: "~/.ssh/acme_staging_ed25519"
         )
         return model(form, tab: .ssh)
+    }
+
+    /// An X.509 profile pointed at the real standalone server. The test row is filled in by
+    /// ``ConnectionEditViewModel/runTest()`` itself, which returns synchronously for a mechanism
+    /// the driver cannot perform — no fixture, and no server is contacted.
+    @MainActor
+    private static func unsupportedAuthModel() -> ConnectionEditViewModel {
+        var form = ConnectionEditLiveFixtures.form(ConnectionEditLiveFixtures.standalone)
+        form.name = "acme-mtls"
+        form.authMethod = .x509
+        form.tlsEnabled = true
+        form.tlsCAPath = "/etc/ssl/acme-ca.pem"
+        let model = model(form, tab: .authentication)
+        model.runTest()
+        return model
+    }
+
+    /// A mutual-TLS profile: every setting the bundled driver drops is switched on, so the tab
+    /// renders its banner, its disabled pickers and the enabled CA-file row side by side.
+    @MainActor
+    private static func gatedTLSModel() -> ConnectionEditViewModel {
+        var form = ConnectionEditLiveFixtures.form(ConnectionEditLiveFixtures.standalone)
+        form.name = "acme-mtls"
+        form.tlsEnabled = true
+        form.tlsCAPath = "/etc/ssl/acme-ca.pem"
+        form.tlsCertificatePath = "/etc/ssl/acme-client.pem"
+        form.tlsKeyPath = "/etc/ssl/acme-client.key"
+        form.keyPassphrase = "key-passphrase"
+        form.tlsAllowInvalidCertificates = true
+        return model(form, tab: .tls)
     }
 
     @MainActor

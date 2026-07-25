@@ -52,6 +52,30 @@ enum SettingsSnapshots {
         return store
     }
 
+    /// A write audit on a throwaway directory. Nothing is written during a snapshot run — the
+    /// pane's status line is posed through ``SafetySettingsPane/previewStatus``, because
+    /// `ImageRenderer` never runs the `.task` that would read the real file.
+    @MainActor
+    static func audit(_ name: String) -> WriteAuditLog {
+        WriteAuditLog(
+            directory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("kalki-snapshot-audit-\(name)", isDirectory: true),
+            isEnabled: { true }
+        )
+    }
+
+    /// The status a log with `entries` lines and `bytes` on disk would report.
+    static func auditStatus(entries: Int, bytes: Int, rotated: Int = 0) -> WriteAuditStatus {
+        WriteAuditStatus(
+            exists: true,
+            entryCount: entries,
+            byteCount: bytes,
+            rotatedByteCount: rotated,
+            maxBytes: WriteAuditLog.defaultMaxBytes,
+            unreadableLines: 0
+        )
+    }
+
     @MainActor
     static func profiles(_ name: String) -> ProfilesStore {
         ProfilesStore(
@@ -84,6 +108,7 @@ enum SettingsSnapshots {
                     settings: store("window"),
                     history: history("window", entries: 6),
                     profiles: profiles("window"),
+                    audit: audit("window"),
                     selection: .general
                 )
             },
@@ -93,7 +118,19 @@ enum SettingsSnapshots {
                     settings: store("window-shortcuts"),
                     history: history("window-shortcuts"),
                     profiles: profiles("window-shortcuts"),
+                    audit: audit("window-shortcuts"),
                     selection: .shortcuts
+                )
+            },
+
+            // SET-10 in the rail, so the shield's position in the ten-row rail is checkable.
+            SnapshotCase(name: "settings-window-safety-rail", size: windowSize) {
+                KalkiSettingsView(
+                    settings: store("window-safety"),
+                    history: history("window-safety"),
+                    profiles: profiles("window-safety"),
+                    audit: audit("window-safety"),
+                    selection: .safety
                 )
             },
         ]
@@ -191,6 +228,35 @@ enum SettingsSnapshots {
                         settings.defaultReadPreference = .secondaryPreferred
                     },
                     profiles: profiles("connections-off")
+                )
+            },
+
+            // SET-10
+            SnapshotCase(name: "settings-safety", size: CGSize(width: 593, height: 1_200)) {
+                SafetySettingsPane(
+                    settings: store("safety"),
+                    audit: audit("safety"),
+                    previewStatus: auditStatus(entries: 1_284, bytes: 412_880)
+                )
+            },
+            SnapshotCase(name: "settings-safety-strict", size: CGSize(width: 593, height: 1_200)) {
+                SafetySettingsPane(
+                    settings: store("safety-strict") { settings in
+                        settings.writeImpactThreshold = .always
+                    },
+                    audit: audit("safety-strict"),
+                    previewStatus: auditStatus(entries: 42, bytes: 13_204)
+                )
+            },
+            SnapshotCase(name: "settings-safety-relaxed", size: CGSize(width: 593, height: 1_200)) {
+                SafetySettingsPane(
+                    settings: store("safety-relaxed") { settings in
+                        settings.writeImpactThreshold = .hundredThousand
+                        settings.requiresTypedConfirmationOnProduction = false
+                        settings.writeAuditLogEnabled = false
+                    },
+                    audit: audit("safety-relaxed"),
+                    previewStatus: .empty
                 )
             },
 

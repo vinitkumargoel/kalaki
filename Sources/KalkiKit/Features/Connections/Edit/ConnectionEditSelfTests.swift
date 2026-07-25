@@ -118,7 +118,121 @@ enum ConnectionEditSelfTests {
     static let area = "connection-edit"
 
     static var cases: [SelfTestCase] {
-        syncCases + testConnectionCases + persistenceCases
+        syncCases + testConnectionCases + capabilityCases + persistenceCases
+    }
+
+    // MARK: Driver capability gating (GAPS.md §1.2 / §1.3)
+
+    private static var capabilityCases: [SelfTestCase] {
+        [
+            SelfTestCase(area: area, name: "capability-table-matches-the-bundled-driver") {
+                for method in AuthMethod.allCases {
+                    let expected = (method == .none || method == .scramUserPass)
+                    try expectEqual(
+                        DriverCapabilities.supports(method),
+                        expected,
+                        "\(method.rawValue) capability"
+                    )
+                    try expectEqual(
+                        DriverCapabilities.unavailabilityNote(for: method) == nil,
+                        expected,
+                        "\(method.rawValue) tooltip presence"
+                    )
+                    try expectEqual(
+                        DriverCapabilities.connectionFailure(for: method) == nil,
+                        expected,
+                        "\(method.rawValue) pre-flight failure presence"
+                    )
+                }
+
+                for feature in DriverCapabilities.TLSFeature.allCases {
+                    let expected = (feature == .certificateAuthorityFile)
+                    try expectEqual(
+                        DriverCapabilities.supports(feature),
+                        expected,
+                        "\(feature.rawValue) capability"
+                    )
+                }
+            },
+
+            // The gate has to fire *before* the network, and the same form has to still work
+            // once the mechanism is one the driver can perform — proven against the live server.
+            SelfTestCase.mainActor(area: area, name: "unsupported-mechanism-fails-before-the-server") {
+                let model = ConnectionEditViewModel(
+                    request: ConnectionEditRequest(profile: nil, prefilledURI: DevServers.standalone)
+                )
+                model.binding(\.name).wrappedValue = "x509-probe"
+                model.binding(\.authMethod).wrappedValue = .x509
+
+                let warning = try expectUnwrap(model.authCapabilityWarning, "no capability banner")
+                try expect(warning.contains("X.509"), "banner: \(warning)")
+                try expect(
+                    warning.contains(DriverCapabilities.fallbackMethod.title),
+                    "the banner must name a method that works, got: \(warning)"
+                )
+
+                let started = Date()
+                model.runTest()
+                let elapsed = Date().timeIntervalSince(started) * 1000
+                let failure = try expectUnwrap(
+                    ConnectionEditProbe.failure(model.test),
+                    "expected an immediate failure, got \(model.test)"
+                )
+                try expect(failure.headline.contains("X.509"), "headline: \(failure.headline)")
+                try expect(
+                    failure.details.contains("MONGODB-X509"),
+                    "the raw details must name the mechanism, got: \(failure.details)"
+                )
+                try expect(!failure.isRetryable, "retrying an unimplemented mechanism cannot help")
+                try expect(elapsed < 250, "the gate took \(Int(elapsed)) ms — it hit the network")
+
+                // Same host, a mechanism the driver has: still a real, successful connection.
+                model.binding(\.authMethod).wrappedValue = .none
+                try expect(model.authCapabilityWarning == nil, "banner survived the fix")
+                let (state, _) = await ConnectionEditProbe.run(model.form)
+                try expect(
+                    ConnectionEditProbe.success(state) != nil,
+                    "the same form should connect once the mechanism is supported, got \(state)"
+                )
+            },
+
+            SelfTestCase(area: area, name: "tls-gating-spares-the-ca-file") {
+                var form = try ConnectionEditProbe.form(uri: DevServers.standalone, tls: true)
+                try expect(
+                    DriverCapabilities.ignoredTLSSettings(in: form).isEmpty,
+                    "an untouched TLS tab must not be nagged about"
+                )
+
+                form.tlsCAPath = "/etc/ssl/ca.pem"
+                try expect(
+                    DriverCapabilities.ignoredTLSSettings(in: form).isEmpty,
+                    "the CA file is honoured (Connection.swift:206) and must not be flagged"
+                )
+
+                form.tlsCertificatePath = "/etc/ssl/client.pem"
+                form.tlsKeyPath = "/etc/ssl/client.key"
+                form.keyPassphrase = "secret"
+                form.tlsAllowInvalidCertificates = true
+                try expectEqual(
+                    DriverCapabilities.ignoredTLSSettings(in: form),
+                    [.clientCertificate, .clientKey, .clientKeyPassphrase, .allowInvalidCertificates],
+                    "ignored TLS settings"
+                )
+
+                let warning = try expectUnwrap(
+                    DriverCapabilities.warning(forIgnored: DriverCapabilities.ignoredTLSSettings(in: form)),
+                    "no TLS banner"
+                )
+                try expect(warning.contains("CA file"), "the banner must say what still works: \(warning)")
+
+                // Turning TLS off leaves nothing to be misled about.
+                form.tlsEnabled = false
+                try expect(
+                    DriverCapabilities.ignoredTLSSettings(in: form).isEmpty,
+                    "TLS off should raise no TLS warning"
+                )
+            },
+        ]
     }
 
     // MARK: String ⇄ form
@@ -491,6 +605,67 @@ enum ConnectionEditSelfTests {
                 let result = await session.test()
                 await session.disconnect()
                 try expect(result.succeeded, "the saved profile did not connect: \(String(describing: result.error))")
+            },
+
+            // Gating the UI must not gate the *data*. A profile carrying a mechanism and TLS
+            // material the driver cannot use has to survive save → reload → save byte for byte,
+            // or the honest warning turns into silent data loss (GAPS.md §1.2).
+            SelfTestCase.mainActor(area: area, name: "an-unsupported-profile-round-trips-unchanged") {
+                let previousService = KeychainVault.serviceName
+                KeychainVault.serviceName = "com.kalkidb.secrets.connection-edit-selftest-x509"
+                let directory = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("kalki-selftest-connection-edit-\(UUID().uuidString)")
+                defer {
+                    KeychainVault.deleteAll()
+                    KeychainVault.serviceName = previousService
+                    try? FileManager.default.removeItem(at: directory)
+                }
+
+                let store = ProfilesStore(directory: directory, purgesKeychainOnRemove: false)
+                let secrets = SecretsStore()
+                let model = ConnectionEditViewModel(
+                    request: ConnectionEditRequest(profile: nil, prefilledURI: DevServers.standalone),
+                    profiles: store,
+                    secrets: secrets,
+                    toasts: ToastCenter(),
+                    confirms: ConfirmCenter()
+                )
+                model.binding(\.name).wrappedValue = "acme-mtls"
+                model.binding(\.authMethod).wrappedValue = .x509
+                model.binding(\.tlsEnabled).wrappedValue = true
+                model.binding(\.tlsCAPath).wrappedValue = "/etc/ssl/acme-ca.pem"
+                model.binding(\.tlsCertificatePath).wrappedValue = "/etc/ssl/acme-client.pem"
+                model.binding(\.tlsKeyPath).wrappedValue = "/etc/ssl/acme-client.key"
+                model.binding(\.tlsAllowInvalidCertificates).wrappedValue = true
+
+                try expect(
+                    model.canSave,
+                    "an unsupported mechanism must not block Save: \(model.saveBlockedReason ?? "-")"
+                )
+                try expect(model.save(), "save returned false")
+
+                let saved = try expectUnwrap(store.profiles.first, "profile not stored")
+                try expectEqual(saved.authMethod, .x509, "stored auth method")
+                try expectEqual(saved.tls.certificatePath, "/etc/ssl/acme-client.pem", "stored client cert")
+                try expectEqual(saved.tls.keyPath, "/etc/ssl/acme-client.key", "stored client key")
+                try expect(saved.tls.allowInvalidCertificates, "stored allow-invalid flag")
+
+                // Reopen it the way the manager does, and save again without touching anything.
+                let reopened = ConnectionEditViewModel(
+                    request: ConnectionEditRequest(profile: saved),
+                    profiles: store,
+                    secrets: secrets,
+                    toasts: ToastCenter(),
+                    confirms: ConfirmCenter()
+                )
+                try expectEqual(reopened.form.authMethod, .x509, "reloaded auth method")
+                try expect(!reopened.isDirty, "reloading an X.509 profile reported a change")
+                try expect(reopened.authCapabilityWarning != nil, "reloaded profile lost its warning")
+
+                let rebuilt = reopened.form.makeProfile()
+                try expectEqual(rebuilt.uriString, saved.uriString, "URI round trip")
+                try expectEqual(rebuilt.authMethod, saved.authMethod, "auth method round trip")
+                try expectEqual(rebuilt.tls, saved.tls, "TLS configuration round trip")
             },
 
             SelfTestCase.mainActor(area: area, name: "closing-a-dirty-sheet-asks-before-discarding") {

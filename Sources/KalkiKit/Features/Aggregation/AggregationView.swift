@@ -46,6 +46,9 @@ struct AggregationView: View {
         .background(Theme.contentBackground)
         .onAppear { model.start() }
         .onDisappear { model.stop() }
+        // Publishes the current pipeline to the ⌘K palette while this tab is on screen. Weak, so
+        // a tab that closed without its `onDisappear` landing cannot answer for a live one.
+        .codeExportTarget(tab: model.tabID) { [weak model] in model?.codeExportOffer }
         .sheet(item: $model.picker) { request in
             AggregationStagePicker(model: model, request: request)
         }
@@ -124,6 +127,8 @@ struct AggregationToolbar: View {
             loadMenu
 
             actionsMenu
+
+            exportCodeButton
 
             explainButton
 
@@ -287,6 +292,12 @@ struct AggregationToolbar: View {
             Button("Copy as mongosh") { model.copyMongoshCommand() }
                 .help("Copy db.\(model.sourceCollection).aggregate([…]) to the clipboard")
 
+            // Same action as the toolbar pill, for the right-click habit (CTX). Disabled with
+            // its reason rather than hidden when the pipeline does not compile.
+            Button(AppCommand.exportCode.title + "  " + (Shortcuts.display(for: .exportCode) ?? "")) { model.exportToLanguage() }
+                .disabled(!model.canExportCode)
+                .help(model.codeExportOffer.helpText)
+
             Divider()
 
             Button("Create View…") { model.createViewPromptPresented = true }
@@ -299,8 +310,28 @@ struct AggregationToolbar: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Pipeline actions: save, copy as mongosh, create view")
+        .help("Pipeline actions: save, copy as mongosh, export to a language, create view")
         .accessibilityLabel("Pipeline actions")
+    }
+
+    /// GAPS §3 "Export pipeline/query to language" — the toolbar's own affordance, so the feature
+    /// is not hidden behind a ⋯ menu the way "Copy as mongosh" is.
+    ///
+    /// The pipeline it exports is ``AggregationModel/executablePipeline``: the compiled stages
+    /// *plus* the AGG-4 page window the session appends, so the snippet returns the rows on
+    /// screen rather than the whole collection.
+    private var exportCodeButton: some View {
+        let offer = model.codeExportOffer
+        return SecondaryButton(
+            "Export",
+            command: .exportCode,
+            help: offer.helpText
+        ) {
+            model.exportToLanguage()
+        }
+        .disabled(!offer.isReady)
+        .appAction(.exportCode, enabled: offer.isReady) { model.exportToLanguage() }
+        .accessibilityLabel("Export pipeline to a language")
     }
 
     private var explainButton: some View {

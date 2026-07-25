@@ -38,6 +38,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Closes every live connection before the process goes away.
+    ///
+    /// This matters more than it looks. A session may own an SSH tunnel child process and one or
+    /// more change-stream cursors; without a deliberate teardown the tunnel is only reaped by an
+    /// `atexit` hook and the server-side cursors linger until their own timeout. `closeAll()` is
+    /// async and main-actor isolated, so blocking here would deadlock — `.terminateLater` is the
+    /// AppKit-sanctioned way to keep the run loop turning until the work finishes.
+    ///
+    /// The timeout is the honest part: quitting must never hang on an unreachable bastion, so a
+    /// teardown that has not finished within ``terminationGrace`` loses its veto and the process
+    /// exits anyway.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !didBeginTermination else { return .terminateNow }
+        didBeginTermination = true
+
+        Task { @MainActor in
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await SessionHub.shared.closeAll() }
+                group.addTask {
+                    try? await Task.sleep(nanoseconds: UInt64(AppDelegate.terminationGrace * 1_000_000_000))
+                }
+                await group.next()
+                group.cancelAll()
+            }
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    /// How long a quit waits for connections to close before giving up on a clean teardown.
+    static let terminationGrace: Double = 3
+
+    /// Guards the one-shot teardown: AppKit can ask twice.
+    private var didBeginTermination = false
+
     /// Re-opening from the Dock with no windows brings the welcome window back (CONN-2).
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if !hasVisibleWindows {

@@ -18,7 +18,10 @@ enum AggregationSnapshots {
     }
 
     private static let tabSize = CGSize(width: 1_200, height: 900)
-    private static let toolbarSize = CGSize(width: 980, height: 48)
+    /// Widened from 980 when the toolbar gained its "Export ⌘⇧E" pill — at the old width the
+    /// Run button ran off the right-hand edge, which would have hidden the very control these
+    /// pictures exist to show.
+    private static let toolbarSize = CGSize(width: 1_100, height: 48)
     private static let builderSize = CGSize(width: 480, height: 720)
     private static let headerSize = CGSize(width: 760, height: 44)
     private static let areaSize = CGSize(width: 760, height: 380)
@@ -132,6 +135,32 @@ enum AggregationSnapshots {
                 )
                 model.livePreviewEnabled = false
                 model.sampleSize = 25
+                return frame { AggregationToolbar(model: model) }
+            },
+
+            // GAPS §3 "Export to language": both halves of the enabled/disabled pair, because a
+            // control that is only ever pictured working hides the tooltip that explains it.
+            SnapshotCase(name: "aggregation-toolbar-export-enabled", size: toolbarSize) {
+                let model = AggregationPreviewFixtures.model()
+                model.installPreviewState(
+                    stages: AggregationPreviewFixtures.designStages,
+                    page: AggregationPreviewFixtures.page(
+                        AggregationPreviewFixtures.groupedDocuments()
+                    ),
+                    phase: .loaded
+                )
+                return frame { AggregationToolbar(model: model) }
+            },
+
+            SnapshotCase(name: "aggregation-toolbar-export-disabled", size: toolbarSize) {
+                let model = AggregationPreviewFixtures.model()
+                // A stage that does not parse: Export, Explain and Run are all refused, each
+                // with its own reason in the tooltip.
+                model.installPreviewState(
+                    stages: AggregationPreviewFixtures.brokenStages,
+                    page: nil,
+                    phase: .idle
+                )
                 return frame { AggregationToolbar(model: model) }
             },
         ]

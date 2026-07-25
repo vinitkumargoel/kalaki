@@ -1,5 +1,6 @@
 import Foundation
 import MongoKitten
+import SwiftUI
 import XCTest
 
 @testable import KalkiKit
@@ -646,6 +647,264 @@ final class AggregationIntegrationTests: XCTestCase {
             await session.disconnect()
             throw error
         }
+    }
+}
+
+// MARK: - Export to language wiring (GAPS §3)
+
+/// The seam between the two query surfaces and `CodeExport`.
+///
+/// Pure: everything here is shaping and enablement, which is exactly where an export goes wrong
+/// silently. That the exported query really returns what the screen shows is proved against the
+/// live server by the `aggregation` and `documents` self-tests.
+@MainActor
+final class CodeExportWiringTests: XCTestCase {
+
+    override func tearDown() {
+        CodeExportTargets.reset()
+        super.tearDown()
+    }
+
+    // MARK: Aggregation
+
+    private func aggregationModel(_ texts: [String]) -> AggregationModel {
+        let model = AggregationPreviewFixtures.model()
+        model.installPreviewState(
+            stages: texts.map { AggregationStage(text: $0) },
+            page: nil,
+            phase: .idle
+        )
+        return model
+    }
+
+    /// The whole point of the lane: the snippet has to be the query the tab ran, page window
+    /// included, or a 50-row screen becomes a whole-collection scan when pasted.
+    func testExportedPipelineCarriesThePageWindowTheSessionAppends() throws {
+        let model = aggregationModel(["{ $match: { status: \"pending\" } }", "{ $sort: { total: -1 } }"])
+        let exported = try XCTUnwrap(model.executablePipeline)
+
+        XCTAssertEqual(exported.count, 3, "two stages plus the trailing $limit")
+        XCTAssertEqual(exported.last?.keys.first, "$limit")
+        XCTAssertEqual(exported.last?.int64(atPath: "$limit"), Int64(model.pageSpec.limit))
+        XCTAssertEqual(exported.first?.keys.first, "$match", "the user's stages come first, in order")
+    }
+
+    func testExportedPipelineCarriesTheSkipOnceThePagerHasMoved() throws {
+        let model = AggregationPreviewFixtures.model()
+        model.installPreviewState(
+            stages: [AggregationStage(text: "{ $sort: { _id: 1 } }")],
+            page: QueryPage(
+                docs: AggregationPreviewFixtures.groupedDocuments(),
+                executionMS: 12,
+                page: PageSpec(skip: 50, limit: 50)
+            ),
+            phase: .loaded
+        )
+        XCTAssertEqual(model.pageSpec.skip, 50, "the installed page is the one the tab is on")
+
+        let exported = try XCTUnwrap(model.executablePipeline)
+        XCTAssertEqual(exported.count, 3, "$sort + $skip + $limit")
+        XCTAssertEqual(exported.dropLast().last?.keys.first, "$skip")
+        XCTAssertEqual(exported.dropLast().last?.int64(atPath: "$skip"), 50)
+        XCTAssertEqual(exported.last?.int64(atPath: "$limit"), 50)
+    }
+
+    /// MongoDB rejects any stage after `$out`/`$merge`, so the export must not append one either
+    /// — the snippet has to be runnable as handed over.
+    func testWritePipelineIsExportedWithoutAPageWindow() throws {
+        let model = aggregationModel([
+            "{ $match: { status: \"pending\" } }",
+            "{ $out: \"pending_orders\" }",
+        ])
+        let exported = try XCTUnwrap(model.executablePipeline)
+        XCTAssertEqual(exported.count, 2)
+        XCTAssertEqual(exported.last?.keys.first, "$out")
+        XCTAssertTrue(model.canExportCode, "a write pipeline is still exportable as text")
+    }
+
+    /// Read-only is about Kalki's writes, not about generating text.
+    func testReadOnlyProfileStillExportsAWritePipeline() {
+        let model = AggregationPreviewFixtures.model(readOnly: true)
+        model.installPreviewState(
+            stages: AggregationPreviewFixtures.writeStages,
+            page: nil,
+            phase: .idle
+        )
+        XCTAssertNotNil(model.runBlockedReason, "running it is still refused")
+        XCTAssertTrue(model.canExportCode, "…but generating the snippet writes nothing")
+    }
+
+    func testEveryBlockedAggregationStateHasAReasonAndNoSource() throws {
+        let empty = aggregationModel([])
+        XCTAssertFalse(empty.canExportCode)
+        XCTAssertNil(empty.codeExportOffer.source)
+        XCTAssertTrue(
+            try XCTUnwrap(empty.codeExportBlockedReason).contains("stage"),
+            "an empty pipeline says what to add"
+        )
+
+        let broken = AggregationPreviewFixtures.model()
+        broken.installPreviewState(
+            stages: AggregationPreviewFixtures.brokenStages,
+            page: nil,
+            phase: .idle
+        )
+        let brokenReason = try XCTUnwrap(broken.codeExportBlockedReason)
+        XCTAssertTrue(brokenReason.contains("Stage 2"), brokenReason)
+        XCTAssertTrue(brokenReason.contains("$group"), brokenReason)
+        XCTAssertNil(broken.executablePipeline)
+
+        let misplaced = aggregationModel([
+            "{ $out: \"copy\" }",
+            "{ $sort: { _id: 1 } }",
+        ])
+        XCTAssertFalse(misplaced.canExportCode)
+        XCTAssertTrue(try XCTUnwrap(misplaced.codeExportBlockedReason).contains("$out"))
+
+        let raw = aggregationModel(["{ $match: { a: 1 } }"])
+        raw.setMode(.raw)
+        raw.rawText = "[ { $match: { a: } } ]"
+        raw.validateRawText()
+        XCTAssertFalse(raw.canExportCode, "raw mode that does not parse blocks the export")
+        XCTAssertTrue(try XCTUnwrap(raw.codeExportBlockedReason).contains("does not parse"))
+    }
+
+    /// A blocked export must be inert, never a throw or a crash — a stale ⌘⇧E can always race
+    /// the keystroke that broke the pipeline.
+    func testBlockedExportIsAQuietNoOp() {
+        let model = aggregationModel([])
+        CodeExportPresenter.shared.dismiss()
+        model.exportToLanguage()
+        XCTAssertFalse(CodeExportPresenter.shared.isPresenting)
+    }
+
+    // MARK: Query bar
+
+    func testFindExportCarriesEveryDraftOption() throws {
+        let model = DocumentsPreviewFixtures.model(filter: "{ status: \"shipped\" }")
+        model.draft.projectionText = "{ orderNumber: 1 }"
+        model.draft.sortText = "{ orderNumber: -1 }"
+        model.draft.skipText = "20"
+        model.draft.limitText = "25"
+        model.draft.collationText = "{ locale: \"en\", strength: 2 }"
+        model.draft.maxTimeMSText = "3000"
+
+        let spec = try XCTUnwrap(model.codeExportSpec)
+        XCTAssertEqual(spec.db, "shop")
+        XCTAssertEqual(spec.coll, "orders")
+        XCTAssertEqual(spec.filter?.string(atPath: "status"), "shipped")
+        XCTAssertEqual(spec.projection?.keys, ["orderNumber"])
+        XCTAssertEqual(spec.sort?.int64(atPath: "orderNumber"), -1)
+        XCTAssertEqual(spec.skip, 20)
+        XCTAssertEqual(spec.limit, 25)
+        XCTAssertEqual(spec.collation?.string(atPath: "locale"), "en")
+        XCTAssertEqual(spec.maxTimeMS, 3_000)
+
+        // …and the generated snippet says all of it.
+        let source = try XCTUnwrap(model.codeExportOffer.source)
+        let code = CodeExporter.code(
+            CodeExportRequest(source: source, language: .mongosh, connectionURI: "mongodb://localhost:27017")
+        )
+        XCTAssertTrue(code.contains("shipped"), code)
+        XCTAssertTrue(code.contains("orderNumber"), code)
+        XCTAssertTrue(code.contains("25"), code)
+    }
+
+    func testInvalidFilterBlocksTheFindExportWithANamedReason() throws {
+        let model = DocumentsPreviewFixtures.model(filter: "{ status: }")
+        XCTAssertFalse(model.canExportCode)
+        XCTAssertNil(model.codeExportOffer.source)
+        XCTAssertTrue(try XCTUnwrap(model.codeExportBlockedReason).contains("filter"))
+
+        model.draft.filterText = QueryDraft.seededFilter
+        model.draft.skipText = "-4"
+        XCTAssertFalse(model.canExportCode, "a bad option blocks it too")
+        XCTAssertTrue(
+            try XCTUnwrap(model.codeExportBlockedReason).hasPrefix("Skip"),
+            "the tooltip names the field it is complaining about"
+        )
+
+        model.draft.skipText = "0"
+        XCTAssertTrue(model.canExportCode)
+        XCTAssertNil(model.codeExportBlockedReason)
+    }
+
+    /// The blocked offer still has to be *drawable*: CTX requires a disabled item with a reason,
+    /// never a missing one.
+    func testBlockedOfferStillCarriesHelpText() throws {
+        let model = DocumentsPreviewFixtures.model(filter: "{ status: }")
+        let offer = model.codeExportOffer
+        XCTAssertFalse(offer.isReady)
+        XCTAssertEqual(offer.helpText, offer.blockedReason)
+        XCTAssertFalse(try XCTUnwrap(offer.blockedReason).isEmpty)
+    }
+
+    // MARK: Registry and palette
+
+    func testRegistryAnswersOnlyForRegisteredTabs() {
+        CodeExportTargets.reset()
+        let model = aggregationModel(["{ $match: { a: 1 } }"])
+        let tab = UUID()
+
+        XCTAssertNil(CodeExportTargets.offer(tab: tab))
+        XCTAssertNil(CodeExportTargets.offer(tab: nil))
+
+        CodeExportTargets.register(tab: tab) { [weak model] in model?.codeExportOffer }
+        XCTAssertEqual(CodeExportTargets.offer(tab: tab)?.kind, .pipeline)
+        XCTAssertTrue(CodeExportTargets.offer(tab: tab)?.isReady ?? false)
+
+        CodeExportTargets.forget(tab: tab)
+        XCTAssertNil(CodeExportTargets.offer(tab: tab), "a closed tab stops answering")
+        XCTAssertTrue(CodeExportTargets.isEmpty)
+    }
+
+    /// The offer is recomputed per call: the pipeline changes on every keystroke, so a cached
+    /// one would export something the user is no longer looking at.
+    func testOfferIsRecomputedOnEveryLookup() {
+        CodeExportTargets.reset()
+        let model = aggregationModel([])
+        let tab = UUID()
+        CodeExportTargets.register(tab: tab) { [weak model] in model?.codeExportOffer }
+
+        XCTAssertFalse(CodeExportTargets.offer(tab: tab)?.isReady ?? true)
+        model.installPreviewState(
+            stages: AggregationPreviewFixtures.designStages,
+            page: nil,
+            phase: .idle
+        )
+        XCTAssertTrue(CodeExportTargets.offer(tab: tab)?.isReady ?? false)
+    }
+
+    func testPaletteRegistersBothExportCommands() {
+        PaletteCommandRegistry.reset()
+        PaletteDefaultCommands.install()
+        XCTAssertTrue(PaletteCommandRegistry.contains(id: "codeexport.pipeline"))
+        XCTAssertTrue(PaletteCommandRegistry.contains(id: "codeexport.find"))
+    }
+
+    /// A palette with no tab context must offer neither row — the palette has no disabled state,
+    /// so an unavailable command has to be absent, not dead.
+    func testPaletteHidesBothRowsWithoutATab() {
+        CodeExportTargets.reset()
+        PaletteCommandRegistry.reset()
+        PaletteDefaultCommands.install()
+        let ids = PaletteCommandRegistry.available(in: PaletteContext()).map(\.id)
+        XCTAssertFalse(ids.contains("codeexport.pipeline"), "\(ids)")
+        XCTAssertFalse(ids.contains("codeexport.find"), "\(ids)")
+    }
+
+    // MARK: Shortcut
+
+    /// ⌘⇧E now goes through `AppCommand.exportCode`, so the registry itself is the thing under
+    /// test: exactly one menu-bound binding may hold that key, and it must be this command.
+    func testExportShortcutIsRegisteredAndUnshadowed() {
+        let holders = Shortcuts.all.filter { shortcut in
+            shortcut.menuBound
+                && shortcut.character == "e"
+                && shortcut.modifiers.rawValue == EventModifiers([.command, .shift]).rawValue
+        }
+        XCTAssertEqual(holders.map(\.command), [AppCommand.exportCode], "⌘⇧E is claimed by \(holders)")
+        XCTAssertEqual(Shortcuts.display(for: .exportCode), "⌘⇧E")
     }
 }
 

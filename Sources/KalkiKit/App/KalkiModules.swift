@@ -42,6 +42,11 @@ enum KalkiModules {
         ValidationModule.install()
         ExplainModule.install()
 
+        // Tab content (wave "Observe"). Both are additive kinds: the live tail is collection-scoped
+        // and the profiler is database-scoped, and neither re-registers a kind another module owns.
+        LiveTailModule.install()
+        ProfilerModule.install(as: .profiler)
+
         // Import / export (T24) re-registers the `.documents` provider with the export/import
         // chrome wrapped around the CRUD host, so nothing may install the CRUD module after it.
         ImportExportModule.install()

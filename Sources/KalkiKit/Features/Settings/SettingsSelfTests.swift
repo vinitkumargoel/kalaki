@@ -56,20 +56,28 @@ enum SettingsSelfTests {
     }
 
     static var cases: [SelfTestCase] {
-        structureCases + persistenceCases + liveConsumerCases + liveServerCases
+        structureCases + persistenceCases + liveConsumerCases + safetyCases + liveServerCases
     }
 
     // MARK: - Structure
 
     private static var structureCases: [SelfTestCase] {
         [
-            SelfTestCase.mainActor(area: area, name: "nine-panes-cover-set-1-to-9") {
-                try expectEqual(SettingsPaneID.allCases.count, 9, "pane count")
+            SelfTestCase.mainActor(area: area, name: "ten-panes-cover-set-1-to-10") {
+                try expectEqual(SettingsPaneID.allCases.count, 10, "pane count")
                 let requirements = SettingsPaneID.allCases.map(\.requirement)
+                // Rail order is a design decision (Safety sits with Connections, not at the end),
+                // so the assertion is on coverage and uniqueness rather than on sort order.
+                try expectEqual(Set(requirements).count, requirements.count, "duplicate pane requirement")
                 try expectEqual(
-                    requirements,
-                    ["SET-1", "SET-2", "SET-3", "SET-4", "SET-5", "SET-6", "SET-7", "SET-8", "SET-9"],
-                    "pane requirement order"
+                    Set(requirements),
+                    Set((1...10).map { "SET-\($0)" }),
+                    "pane requirement coverage"
+                )
+                try expectEqual(
+                    SettingsPaneID.safety.requirement,
+                    "SET-10",
+                    "Safe Mode's pane"
                 )
                 for pane in SettingsPaneID.allCases {
                     try expect(!pane.title.isEmpty, "\(pane.rawValue) has no title")
@@ -178,6 +186,9 @@ enum SettingsSelfTests {
                 store.maxReconnectAttempts = 0
                 store.crashReportsEnabled = true
                 store.logLevel = .trace
+                store.writeImpactThreshold = .hundredThousand
+                store.requiresTypedConfirmationOnProduction = false
+                store.writeAuditLogEnabled = false
                 try expect(!store.isAtDefaults, "store still reports itself at defaults")
 
                 store.resetAll()
@@ -211,6 +222,19 @@ enum SettingsSelfTests {
                 try expectEqual(store.defaultReadPreference, SettingsStore.Defaults.defaultReadPreference, "readPreference")
                 try expectEqual(store.crashReportsEnabled, false, "crashReportsEnabled must reset to off (SET-6)")
                 try expectEqual(store.logLevel, SettingsStore.Defaults.logLevel, "logLevel")
+
+                // SET-10 must come back protective, not back to whatever the user relaxed it to.
+                try expectEqual(store.writeImpactThreshold, .thousand, "writeImpactThreshold")
+                try expectEqual(
+                    store.requiresTypedConfirmationOnProduction,
+                    true,
+                    "requiresTypedConfirmationOnProduction must reset to on (SET-10)"
+                )
+                try expectEqual(
+                    store.writeAuditLogEnabled,
+                    true,
+                    "writeAuditLogEnabled must reset to on (SET-10)"
+                )
             },
         ]
     }
@@ -440,6 +464,144 @@ enum SettingsSelfTests {
         ]
     }
 
+    // MARK: - Safety (SET-10, Safe Mode)
+
+    private static var safetyCases: [SelfTestCase] {
+        [
+            SelfTestCase.mainActor(area: area, name: "safe-mode-ships-protective") {
+                // A user who never opens Settings must get the safeguards, so the assertions
+                // below are on a *fresh* store, not on one this case posed.
+                let (store, _) = scratchStore()
+                try expect(store.isAtDefaults, "the scratch store is not at defaults")
+                try expectEqual(store.writeImpactThreshold, .thousand, "shipped threshold")
+                try expect(
+                    store.requiresTypedConfirmationOnProduction,
+                    "the PROD typed-confirmation rule ships off"
+                )
+                try expect(store.writeAuditLogEnabled, "the write audit ships off")
+
+                let policy = SafeModePolicy(store)
+                try expectEqual(policy, .shipped, "SafeModePolicy(store) disagrees with .shipped")
+                try expectEqual(policy.typedConfirmationThreshold, 1_000, "threshold in the policy")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safety-settings-move-the-gate-and-survive-a-relaunch") {
+                let (store, defaults) = scratchStore()
+
+                let impact = probeImpact(affected: 500, total: 60_000)
+                try expect(
+                    !impact.requiresTypedConfirmation(policy: SafeModePolicy(store)),
+                    "500 is under the shipped 1 000"
+                )
+
+                store.writeImpactThreshold = .hundred
+                try expect(
+                    impact.requiresTypedConfirmation(policy: SafeModePolicy(store)),
+                    "500 is over 100"
+                )
+
+                store.requiresTypedConfirmationOnProduction = false
+                store.writeAuditLogEnabled = false
+
+                // Same UserDefaults, second store — this is what a relaunch looks like.
+                let reloaded = SettingsStore(defaults: defaults)
+                try expectEqual(reloaded.writeImpactThreshold, .hundred, "threshold across a relaunch")
+                try expect(
+                    !reloaded.requiresTypedConfirmationOnProduction,
+                    "the PROD rule across a relaunch"
+                )
+                try expect(!reloaded.writeAuditLogEnabled, "the audit switch across a relaunch")
+            },
+
+            SelfTestCase.mainActor(area: area, name: "safe-mode-gate-cannot-be-relaxed-past-its-two-floors") {
+                // Neither an unmeasurable count nor an empty filter can be switched off.
+                let loosest = SafeModePolicy(
+                    typedConfirmationThreshold: Int64.max,
+                    requiresTypedConfirmationOnProduction: false
+                )
+                try expect(
+                    probeImpact(affected: nil, total: nil).requiresTypedConfirmation(policy: loosest),
+                    "an unknown blast radius must always demand the typed name"
+                )
+                try expect(
+                    probeImpact(affected: 1, total: 1, matchesWholeCollection: true)
+                        .requiresTypedConfirmation(policy: loosest),
+                    "an empty filter must always demand the typed name"
+                )
+                try expect(
+                    !probeImpact(affected: 1, total: 60_000).requiresTypedConfirmation(policy: loosest),
+                    "a one-document write with everything relaxed is a single click, though"
+                )
+            },
+
+            SelfTestCase.mainActor(area: area, name: "write-audit-round-trips-through-a-real-file") {
+                let (audit, directory) = scratchAudit()
+                defer { try? FileManager.default.removeItem(at: directory) }
+
+                audit.record(probeEntry(collection: "orders", affected: 3))
+                audit.record(probeEntry(collection: "carts", affected: 48_213, outcome: .cancelled))
+                await audit.flush()
+
+                let raw = try expectUnwrap(
+                    try? String(contentsOf: audit.fileURL, encoding: .utf8),
+                    "the audit file at \(audit.fileURL.path)"
+                )
+                let lines = raw.split(separator: "\n")
+                try expectEqual(lines.count, 2, "one JSON line per write")
+                for line in lines {
+                    try expect(line.hasPrefix("{"), "a line is not a JSON object: \(line)")
+                    try expect(!line.contains("\n"), "a line contains a newline")
+                }
+
+                let entries = await audit.entries()
+                try expectEqual(entries.count, 2, "both lines read back")
+                try expectEqual(entries[0].collection, "carts", "newest first")
+                try expectEqual(entries[0].outcome, .cancelled, "the outcome round-trips")
+                try expectEqual(entries[1].affectedCount, 3, "the count round-trips")
+                try expectEqual(entries[1].filter.text, "{ status: <str> }", "the shape round-trips")
+
+                let status = await audit.status()
+                try expectEqual(status.entryCount, 2, "the status agrees")
+                try expect(status.exists, "the status says the file is missing")
+                try expectEqual(status.unreadableLines, 0, "an unreadable line appeared")
+
+                await audit.removeFiles()
+                try expect(
+                    !FileManager.default.fileExists(atPath: audit.fileURL.path),
+                    "removeFiles left the log behind"
+                )
+            },
+
+            SelfTestCase.mainActor(area: area, name: "reveal-in-finder-never-dead-ends") {
+                let (audit, directory) = scratchAudit()
+                defer { try? FileManager.default.removeItem(at: directory) }
+                let toasts = ToastCenter()
+                toasts.autoDismissSeconds = 3_600
+
+                // No write yet: the button opens the folder and says why, rather than doing
+                // nothing.
+                try expect(
+                    !SettingsActions.revealWriteAuditLog(audit, toasts: toasts),
+                    "an absent log reported itself as revealed"
+                )
+                let note = try expectUnwrap(toasts.toasts.last?.message, "a toast explaining the empty case")
+                try expect(note.contains("No write has been audited yet"), note)
+                try expect(
+                    FileManager.default.fileExists(atPath: directory.path),
+                    "the folder the button opened does not exist"
+                )
+
+                audit.record(probeEntry(collection: "orders", affected: 1))
+                await audit.flush()
+                try expect(
+                    SettingsActions.revealWriteAuditLog(audit, toasts: toasts),
+                    "a written log was not revealed"
+                )
+                await audit.removeFiles()
+            },
+        ]
+    }
+
     // MARK: - Live server
 
     private static var liveServerCases: [SelfTestCase] {
@@ -585,6 +747,54 @@ enum SettingsSelfTests {
     }
 
     // MARK: - Helpers
+
+    /// A write-impact measurement built by hand, for the gate arithmetic. The live measurement
+    /// is proved by `--selftest document-crud`; these cases are about the *rules*.
+    static func probeImpact(
+        affected: Int64?,
+        total: Int64?,
+        isProduction: Bool = false,
+        matchesWholeCollection: Bool = false
+    ) -> WriteImpact {
+        WriteImpact(
+            operation: .delete,
+            namespaceText: "shop.orders",
+            collection: "orders",
+            isProduction: isProduction,
+            matchesWholeCollection: matchesWholeCollection,
+            affected: affected.map { CountResult(value: $0, isEstimate: false, strategy: .exact, elapsedMS: 8) },
+            total: total.map { CountResult(value: $0, isEstimate: false, strategy: .exact, elapsedMS: 4) },
+            filterText: matchesWholeCollection ? "{ }" : "{ status: \"pending\" }"
+        )
+    }
+
+    static func probeEntry(
+        collection: String,
+        affected: Int64,
+        outcome: WriteAuditOutcome = .succeeded
+    ) -> WriteAuditEntry {
+        WriteAuditEntry(
+            connectionName: "settings-probe",
+            environment: .prod,
+            database: "shop",
+            collection: collection,
+            operation: .deleteMany,
+            filter: FilterShape(redacting: ["status": "pending"]),
+            previewedCount: affected,
+            collectionTotal: 60_000,
+            affectedCount: outcome == .succeeded ? affected : nil,
+            outcome: outcome,
+            requiredTypedConfirmation: true
+        )
+    }
+
+    /// A write audit on a throwaway directory, so a self-test run never touches the real log.
+    @MainActor
+    static func scratchAudit() -> (audit: WriteAuditLog, directory: URL) {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kalki-settings-audit-\(UUID().uuidString)", isDirectory: true)
+        return (WriteAuditLog(directory: directory, isEnabled: { true }), directory)
+    }
 
     /// A `ConfirmCenter` that answers the next destructive dialog with "confirm", so a flow can
     /// be driven end to end without a window.

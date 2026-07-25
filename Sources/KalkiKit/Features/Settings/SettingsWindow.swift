@@ -3,13 +3,18 @@ import SwiftUI
 
 // MARK: - Panes
 
-/// The nine Settings panes (SET-1 … SET-9), in rail order.
+/// The ten Settings panes (SET-1 … SET-10), in rail order.
+///
+/// Safety sits directly after Connections rather than at the end of the rail: it is the pane that
+/// governs what happens on the connection you just configured, and burying the product's headline
+/// safeguard under Advanced would be an odd thing to do.
 enum SettingsPaneID: String, CaseIterable, Identifiable, Sendable {
     case general
     case appearance
     case query
     case dataDisplay
     case connections
+    case safety
     case privacy
     case shortcuts
     case advanced
@@ -24,6 +29,7 @@ enum SettingsPaneID: String, CaseIterable, Identifiable, Sendable {
         case .query: return "Query"
         case .dataDisplay: return "Data display"
         case .connections: return "Connections"
+        case .safety: return "Safety"
         case .privacy: return "Privacy"
         case .shortcuts: return "Shortcuts"
         case .advanced: return "Advanced"
@@ -39,6 +45,7 @@ enum SettingsPaneID: String, CaseIterable, Identifiable, Sendable {
         case .query: return "line.3.horizontal.decrease.circle"
         case .dataDisplay: return "tablecells"
         case .connections: return "bolt.horizontal.circle"
+        case .safety: return "shield.lefthalf.filled"
         case .privacy: return "hand.raised"
         case .shortcuts: return "keyboard"
         case .advanced: return "wrench.and.screwdriver"
@@ -59,6 +66,7 @@ enum SettingsPaneID: String, CaseIterable, Identifiable, Sendable {
         case .shortcuts: return "SET-7"
         case .advanced: return "SET-8"
         case .about: return "SET-9"
+        case .safety: return "SET-10"
         }
     }
 }
@@ -74,19 +82,22 @@ struct KalkiSettingsView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var history: HistoryStore
     @ObservedObject var profiles: ProfilesStore
+    @ObservedObject var audit: WriteAuditLog
     @State private var selection: SettingsPaneID
 
-    /// The three stores are injected rather than defaulted to `.shared`: a default argument is
-    /// evaluated in the caller's isolation, and all three singletons are main-actor isolated.
+    /// The four stores are injected rather than defaulted to `.shared`: a default argument is
+    /// evaluated in the caller's isolation, and all four singletons are main-actor isolated.
     init(
         settings: SettingsStore,
         history: HistoryStore,
         profiles: ProfilesStore,
+        audit: WriteAuditLog,
         selection: SettingsPaneID = .general
     ) {
         self.settings = settings
         self.history = history
         self.profiles = profiles
+        self.audit = audit
         _selection = State(initialValue: selection)
     }
 
@@ -163,6 +174,7 @@ struct KalkiSettingsView: View {
         case .query: QuerySettingsPane(settings: settings, history: history)
         case .dataDisplay: DataDisplaySettingsPane(settings: settings)
         case .connections: ConnectionsSettingsPane(settings: settings, profiles: profiles)
+        case .safety: SafetySettingsPane(settings: settings, audit: audit)
         case .privacy: PrivacySettingsPane(settings: settings)
         case .shortcuts: ShortcutsSettingsPane()
         case .advanced: AdvancedSettingsPane(settings: settings)
@@ -244,6 +256,7 @@ final class KalkiSettingsWindow: NSObject, NSWindowDelegate {
                 settings: .shared,
                 history: .shared,
                 profiles: .shared,
+                audit: .shared,
                 selection: pane
             )
                 .toastHost()
@@ -274,6 +287,11 @@ final class KalkiSettingsWindow: NSObject, NSWindowDelegate {
             directory: FileManager.default.temporaryDirectory,
             fileName: "preview-connections.json",
             purgesKeychainOnRemove: false
+        ),
+        audit: WriteAuditLog(
+            directory: FileManager.default.temporaryDirectory,
+            fileName: "preview-write-audit.jsonl",
+            isEnabled: { true }
         )
     )
     .frame(width: 780, height: 580)

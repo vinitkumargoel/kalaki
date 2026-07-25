@@ -137,7 +137,147 @@ enum DocumentsSelfTests {
     // MARK: - Cases
 
     static var cases: [SelfTestCase] {
-        executionCases + performanceCases + syntaxCases + pagingCases + historyCases + cancellationCases
+        executionCases + performanceCases + syntaxCases + pagingCases + historyCases
+            + cancellationCases + exportCases
+    }
+
+    // MARK: Export to language (GAPS §3, CTX-7)
+
+    /// The query bar's half of "Export to language". The exported ``QuerySpec`` is replayed
+    /// against the live server and has to return the page the tab is showing — a snippet that
+    /// silently drops the projection or the skip would still "look right" without this.
+    private static var exportCases: [SelfTestCase] {
+        [
+            SelfTestCase.mainActor(area: area, name: "export-carries-every-option-as-executed") {
+                let harness = try makeHarness()
+                defer { Task { await harness.tearDown() } }
+                let model = harness.model
+
+                model.draft.filterText = "{ status: \"shipped\" }"
+                model.draft.projectionText = "{ orderNumber: 1, status: 1, total: 1 }"
+                model.draft.sortText = "{ orderNumber: 1 }"
+                model.draft.skipText = "5"
+                model.draft.limitText = "12"
+                model.draft.collationText = "{ locale: \"en\", strength: 2 }"
+                // `resetSkip: false` is the paging/refresh path — a plain Run deliberately sends
+                // the user back to page one (QRY-4), which would wipe the skip under test.
+                model.run(resetSkip: false)
+                try await waitForLoad(model)
+
+                let shown = try expectUnwrap(model.page, "result page").docs
+                try expect(!shown.isEmpty, "the tab is showing rows to export")
+
+                try expect(model.canExportCode, "export is offered: \(model.codeExportBlockedReason ?? "")")
+                let spec = try expectUnwrap(model.codeExportSpec, "exported spec")
+
+                try expectEqual(spec.db, DevServers.Seeded.shop, "database")
+                try expectEqual(spec.coll, DevServers.Seeded.ordersCollection, "collection")
+                try expectEqual(spec.skip, 5, "skip travels")
+                try expectEqual(spec.limit, 12, "limit travels")
+                try expectEqual(spec.filter?.keys.first, "status", "filter travels")
+                try expectEqual(spec.projection?.keys.count, 3, "projection travels")
+                try expectEqual(spec.sort?.keys.first, "orderNumber", "sort travels")
+                try expectEqual(spec.collation?.string(atPath: "locale"), "en", "collation travels")
+
+                // Replaying the exported spec has to reproduce the screen exactly.
+                let replay = try await harness.session.runQuery(spec)
+                try expectEqual(
+                    replay.docs.count,
+                    shown.count,
+                    "the exported find returns the same number of rows"
+                )
+                try expectEqual(
+                    replay.docs.first.flatMap { $0.string(atPath: "orderNumber") },
+                    shown.first.flatMap { $0.string(atPath: "orderNumber") },
+                    "…starting at the same document"
+                )
+                try expectEqual(
+                    replay.docs.first?.keys.sorted(),
+                    shown.first?.keys.sorted(),
+                    "…projected to the same fields"
+                )
+
+                // Every target has to carry all six options, not just the filter.
+                let offer = model.codeExportOffer
+                try expectEqual(offer.kind, .find, "the offer is a find export")
+                try expectEqual(offer.namespace, "shop.orders", "the offer names the namespace")
+                let source = try expectUnwrap(offer.source, "offered source")
+                for language in CodeLanguage.allCases {
+                    let code = CodeExporter.code(
+                        CodeExportRequest(
+                            source: source,
+                            language: language,
+                            connectionURI: harness.profile.uriString
+                        )
+                    )
+                    try expect(code.contains("shipped"), "\(language.title) carries the filter")
+                    try expect(code.contains("orderNumber"), "\(language.title) carries sort/projection")
+                    try expect(code.contains("12"), "\(language.title) carries the limit")
+                    try expect(code.contains("5"), "\(language.title) carries the skip")
+                    try expect(code.lowercased().contains("collation"), "\(language.title) carries collation")
+                }
+            },
+
+            SelfTestCase.mainActor(area: area, name: "export-follows-paging-and-header-sort") {
+                let harness = try makeHarness()
+                defer { Task { await harness.tearDown() } }
+                let model = harness.model
+
+                model.start()
+                try await waitForLoad(model)
+                let firstSkip = try expectUnwrap(model.codeExportSpec, "page one spec").skip
+                try expectEqual(firstSkip, 0, "page one exports skip 0")
+
+                model.nextPage()
+                try await waitForLoad(model)
+                let second = try expectUnwrap(model.codeExportSpec, "page two spec")
+                try expectEqual(
+                    second.skip,
+                    model.pageSkip,
+                    "the export follows the user onto page two"
+                )
+
+                model.applyHeaderSort(field: "orderNumber")
+                try await waitForLoad(model)
+                let sorted = try expectUnwrap(model.codeExportSpec, "sorted spec")
+                try expectEqual(
+                    sorted.sort?.keys.first,
+                    "orderNumber",
+                    "a header click reaches the export, not just the run"
+                )
+            },
+
+            SelfTestCase.mainActor(area: area, name: "export-is-refused-while-the-query-is-invalid") {
+                let harness = try makeHarness()
+                defer { Task { await harness.tearDown() } }
+                let model = harness.model
+
+                model.draft.filterText = "{ status: }"
+                try expect(!model.canExportCode, "a filter that does not parse blocks the export")
+                let reason = try expectUnwrap(model.codeExportBlockedReason, "blocked reason")
+                try expect(reason.contains("filter"), "the tooltip names the filter, got: \(reason)")
+                try expect(model.codeExportOffer.source == nil, "no source is offered")
+
+                // Inert, not throwing: a stale ⌘⇧E must not raise a sheet on a broken query.
+                CodeExportPresenter.shared.dismiss()
+                model.exportToLanguage()
+                try expect(!CodeExportPresenter.shared.isPresenting, "a blocked export raises no sheet")
+
+                // A bad *option* blocks it too, and says which one.
+                model.draft.filterText = QueryDraft.seededFilter
+                model.draft.limitText = "0"
+                try expect(!model.canExportCode, "an out-of-range limit blocks the export")
+                let optionReason = try expectUnwrap(model.codeExportBlockedReason, "option reason")
+                try expect(
+                    optionReason.hasPrefix("Limit"),
+                    "the tooltip names the field, got: \(optionReason)"
+                )
+
+                model.draft.limitText = "50"
+                try expect(model.canExportCode, "fixing the option re-enables the export")
+                try expect(model.codeExportBlockedReason == nil, "and clears the tooltip")
+            },
+        ]
     }
 
     // MARK: Performance (PRD §4 — "document page render at 60 fps", measured end to end)

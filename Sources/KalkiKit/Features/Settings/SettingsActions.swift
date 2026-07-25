@@ -169,6 +169,36 @@ enum SettingsActions {
         }
     }
 
+    // MARK: - SET-10 Write audit log
+
+    /// Selects the write audit in the Finder, or opens the folder it will appear in.
+    ///
+    /// The folder is created first, so the button is never a dead end on a fresh install where
+    /// no write has happened yet.
+    @discardableResult
+    static func revealWriteAuditLog(
+        _ injectedAudit: WriteAuditLog? = nil,
+        toasts injectedToasts: ToastCenter? = nil
+    ) -> Bool {
+        let audit = injectedAudit ?? .shared
+        let toasts = injectedToasts ?? .shared
+        let url = audit.fileURL
+        if FileManager.default.fileExists(atPath: url.path) {
+            reveal(url)
+            return true
+        }
+        let folder = url.deletingLastPathComponent()
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            toasts.error("Could not open the audit folder: \(error.localizedDescription)")
+            return false
+        }
+        NSWorkspace.shared.open(folder)
+        toasts.info("No write has been audited yet — Kalki opened the folder the log will appear in.")
+        return false
+    }
+
     /// SET-8 "Reset All Settings": destructive confirm, then the store returns to the PRD
     /// defaults and every live consumer is re-synced.
     static func resetAllFlow(

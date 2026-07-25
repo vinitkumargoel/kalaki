@@ -28,21 +28,21 @@ final class SettingsTests: XCTestCase {
         return url
     }
 
-    // MARK: - Pane inventory (SET-1 … SET-9)
+    // MARK: - Pane inventory (SET-1 … SET-10)
 
     func testEveryPRDSettingsRequirementHasExactlyOnePane() {
-        XCTAssertEqual(SettingsPaneID.allCases.count, 9)
+        XCTAssertEqual(SettingsPaneID.allCases.count, 10)
         XCTAssertEqual(
             SettingsPaneID.allCases.map(\.requirement),
-            (1...9).map { "SET-\($0)" },
-            "the rail order must follow SET-1 … SET-9"
+            ["SET-1", "SET-2", "SET-3", "SET-4", "SET-5", "SET-10", "SET-6", "SET-7", "SET-8", "SET-9"],
+            "Safety (SET-10) sits after Connections in the rail; the rest follow SET-1 … SET-9"
         )
         XCTAssertEqual(
             Set(SettingsPaneID.allCases.map(\.symbol)).count,
-            9,
+            10,
             "two panes share a rail icon"
         )
-        XCTAssertEqual(Set(SettingsPaneID.allCases.map(\.title)).count, 9)
+        XCTAssertEqual(Set(SettingsPaneID.allCases.map(\.title)).count, 10)
     }
 
     func testEverySettingsKeyIsCoveredByResetAndDefaults() {

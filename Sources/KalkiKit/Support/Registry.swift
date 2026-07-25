@@ -41,6 +41,9 @@ enum Registry {
             + ExplainSelfTests.cases
             + ImportExportSelfTests.cases
             + AssistSelfTests.cases
+            + CodeExportSelfTests.cases
+            + LiveTailSelfTests.cases
+            + ProfilerSelfTests.cases
             + IntegrationSelfTests.cases
             + InteractionAuditSelfTests.cases
             + StateAuditSelfTests.cases
@@ -71,6 +74,9 @@ enum Registry {
             + ExplainSnapshots.cases
             + ImportExportSnapshots.cases
             + AssistSnapshots.cases
+            + CodeExportSnapshots.cases
+            + LiveTailSnapshots.cases
+            + ProfilerSnapshots.cases
             + ContextMenuSnapshots.cases
     }
 

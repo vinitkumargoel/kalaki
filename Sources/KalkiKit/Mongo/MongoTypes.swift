@@ -61,6 +61,45 @@ extension Document {
 
 // MARK: - Connection target
 
+/// The non-secret half of an SSH tunnel configuration, as a profile stores it (CONN-4).
+///
+/// The password and key passphrase are deliberately absent: ``MongoTarget`` is `Hashable`, is
+/// copied into published UI rows and ends up in log lines, so a secret living here would leak by
+/// accident. Secrets are fetched from the Keychain at connect time by ``MongoSession``, the same
+/// way the MongoDB password is (CONN-6 / NFR-4).
+public struct SSHTunnelOptions: Sendable, Hashable {
+
+    public enum AuthKind: String, Sendable, Hashable {
+        /// A password, answered through the `SSH_ASKPASS` helper.
+        case password
+        /// An identity file, optionally passphrase-protected.
+        case privateKey
+    }
+
+    public var host: String
+    public var port: Int
+    public var user: String
+    public var authKind: AuthKind
+    public var privateKeyPath: String?
+
+    public init(
+        host: String,
+        port: Int = 22,
+        user: String,
+        authKind: AuthKind = .password,
+        privateKeyPath: String? = nil
+    ) {
+        self.host = host
+        self.port = port
+        self.user = user
+        self.authKind = authKind
+        self.privateKeyPath = privateKeyPath
+    }
+
+    /// `kalki@bastion.example.com:22` — the one-line summary shown next to a tunnelled session.
+    public var summary: String { "\(user)@\(host):\(port)" }
+}
+
 /// Everything ``MongoSession`` needs from a saved connection profile.
 ///
 /// T02 owns `ConnectionProfile`; the service layer deliberately does not depend on that type so
@@ -87,6 +126,9 @@ public struct MongoTarget: Sendable, Hashable, Identifiable {
     public var applicationName: String
     /// Auto-reconnect attempts before the session gives up (CONN-7 / SET-5).
     public var maximumReconnectAttempts: Int
+    /// CONN-4: when set, ``MongoSession`` opens an SSH tunnel and rebinds ``uri`` onto the
+    /// loopback ports before it connects. `nil` means connect direct.
+    public var ssh: SSHTunnelOptions?
 
     public init(
         id: UUID = UUID(),
@@ -98,7 +140,8 @@ public struct MongoTarget: Sendable, Hashable, Identifiable {
         connectTimeoutMS: Int = 10_000,
         socketTimeoutMS: Int = 30_000,
         applicationName: String = "Kalki",
-        maximumReconnectAttempts: Int = 5
+        maximumReconnectAttempts: Int = 5,
+        ssh: SSHTunnelOptions? = nil
     ) {
         self.id = id
         self.name = name
@@ -110,6 +153,7 @@ public struct MongoTarget: Sendable, Hashable, Identifiable {
         self.socketTimeoutMS = socketTimeoutMS
         self.applicationName = applicationName
         self.maximumReconnectAttempts = maximumReconnectAttempts
+        self.ssh = ssh
     }
 }
 

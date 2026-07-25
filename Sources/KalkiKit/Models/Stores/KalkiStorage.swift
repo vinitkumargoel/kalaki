@@ -7,6 +7,7 @@ import Foundation
 /// ```
 /// ~/Library/Application Support/Kalki/connections.json
 /// ~/Library/Application Support/Kalki/history.json
+/// ~/Library/Application Support/Kalki/write-audit.jsonl
 /// ~/Library/Logs/Kalki/
 /// ```
 enum KalkiStorage {
@@ -14,6 +15,11 @@ enum KalkiStorage {
     static let folderName = "Kalki"
     static let connectionsFileName = "connections.json"
     static let historyFileName = "history.json"
+    /// Safe Mode's append-only write audit (``WriteAuditLog``). JSON *lines*, not a JSON
+    /// document, so appending never rewrites what is already on disk.
+    static let writeAuditFileName = "write-audit.jsonl"
+    /// The single rotated generation kept behind ``writeAuditFileName``, so the audit is bounded.
+    static let rotatedWriteAuditFileName = "write-audit.1.jsonl"
 
     /// `~/Library/Application Support/Kalki`, created on demand.
     static var defaultDirectory: URL {
@@ -48,6 +54,19 @@ enum KalkiStorage {
     static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(dateFormatter.string(from: date))
+        }
+        return encoder
+    }
+
+    /// Encoder for a JSON-*lines* file: identical date and key-order rules to ``makeEncoder()``,
+    /// but never pretty-printed — one record has to fit on one line or the file stops being
+    /// append-only readable.
+    static func makeLineEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
             try container.encode(dateFormatter.string(from: date))

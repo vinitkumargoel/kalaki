@@ -251,6 +251,23 @@ final class ConnectionEditViewModel: ObservableObject {
         return "A connection named “\(typed)” already exists — this one will be saved as “\(resolved)”."
     }
 
+    // MARK: - Driver capability (GAPS.md §1.2 / §1.3)
+
+    /// Banner text for the Authentication tab when the selected method cannot be performed.
+    ///
+    /// Deliberately advisory: an unsupported method never blocks Save. The persisted profile is
+    /// the user's, the driver fork that will honour it is planned, and refusing to store what
+    /// they chose would lose data to make a point.
+    var authCapabilityWarning: String? { DriverCapabilities.selectionWarning(for: form.authMethod) }
+
+    /// TLS settings this form carries that the driver silently drops.
+    var ignoredTLSSettings: [DriverCapabilities.TLSFeature] {
+        DriverCapabilities.ignoredTLSSettings(in: form)
+    }
+
+    /// Banner text for the TLS tab, or `nil` when nothing on it is being ignored.
+    var tlsCapabilityWarning: String? { DriverCapabilities.warning(forIgnored: ignoredTLSSettings) }
+
     /// Tooltip for the Test Connection button — it works even on an unsaved, undirty form.
     var testBlockedReason: String? {
         if connectionStringError != nil { return "Fix the connection string first." }
@@ -353,6 +370,20 @@ final class ConnectionEditViewModel: ObservableObject {
     func runTest() {
         guard canTest else { return }
         testTask?.cancel()
+
+        // Refuse before the driver does. MongoKitten answers an unimplemented mechanism with
+        // `unsupportedAuthenticationMechanism` only after DNS, TCP and a full hello round trip,
+        // and the panel would then read as though the *server* rejected the user (GAPS.md §1.2).
+        if let blocked = DriverCapabilities.connectionFailure(for: form.authMethod) {
+            test = .failure(
+                ConnectionTestFailure.unsupportedMechanism(
+                    form.authMethod,
+                    error: blocked,
+                    hostsSummary: form.hostsSummary
+                )
+            )
+            return
+        }
 
         let target = form.testTarget
         let secret = form.password.isEmpty ? nil : form.password

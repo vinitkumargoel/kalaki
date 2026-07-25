@@ -104,10 +104,13 @@ KALKI_SMOKE=1 swift run Kalki     # prints SMOKE OK, exits 0
 swift build -c release
 ```
 
-Self-test areas: `all, a11y, aggregation, connection-edit, connection-manager, document-crud,
-documents, explain, harness, import-export, indexes, integration, interaction, json-tree, models,
-mongo, monitoring, overview, palette, schema, settings, shell, states, table, validation, welcome,
-workspace`.
+Self-test areas: `all, a11y, aggregation, assist, code-export, connection-edit, connection-manager,
+document-crud, documents, explain, harness, import-export, indexes, integration, interaction,
+json-tree, live-tail, models, mongo, monitoring, overview, palette, profiler, resilience, schema,
+settings, shell, states, table, validation, welcome, workspace`.
+
+`live-tail` and the change-stream half of `mongo` need the `rs0` replica set on 27018/27019/27020;
+a standalone server cannot open a change stream at all.
 
 `KALKI_WATCHDOG_SECONDS=<n>` tightens the watchdog that caps every headless mode, so an unattended
 run can never wedge.

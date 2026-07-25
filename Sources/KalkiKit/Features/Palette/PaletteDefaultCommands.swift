@@ -18,6 +18,10 @@ enum PaletteDefaultCommands {
         PaletteCommandRegistry.register(connectionCommands)
         PaletteCommandRegistry.register(appCommands)
         PaletteCommandRegistry.register(destructiveCommands)
+        // Declared in `CodeExportCommands.swift` because both rows read the *active tab's* live
+        // state rather than anything the palette knows — the extension point `PaletteCommand`
+        // documents. Installing them from here keeps `KalkiModules` untouched.
+        CodeExportPaletteCommands.install()
     }
 
     // MARK: - Namespace navigation

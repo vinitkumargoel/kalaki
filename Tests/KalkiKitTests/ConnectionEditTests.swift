@@ -172,6 +172,245 @@ final class ConnectionFormSyncTests: XCTestCase {
     }
 }
 
+// MARK: - Driver capability gating (GAPS.md §1.2 / §1.3)
+
+/// The editor is allowed to *offer* only what the bundled driver can *do*. These tests pin the
+/// capability table itself, so a driver bump that quietly changes the answer fails here rather
+/// than in a user's handshake.
+final class DriverCapabilityTests: XCTestCase {
+
+    func testEveryAuthMethodHasAnExplicitVerdict() {
+        let supported: Set<AuthMethod> = [.none, .scramUserPass]
+        for method in AuthMethod.allCases {
+            XCTAssertEqual(
+                DriverCapabilities.supports(method),
+                supported.contains(method),
+                "\(method.rawValue)"
+            )
+        }
+        XCTAssertEqual(AuthMethod.allCases.count, 6, "the table must cover every case")
+    }
+
+    func testUnsupportedMethodsCarryATooltipThatNamesTheMechanism() throws {
+        for method in AuthMethod.allCases where !DriverCapabilities.supports(method) {
+            let note = try XCTUnwrap(DriverCapabilities.unavailabilityNote(for: method), method.rawValue)
+            XCTAssertTrue(note.contains(method.title), note)
+            XCTAssertTrue(note.contains("MongoKitten"), note)
+            XCTAssertTrue(note.contains("SCRAM"), note)
+            if let mechanism = method.uriMechanism {
+                XCTAssertTrue(note.contains(mechanism), note)
+            }
+        }
+    }
+
+    func testSupportedMethodsProduceNoNoteWarningOrFailure() {
+        for method in AuthMethod.allCases where DriverCapabilities.supports(method) {
+            XCTAssertNil(DriverCapabilities.unavailabilityNote(for: method), method.rawValue)
+            XCTAssertNil(DriverCapabilities.selectionWarning(for: method), method.rawValue)
+            XCTAssertNil(DriverCapabilities.remedy(for: method), method.rawValue)
+            XCTAssertNil(DriverCapabilities.connectionFailure(for: method), method.rawValue)
+        }
+    }
+
+    func testTheWarningBannerNamesBothTheProblemAndTheWayOut() throws {
+        let warning = try XCTUnwrap(DriverCapabilities.selectionWarning(for: .x509))
+        XCTAssertTrue(warning.contains("X.509"), warning)
+        XCTAssertTrue(warning.contains("will not connect"), warning)
+        XCTAssertTrue(warning.contains(DriverCapabilities.fallbackMethod.title), warning)
+        XCTAssertTrue(warning.contains("kept"), "the banner must say the setting survives: \(warning)")
+    }
+
+    func testPreflightFailureIsClassifiedAsAuthAndNamesTheMechanism() throws {
+        for method in AuthMethod.allCases where !DriverCapabilities.supports(method) {
+            let error = try XCTUnwrap(DriverCapabilities.connectionFailure(for: method), method.rawValue)
+            guard case .auth(let message) = error else {
+                return XCTFail("\(method.rawValue) was classified as \(error), not .auth")
+            }
+            XCTAssertTrue(message.contains(method.title), message)
+            if let mechanism = method.uriMechanism {
+                XCTAssertTrue(message.contains(mechanism), message)
+            }
+            XCTAssertFalse(error.isRetryable, "\(method.rawValue) is not worth retrying")
+        }
+    }
+
+    func testOnlyTheCAFileIsHonouredOnTheTLSTab() {
+        XCTAssertTrue(DriverCapabilities.supports(.certificateAuthorityFile))
+        XCTAssertNil(DriverCapabilities.unavailabilityNote(for: .certificateAuthorityFile))
+
+        for feature in DriverCapabilities.TLSFeature.allCases where feature != .certificateAuthorityFile {
+            XCTAssertFalse(DriverCapabilities.supports(feature), feature.rawValue)
+            XCTAssertNotNil(DriverCapabilities.unavailabilityNote(for: feature), feature.rawValue)
+        }
+    }
+
+    func testIgnoredTLSSettingsOnlyCountWhatIsActuallySet() throws {
+        var form = try ConnectionEditProbe.form(uri: DevServers.standalone, tls: true)
+        XCTAssertEqual(DriverCapabilities.ignoredTLSSettings(in: form), [])
+
+        form.tlsCAPath = "/etc/ssl/ca.pem"
+        XCTAssertEqual(
+            DriverCapabilities.ignoredTLSSettings(in: form), [],
+            "the CA file works — flagging it would be over-disabling"
+        )
+
+        form.tlsCertificatePath = "/etc/ssl/client.pem"
+        XCTAssertEqual(DriverCapabilities.ignoredTLSSettings(in: form), [.clientCertificate])
+
+        form.tlsKeyPath = "/etc/ssl/client.key"
+        form.keyPassphrase = "secret"
+        form.tlsAllowInvalidCertificates = true
+        XCTAssertEqual(
+            DriverCapabilities.ignoredTLSSettings(in: form),
+            [.clientCertificate, .clientKey, .clientKeyPassphrase, .allowInvalidCertificates]
+        )
+
+        let warning = try XCTUnwrap(
+            DriverCapabilities.warning(forIgnored: DriverCapabilities.ignoredTLSSettings(in: form))
+        )
+        XCTAssertTrue(warning.contains("CA file"), warning)
+        XCTAssertTrue(warning.contains("client certificate"), warning)
+
+        form.tlsEnabled = false
+        XCTAssertEqual(
+            DriverCapabilities.ignoredTLSSettings(in: form), [],
+            "with TLS off there is no TLS configuration to be misled about"
+        )
+    }
+
+    /// The passphrase field is shared with the SSH tab, so it only counts as an ignored *TLS*
+    /// setting when there is a client certificate or key for it to unlock.
+    func testAPassphraseWithoutClientMaterialIsNotBlamedOnTLS() throws {
+        var form = try ConnectionEditProbe.form(uri: DevServers.standalone, tls: true)
+        form.keyPassphrase = "ssh-key-passphrase"
+        XCTAssertEqual(DriverCapabilities.ignoredTLSSettings(in: form), [])
+    }
+}
+
+// MARK: - Capability gating in the sheet
+
+@MainActor
+final class ConnectionEditCapabilityGatingTests: XCTestCase {
+
+    private func sandbox() -> (ProfilesStore, SecretsStore) {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kalki-tests-capability-\(UUID().uuidString)", isDirectory: true)
+        return (ProfilesStore(directory: directory, purgesKeychainOnRemove: false), SecretsStore())
+    }
+
+    private func model(uri: String = DevServers.standalone) -> ConnectionEditViewModel {
+        let (profiles, secrets) = sandbox()
+        return ConnectionEditViewModel(
+            request: ConnectionEditRequest(profile: nil, prefilledURI: uri),
+            profiles: profiles,
+            secrets: secrets,
+            toasts: ToastCenter(),
+            confirms: ConfirmCenter()
+        )
+    }
+
+    func testTestConnectionRejectsAnUnsupportedMechanismWithoutTouchingTheNetwork() throws {
+        let model = model(uri: DevServers.timingOut)
+        model.binding(\.name).wrappedValue = "x509"
+        model.binding(\.authMethod).wrappedValue = .x509
+
+        // A black-holed host: reaching the network would take seconds, so a fast answer here is
+        // proof the capability gate ran first.
+        let started = Date()
+        model.runTest()
+        let elapsedMS = Date().timeIntervalSince(started) * 1000
+
+        let failure = try XCTUnwrap(ConnectionEditProbe.failure(model.test), "got \(model.test)")
+        XCTAssertLessThan(elapsedMS, 250, "the gate went to the network")
+        XCTAssertEqual(failure.headline, "X.509 is not supported")
+        XCTAssertTrue(failure.continuation.contains("SCRAM"), failure.continuation)
+        XCTAssertTrue(failure.cause.contains("Nothing was sent"), failure.cause)
+        XCTAssertTrue(
+            failure.cause.contains(DriverCapabilities.fallbackMethod.title),
+            "the panel must say what to switch to: \(failure.cause)"
+        )
+        XCTAssertTrue(failure.details.contains("MONGODB-X509"), failure.details)
+        XCTAssertFalse(failure.isRetryable)
+    }
+
+    func testASupportedMechanismStillReachesTheRunner() {
+        let model = model()
+        model.binding(\.name).wrappedValue = "plain"
+        model.runTest()
+        XCTAssertTrue(model.test.isRunning, "a supported mechanism must not be short-circuited")
+        model.cancelTest()
+    }
+
+    func testAnUnsupportedMethodWarnsButNeverBlocksSave() throws {
+        let model = model()
+        model.binding(\.name).wrappedValue = "acme-mtls"
+        model.binding(\.authMethod).wrappedValue = .ldap
+        model.binding(\.username).wrappedValue = "app_rw"
+
+        XCTAssertNotNil(model.authCapabilityWarning)
+        XCTAssertNil(model.saveBlockedReason, "the warning must be advisory, not a validation error")
+        XCTAssertTrue(model.canSave)
+    }
+
+    func testAnUnsupportedProfileRoundTripsThroughSaveAndLoadUnchanged() throws {
+        // Saving writes secrets, so keep the developer's own Keychain out of it.
+        let previousService = KeychainVault.serviceName
+        KeychainVault.serviceName = "com.kalkidb.secrets.tests.capability-gating"
+        defer {
+            KeychainVault.deleteAll()
+            KeychainVault.serviceName = previousService
+        }
+
+        let (profiles, secrets) = sandbox()
+        let model = ConnectionEditViewModel(
+            request: ConnectionEditRequest(profile: nil, prefilledURI: DevServers.standalone),
+            profiles: profiles,
+            secrets: secrets,
+            toasts: ToastCenter(),
+            confirms: ConfirmCenter()
+        )
+        model.binding(\.name).wrappedValue = "acme-mtls"
+        model.binding(\.authMethod).wrappedValue = .x509
+        model.binding(\.tlsEnabled).wrappedValue = true
+        model.binding(\.tlsCAPath).wrappedValue = "/etc/ssl/acme-ca.pem"
+        model.binding(\.tlsCertificatePath).wrappedValue = "/etc/ssl/acme-client.pem"
+        model.binding(\.tlsKeyPath).wrappedValue = "/etc/ssl/acme-client.key"
+        model.binding(\.tlsAllowInvalidCertificates).wrappedValue = true
+        XCTAssertTrue(model.save(), model.saveBlockedReason ?? "-")
+
+        let saved = try XCTUnwrap(profiles.profiles.first)
+        XCTAssertEqual(saved.authMethod, .x509)
+        XCTAssertEqual(saved.tls.certificatePath, "/etc/ssl/acme-client.pem")
+        XCTAssertEqual(saved.tls.keyPath, "/etc/ssl/acme-client.key")
+        XCTAssertTrue(saved.tls.allowInvalidCertificates)
+
+        let reopened = ConnectionEditViewModel(
+            request: ConnectionEditRequest(profile: saved),
+            profiles: profiles,
+            secrets: secrets,
+            toasts: ToastCenter(),
+            confirms: ConfirmCenter()
+        )
+        XCTAssertEqual(reopened.form.authMethod, .x509)
+        XCTAssertFalse(reopened.isDirty, "reloading an X.509 profile reported a phantom change")
+        XCTAssertNotNil(reopened.authCapabilityWarning)
+        XCTAssertNotNil(reopened.tlsCapabilityWarning)
+
+        let rebuilt = reopened.form.makeProfile()
+        XCTAssertEqual(rebuilt.uriString, saved.uriString)
+        XCTAssertEqual(rebuilt.authMethod, saved.authMethod)
+        XCTAssertEqual(rebuilt.tls, saved.tls)
+    }
+
+    func testASupportedProfileShowsNoCapabilityBanners() throws {
+        let model = model(uri: DevServers.authRoot)
+        model.binding(\.name).wrappedValue = "auth-root"
+        XCTAssertEqual(model.form.authMethod, .scramUserPass)
+        XCTAssertNil(model.authCapabilityWarning)
+        XCTAssertNil(model.tlsCapabilityWarning)
+    }
+}
+
 // MARK: - Syntax colouring
 
 final class ConnectionStringSyntaxTests: XCTestCase {

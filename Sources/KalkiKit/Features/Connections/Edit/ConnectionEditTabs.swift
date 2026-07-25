@@ -165,12 +165,24 @@ private struct AuthenticationTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing12) {
+            // A profile that already selects a mechanism the bundled driver cannot perform still
+            // loads, edits and saves unchanged — it simply will not connect. Saying so here beats
+            // an opaque `unsupportedAuthenticationMechanism` halfway through a handshake.
+            if let warning = model.authCapabilityWarning {
+                ErrorBanner(text: warning)
+                    .frame(maxWidth: 424, alignment: .leading)
+            }
+
             FormRow(label: "Method") {
                 EditPopup(
                     selection: model.binding(\.authMethod),
                     options: AuthMethod.allCases.map { (value: $0, title: $0.title) },
                     label: "Authentication method",
-                    help: "Sets authMechanism in the connection string"
+                    help: DriverCapabilities.unavailabilityNote(for: method)
+                        ?? "Sets authMechanism in the connection string. The bundled "
+                            + "\(DriverCapabilities.driverName) driver performs SCRAM only.",
+                    isOptionEnabled: { DriverCapabilities.supports($0) },
+                    optionUnavailableNote: { DriverCapabilities.unavailabilityNote(for: $0) }
                 )
             }
 
@@ -222,9 +234,14 @@ private struct AuthenticationTab: View {
 
             if method == .x509 {
                 FormRow(label: "Certificate") {
-                    Text("X.509 uses the client certificate from the TLS/SSL tab.")
-                        .font(Theme.body)
-                        .foregroundColor(Theme.textSecondary)
+                    Text(
+                        "X.509 would take the client certificate from the TLS/SSL tab — the bundled "
+                            + "\(DriverCapabilities.driverName) driver loads neither."
+                    )
+                    .font(Theme.body)
+                    .foregroundColor(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 280, alignment: .leading)
                 }
             }
         }
@@ -249,6 +266,14 @@ private struct TLSTab: View {
             }
 
             if model.form.tlsEnabled {
+                // Only fires when the profile actually carries one of the ignored settings, so a
+                // plain CA-file connection — which works — is never nagged about.
+                if let warning = model.tlsCapabilityWarning {
+                    ErrorBanner(text: warning)
+                        .frame(maxWidth: 424, alignment: .leading)
+                }
+
+                // The one TLS control the driver honours: `tlsCAFile` becomes its trust roots.
                 FormRow(label: "CA file", note: "tlsCAFile") {
                     EditFilePickerRow(
                         path: model.binding(\.tlsCAPath),
@@ -263,11 +288,13 @@ private struct TLSTab: View {
                     }
                 }
 
-                FormRow(label: "Client certificate", note: "tlsCertificateKeyFile") {
+                FormRow(label: "Client certificate", note: "tlsCertificateKeyFile — saved, not sent.") {
                     EditFilePickerRow(
                         path: model.binding(\.tlsCertificatePath),
                         placeholder: "none",
-                        label: "Client certificate file"
+                        label: "Client certificate file",
+                        isEnabled: DriverCapabilities.supports(.clientCertificate),
+                        help: DriverCapabilities.unavailabilityNote(for: .clientCertificate)
                     ) {
                         model.pickFile(
                             prompt: "Choose a client certificate",
@@ -281,7 +308,9 @@ private struct TLSTab: View {
                     EditFilePickerRow(
                         path: model.binding(\.tlsKeyPath),
                         placeholder: "none",
-                        label: "Client key file"
+                        label: "Client key file",
+                        isEnabled: DriverCapabilities.supports(.clientKey),
+                        help: DriverCapabilities.unavailabilityNote(for: .clientKey)
                     ) {
                         model.pickFile(
                             prompt: "Choose a client key",
@@ -295,7 +324,9 @@ private struct TLSTab: View {
                     EditTextField(
                         text: model.binding(\.keyPassphrase),
                         secure: true,
-                        label: "Client key passphrase"
+                        isEnabled: DriverCapabilities.supports(.clientKeyPassphrase),
+                        label: "Client key passphrase",
+                        help: DriverCapabilities.unavailabilityNote(for: .clientKeyPassphrase)
                     )
                 }
 
@@ -304,21 +335,25 @@ private struct TLSTab: View {
                         EditCheckbox(
                             isOn: model.binding(\.tlsAllowInvalidCertificates),
                             title: "Allow invalid certificates",
-                            help: "Disables certificate validation — only for a server you control"
+                            help: DriverCapabilities.unavailabilityNote(for: .allowInvalidCertificates),
+                            isEnabled: DriverCapabilities.supports(.allowInvalidCertificates)
                         )
+                        // The old copy here warned that validation was off. It never was: the
+                        // driver has no code path that turns it off, so the honest note is that
+                        // the box is remembered and disregarded.
                         if model.form.tlsAllowInvalidCertificates {
-                            Text("Certificate validation is off — this connection can be intercepted.")
+                            Text("Kept with the profile, but validation stays on — the driver never reads it.")
                                 .font(Theme.caption)
-                                .foregroundColor(Theme.warningText)
+                                .foregroundColor(Theme.errorText)
                                 .padding(.horizontal, Theme.spacing8)
                                 .padding(.vertical, 3)
                                 .background(
                                     RoundedRectangle(cornerRadius: Theme.radiusBadge, style: .continuous)
-                                        .fill(Theme.warningBackground)
+                                        .fill(Theme.errorBackground)
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: Theme.radiusBadge, style: .continuous)
-                                        .strokeBorder(Theme.warningBorder, lineWidth: Theme.hairline)
+                                        .strokeBorder(Theme.errorBorder, lineWidth: Theme.hairline)
                                 )
                         }
                     }

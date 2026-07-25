@@ -56,6 +56,63 @@ enum AggregationSmokeSteps {
                 )
             },
 
+            // GAPS §3. The generator was built in the previous wave and wired here; the thing a
+            // booted app can go wrong at is the *wiring* — a palette row that was never
+            // registered, or an export that reads a pipeline the tab did not run.
+            SmokeStep(name: "aggregation/export-to-language-is-reachable-and-exports-what-ran") {
+                KalkiModules.installAll()
+                try expect(
+                    PaletteCommandRegistry.contains(id: "codeexport.pipeline"),
+                    "the ⌘K row “Export the … pipeline to a language…” is not registered"
+                )
+                try expect(
+                    PaletteCommandRegistry.contains(id: "codeexport.find"),
+                    "the ⌘K row “Export the … query to a language…” is not registered"
+                )
+
+                let harness = try AggregationSelfTests.makeHarness()
+                let model = harness.model
+                model.installPreviewState(
+                    stages: AggregationSelfTests.stages(AggregationSelfTests.designPipeline),
+                    page: nil,
+                    phase: .idle
+                )
+                model.run()
+                try await AggregationSelfTests.waitForRun(model)
+
+                let shown = model.page?.docs.count ?? 0
+                let exported = model.executablePipeline ?? []
+                let offer = model.codeExportOffer
+                let uri = harness.profile.uriString
+                let code = offer.source.map {
+                    CodeExporter.code(
+                        CodeExportRequest(source: $0, language: .mongosh, connectionURI: uri)
+                    )
+                }
+                await harness.tearDown()
+
+                try expect(shown > 0, "the live pipeline returned nothing to export")
+                try expect(offer.isReady, "the export is blocked: \(offer.blockedReason ?? "")")
+                try expectEqual(
+                    exported.last?.keys.first,
+                    "$limit",
+                    "the exported pipeline is missing the page window the session appends"
+                )
+                let snippet = try expectUnwrap(code, "generated mongosh snippet")
+                try expect(
+                    snippet.contains("getCollection(\"orders\")") && snippet.contains(".aggregate("),
+                    "the snippet does not target the collection; got \(snippet.prefix(160))"
+                )
+                try expect(
+                    snippet.contains("$limit"),
+                    "the snippet dropped the page window the tab ran with"
+                )
+                try expect(
+                    !snippet.contains("<password>") || uri.contains("@"),
+                    "a URI with no credentials must not gain a placeholder password"
+                )
+            },
+
             SmokeStep(name: "aggregation/stage-preview-samples-the-live-server") {
                 let harness = try AggregationSelfTests.makeHarness()
                 let model = harness.model

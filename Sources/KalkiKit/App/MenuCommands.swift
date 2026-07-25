@@ -116,6 +116,7 @@ struct MenuCommands: Commands {
             CommandItem(.newCollection)
             CommandItem(.importData)
             CommandItem(.exportData)
+            CommandItem(.exportCode)
             Divider()
             CommandItem(.refresh)
         }

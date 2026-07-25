@@ -58,6 +58,7 @@ enum AppCommand: String, CaseIterable, Identifiable, Sendable {
     case newCollection
     case importData
     case exportData
+    case exportCode
     case refresh
 
     // Global cancel (Esc) — handled by the focused surface, listed for SET-7 completeness.
@@ -104,6 +105,7 @@ enum AppCommand: String, CaseIterable, Identifiable, Sendable {
         case .newCollection: return "New Collection…"
         case .importData: return "Import…"
         case .exportData: return "Export…"
+        case .exportCode: return "Export to Language…"
         case .refresh: return "Refresh"
         case .cancel: return "Cancel / close / clear"
         }
@@ -253,6 +255,7 @@ enum Shortcuts {
         // Query
         Shortcut(.runQuery, group: .query, key: "\r"),
         Shortcut(.queryHistory, group: .query, key: "y"),
+        Shortcut(.exportCode, group: .query, key: "e", modifiers: [.command, .shift]),
 
         // Views
         Shortcut(.viewTable, group: .views, key: "1"),

@@ -27,6 +27,8 @@ struct DocumentsView: View {
         .background(Theme.contentBackground)
         .onAppear { model.start() }
         .onDisappear { model.stop() }
+        // Publishes the current find to the ⌘K palette while this tab is on screen.
+        .codeExportTarget(tab: model.tabID) { [weak model] in model?.codeExportOffer }
         .appAction(.runQuery, enabled: model.draft.isRunnable && !model.phase.isRunning) {
             model.run()
         }

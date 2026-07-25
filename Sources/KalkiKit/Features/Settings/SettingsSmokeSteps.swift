@@ -56,7 +56,7 @@ enum SettingsSmokeSteps {
                 )
             },
 
-            SmokeStep(name: "settings/nine-panes-lay-out-under-appkit") {
+            SmokeStep(name: "settings/every-pane-lays-out-under-appkit") {
                 // ImageRenderer is forgiving; a real NSHostingView is not. Every pane has to
                 // produce a non-degenerate layout with the app's live stores behind it.
                 for pane in SettingsPaneID.allCases {
@@ -65,6 +65,7 @@ enum SettingsSmokeSteps {
                             settings: .shared,
                             history: .shared,
                             profiles: .shared,
+                            audit: .shared,
                             selection: pane
                         )
                     )

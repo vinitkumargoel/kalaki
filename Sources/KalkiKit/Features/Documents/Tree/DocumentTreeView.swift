@@ -124,11 +124,12 @@ struct DocumentTreeView: View {
                 node: node,
                 isFocused: tree.focusedIndex == index,
                 isSelected: model.selection.contains(node.id.document),
+                onSelect: {
+                    tree.focus(index: index)
+                    tree.select(node, in: model)
+                },
                 rowIndex: index
-            ) {
-                tree.focus(index: index)
-                tree.select(node, in: model)
-            }
+            )
         case .more(let parent, let depth, let remaining):
             Button {
                 tree.revealMore(parent)

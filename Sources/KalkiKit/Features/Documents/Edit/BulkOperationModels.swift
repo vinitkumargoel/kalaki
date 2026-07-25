@@ -34,6 +34,9 @@ class BulkOperationModel: ObservableObject {
 
     @Published fileprivate(set) var match: BulkMatchState = .idle
     @Published private(set) var isRunning = false
+    /// The Safe Mode measurement taken immediately before the confirmation. `nil` until the user
+    /// presses Run — the debounced ``match`` is what the sheet shows while they type.
+    @Published private(set) var impact: WriteImpact?
 
     private var countTask: Task<Void, Never>?
 
@@ -111,8 +114,34 @@ class BulkOperationModel: ObservableObject {
         match = state
     }
 
+    /// Snapshot fixture seam: `ImageRenderer` is synchronous and cannot await the two counts a
+    /// real measurement needs, so the pictures are handed the impact their dialog would carry.
+    func installFixture(impact: WriteImpact) {
+        self.impact = impact
+        if let affected = impact.affected { installMatch(.counted(affected)) }
+    }
+
     func beginRun() { isRunning = true }
     func endRun() { isRunning = false }
+
+    /// Measures the blast radius against the live server, publishes it, and returns it.
+    ///
+    /// The number in the dialog has to be the number *now*, not the number when the sheet opened,
+    /// so this runs fresh and undebounced immediately before asking.
+    fileprivate func measure(_ operation: WriteImpact.Operation) async -> WriteImpact {
+        let impact = await mutations.writeImpact(
+            operation: operation,
+            filter: filter,
+            filterText: filterText
+        )
+        self.impact = impact
+        if let affected = impact.affected {
+            match = .counted(affected)
+        } else if let failure = impact.countFailure, failure != .cancelled {
+            match = .failed(failure.localizedDescription)
+        }
+        return impact
+    }
 }
 
 // MARK: - Update Many… (CRUD-5)
@@ -149,39 +178,44 @@ final class BulkUpdateModel: BulkOperationModel {
         return count == 1 ? "Update 1 Document" : "Update \(ShortCount.exact(count)) Documents"
     }
 
-    /// Runs the update behind a destructive-weight confirmation. Returns `true` when the sheet
-    /// should close.
+    /// Runs the update behind a Safe Mode impact preview and a destructive-weight confirmation.
+    /// Returns `true` when the sheet should close.
     @discardableResult
     func run(confirms: ConfirmCenter? = nil) async -> Bool {
         let confirms = confirms ?? .shared
         guard canRun, let update = status.document else { return false }
 
-        // The number in the dialog has to be the number now, not the number when the sheet
-        // opened, so the count is taken fresh and undebounced immediately before asking.
-        let live = try? await mutations.matchCount(filter: filter)
-        if let live { match = .counted(live) }
-
-        let countText: String
-        if let live {
-            countText = "\(live.displayText) document(s) match \(filterText.replacingOccurrences(of: "\n", with: " "))"
-        } else {
-            countText = "Kalki could not count the matching documents; the update still applies to all of them."
-        }
+        let impact = await measure(.update)
+        let policy = mutations.safeModePolicy
+        let typeToConfirm = impact.typeToConfirm(policy: policy)
 
         let confirmed = await confirms.destructive(
-            title: "Update many documents?",
-            message: matchesWholeCollection
-                ? "The filter is empty, so this updates every document in \(namespaceText)."
-                : "This applies the update to every document matching the current filter in \(namespaceText).",
-            confirmLabel: confirmLabel,
-            countText: countText,
+            title: impact.title,
+            message: impact.message,
+            confirmLabel: impact.confirmLabel,
+            countText: impact.countText,
+            typeToConfirm: typeToConfirm,
             prodWeight: isProduction
         )
-        guard confirmed else { return false }
+        guard confirmed else {
+            mutations.recordCancelledBulkWrite(
+                operation: .update,
+                filter: filter,
+                update: update,
+                impact: impact,
+                typedConfirmation: typeToConfirm != nil
+            )
+            return false
+        }
 
         beginRun()
         defer { endRun() }
-        switch await mutations.updateMany(filter: filter, update: update) {
+        switch await mutations.updateMany(
+            filter: filter,
+            update: update,
+            impact: impact,
+            typedConfirmation: typeToConfirm != nil
+        ) {
         case .success:
             draft.markClean()
             didRun = true
@@ -215,11 +249,13 @@ final class BulkDeleteModel: BulkOperationModel {
         return count == 1 ? "Delete 1 Document" : "Delete \(ShortCount.exact(count)) Documents"
     }
 
-    /// CRUD-5: above ten thousand matches the user types the collection name to enable the button.
+    /// CRUD-5's original rule, kept as the policy-free form used by the CRUD-5 tests: above the
+    /// shipped threshold the user types the collection name to enable the button.
     ///
-    /// A `nil` count means the live count could not be taken (the `countDocuments` timed out or
-    /// the server refused it) — which is most likely on exactly the huge collections the gate
-    /// exists for, so an unknown count demands the typed name too.
+    /// The live path no longer calls this — it goes through
+    /// ``WriteImpact/typeToConfirm(policy:)``, which knows about the empty filter, the PROD flag
+    /// and the SET-10 setting as well as the count. A `nil` count still demands the typed name:
+    /// an unmeasurable count is most likely on exactly the huge collections the gate exists for.
     nonisolated static func typeToConfirm(collection: String, count: Int64?) -> String? {
         guard let count else { return collection }
         guard count > DocumentEditMetrics.typeToConfirmThreshold else { return nil }
@@ -231,36 +267,41 @@ final class BulkDeleteModel: BulkOperationModel {
         let confirms = confirms ?? .shared
         guard canRun else { return false }
 
-        let live = try? await mutations.matchCount(filter: filter)
-        if let live { match = .counted(live) }
+        let impact = await measure(.delete)
 
-        if let live, live.value == 0 {
+        if let affected = impact.affectedCount, affected == 0 {
             ToastCenter.shared.warning("Nothing to delete — the current filter matches no documents.")
             return false
         }
 
-        let countText: String
-        if let live {
-            countText = "\(live.displayText) document(s) match \(filterText.replacingOccurrences(of: "\n", with: " "))"
-        } else {
-            countText = "Kalki could not count the matching documents; the delete still removes all of them."
-        }
+        let policy = mutations.safeModePolicy
+        let typeToConfirm = impact.typeToConfirm(policy: policy)
 
         let confirmed = await confirms.destructive(
-            title: "Delete many documents?",
-            message: matchesWholeCollection
-                ? "The filter is empty, so this permanently removes every document in \(namespaceText)."
-                : "This permanently removes every document matching the current filter in \(namespaceText).",
-            confirmLabel: confirmLabel,
-            countText: countText,
-            typeToConfirm: Self.typeToConfirm(collection: mutations.collection, count: live?.value),
+            title: impact.title,
+            message: impact.message,
+            confirmLabel: impact.confirmLabel,
+            countText: impact.countText,
+            typeToConfirm: typeToConfirm,
             prodWeight: isProduction
         )
-        guard confirmed else { return false }
+        guard confirmed else {
+            mutations.recordCancelledBulkWrite(
+                operation: .delete,
+                filter: filter,
+                impact: impact,
+                typedConfirmation: typeToConfirm != nil
+            )
+            return false
+        }
 
         beginRun()
         defer { endRun() }
-        switch await mutations.deleteMany(filter: filter) {
+        switch await mutations.deleteMany(
+            filter: filter,
+            impact: impact,
+            typedConfirmation: typeToConfirm != nil
+        ) {
         case .success:
             didRun = true
             return true

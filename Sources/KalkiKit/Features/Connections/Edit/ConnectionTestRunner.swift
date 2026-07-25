@@ -61,6 +61,30 @@ struct ConnectionTestFailure: Equatable, Sendable {
     /// One line for VoiceOver, tooltips and the self-test log.
     var summary: String { "\(headline) \(continuation) \(cause)" }
 
+    /// The panel shown when Kalki stops a test the bundled driver could never finish
+    /// (``DriverCapabilities``). No server was contacted, so the copy must not imply one was —
+    /// which is exactly why this is not routed through ``make(error:phase:…)``, whose auth branch
+    /// says "Server reached in N ms".
+    static func unsupportedMechanism(
+        _ method: AuthMethod,
+        error: KalkiError,
+        hostsSummary: String
+    ) -> ConnectionTestFailure {
+        var causeLines = ["Nothing was sent to \(hostsSummary)."]
+        if let remedy = DriverCapabilities.remedy(for: method) { causeLines.append(remedy) }
+        return ConnectionTestFailure(
+            headline: "\(method.title) is not supported",
+            continuation: "— the bundled \(DriverCapabilities.driverName) driver authenticates with SCRAM only.",
+            cause: causeLines.joined(separator: " "),
+            details: [
+                String(describing: error),
+                error.errorDescription ?? "",
+                "phase: not started · hosts: \(hostsSummary)",
+            ].filter { !$0.isEmpty }.joined(separator: "\n"),
+            isRetryable: false
+        )
+    }
+
     static func make(
         error: KalkiError,
         phase: TestPhase,

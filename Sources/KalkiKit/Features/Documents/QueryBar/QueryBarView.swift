@@ -78,6 +78,8 @@ struct QueryBarView: View {
 
             optionsDisclosure
 
+            exportCodeButton
+
             runButton
         }
         .padding(.horizontal, Theme.spacing12)
@@ -107,6 +109,26 @@ struct QueryBarView: View {
               : "Show projection, sort, skip, limit, collation and max time")
         .accessibilityLabel("Query options")
         .accessibilityValue(model.optionsExpanded ? "Expanded" : "Collapsed")
+    }
+
+    /// GAPS §3 "Export pipeline/query to language".
+    ///
+    /// An icon rather than a labelled pill: design 1a's bar is `FILTER · editor · Options ⌄ ·
+    /// Run ⌘↩`, and a second word-button next to Run reads as a second primary action. The key
+    /// hint lives in the tooltip instead, and the labelled entry is in the CTX-7 menu.
+    private var exportCodeButton: some View {
+        let offer = model.codeExportOffer
+        return IconButton(
+            systemName: "chevron.left.forwardslash.chevron.right",
+            help: offer.isReady
+                ? "\(offer.helpText) (\(Shortcuts.display(for: .exportCode) ?? ""))"
+                : offer.helpText
+        ) {
+            model.exportToLanguage()
+        }
+        .disabled(!offer.isReady)
+        .appAction(.exportCode, enabled: offer.isReady) { model.exportToLanguage() }
+        .accessibilityLabel("Export query to a language")
     }
 
     @ViewBuilder
@@ -205,6 +227,13 @@ struct QueryBarContextMenu: View {
 
     var body: some View {
         Button("Copy as mongosh Command") { model.copyMongoshCommand() }
+
+        // CTX-7 · GAPS §3. Always drawn, disabled with the reason when the filter or an option
+        // does not parse — the PRD's rule is a live item or an explained dead one, never a
+        // missing one.
+        Button(AppCommand.exportCode.title + "  " + (Shortcuts.display(for: .exportCode) ?? "")) { model.exportToLanguage() }
+            .disabled(!model.canExportCode)
+            .help(model.codeExportOffer.helpText)
 
         let filterIsSeed = model.draft.filterText
             .trimmingCharacters(in: .whitespacesAndNewlines) == QueryDraft.seededFilter

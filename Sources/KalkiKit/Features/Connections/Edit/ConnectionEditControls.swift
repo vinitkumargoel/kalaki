@@ -25,6 +25,16 @@ extension View {
     }
 }
 
+// MARK: - Unavailable controls
+
+/// How far a control that the driver cannot honour is faded out.
+///
+/// It stays legible — the point of leaving these controls on screen is that the user can read
+/// what they already chose (see ``DriverCapabilities``), not merely notice something is greyed.
+enum EditControlDimming {
+    static let unavailableOpacity: Double = 0.55
+}
+
 // MARK: - Text field
 
 /// The bordered field from 2d, in text, mono and secure flavours.
@@ -35,6 +45,9 @@ struct EditTextField: View {
     var mono: Bool = false
     var secure: Bool = false
     var invalid: Bool = false
+    /// `false` draws the field as a read-only label. Used for settings the bundled driver cannot
+    /// honour: they stay visible and keep their value, they just cannot be typed into.
+    var isEnabled: Bool = true
     var width: CGFloat? = 280
     let label: String
     var help: String?
@@ -49,7 +62,7 @@ struct EditTextField: View {
 
     var body: some View {
         Group {
-            if isStatic {
+            if isStatic || !isEnabled {
                 Text(staticText.isEmpty ? placeholder : staticText)
                     .foregroundColor(staticText.isEmpty ? Theme.textTertiary : Theme.textPrimarySoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,7 +77,8 @@ struct EditTextField: View {
             }
         }
         .frame(width: width)
-        .accessibilityLabel(label)
+        .opacity(isEnabled ? 1 : EditControlDimming.unavailableOpacity)
+        .accessibilityLabel(isEnabled ? label : "\(label), unavailable")
         .help(help ?? label)
     }
 }
@@ -79,6 +93,12 @@ struct EditPopup<Value: Hashable>: View {
     var width: CGFloat = 280
     let label: String
     var help: String?
+    /// Returns `false` for an option that must stay **visible but unselectable**. Dropping such an
+    /// option from the list instead would leave a user whose profile already selects it wondering
+    /// where it went (``DriverCapabilities``).
+    var isOptionEnabled: ((Value) -> Bool)?
+    /// Why a disabled option is disabled — the tooltip, and the sentence the menu row carries.
+    var optionUnavailableNote: ((Value) -> String?)?
 
     @Environment(\.connectionEditorStaticRendering) private var isStatic
 
@@ -93,7 +113,13 @@ struct EditPopup<Value: Hashable>: View {
             } else {
                 Menu {
                     ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                        Button(option.title) { selection = option.value }
+                        let enabled = isOptionEnabled?(option.value) ?? true
+                        let note = optionUnavailableNote?(option.value)
+                        Button(enabled ? option.title : option.title + DriverCapabilities.unavailableSuffix) {
+                            selection = option.value
+                        }
+                        .disabled(!enabled)
+                        .help(note ?? option.title)
                     }
                 } label: {
                     chrome
@@ -185,6 +211,9 @@ struct EditCheckbox: View {
     let title: String
     var note: String?
     var help: String?
+    /// `false` keeps the box on screen showing its current value but refuses the click — for a
+    /// setting the bundled driver never reads (``DriverCapabilities``).
+    var isEnabled: Bool = true
 
     @Environment(\.connectionEditorStaticRendering) private var isStatic
 
@@ -218,15 +247,16 @@ struct EditCheckbox: View {
         .contentShape(Rectangle())
 
         Group {
-            if isStatic {
+            if isStatic || !isEnabled {
                 content
             } else {
                 Button { isOn.toggle() } label: { content }
                     .buttonStyle(.plain)
             }
         }
+        .opacity(isEnabled ? 1 : EditControlDimming.unavailableOpacity)
         .help(help ?? title)
-        .accessibilityLabel(title)
+        .accessibilityLabel(isEnabled ? title : "\(title), unavailable")
         .accessibilityValue(isOn ? "on" : "off")
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
@@ -240,6 +270,11 @@ struct EditFilePickerRow: View {
     @Binding var path: String
     let placeholder: String
     let label: String
+    /// `false` shows the path but refuses the picker — the file would never be read
+    /// (``DriverCapabilities``).
+    var isEnabled: Bool = true
+    /// Tooltip that replaces the path hint, used to say *why* a disabled row is disabled.
+    var help: String?
     var choose: () -> Void
 
     @Environment(\.connectionEditorStaticRendering) private var isStatic
@@ -250,11 +285,12 @@ struct EditFilePickerRow: View {
                 text: $path,
                 placeholder: placeholder,
                 mono: true,
+                isEnabled: isEnabled,
                 width: 200,
                 label: label,
-                help: path.isEmpty ? "No file chosen yet" : path
+                help: help ?? (path.isEmpty ? "No file chosen yet" : path)
             )
-            if isStatic {
+            if isStatic || !isEnabled {
                 Text("Choose…")
                     .font(Theme.control)
                     .foregroundColor(Theme.textPrimarySoft)
@@ -268,9 +304,12 @@ struct EditFilePickerRow: View {
                         RoundedRectangle(cornerRadius: Theme.radiusButton, style: .continuous)
                             .strokeBorder(Theme.inputBorder, lineWidth: Theme.hairline)
                     )
+                    .opacity(isEnabled ? 1 : EditControlDimming.unavailableOpacity)
             } else {
                 SecondaryButton("Choose…", help: "Choose \(label.lowercased())", action: choose)
             }
+            // Clearing stays available even when the picker is disabled: a path the driver will
+            // never read is exactly the thing a user should be able to take back out.
             if !path.isEmpty, !isStatic {
                 Button {
                     path = ""

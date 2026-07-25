@@ -26,12 +26,17 @@ public final class SessionHub: ObservableObject {
         public var serverInfo: ServerInfo?
         /// When the connection was first opened, for "connected 3 min ago" copy.
         public var openedAt: Date
+        /// Caveats the session wants shown next to this connection — today, the replica-set
+        /// pinning an SSH tunnel forces (CONN-4). Empty for an ordinary direct connection.
+        public var notes: [String] = []
 
         public var name: String { target.name }
         public var isReadOnly: Bool { target.isReadOnly }
         public var isProduction: Bool { target.isProduction }
         /// Password-free connection string, safe to show or log (NFR-4).
         public var redactedURI: String { MongoURIRewriter.redacted(target.uri) }
+        /// `kalki@bastion:22` when this connection runs through an SSH tunnel (CONN-4).
+        public var tunnelSummary: String? { target.ssh?.summary }
     }
 
     /// Open connections, in the order they were opened.
@@ -75,13 +80,17 @@ public final class SessionHub: ObservableObject {
     /// Creating is idempotent: calling this twice for the same profile hands back the same actor,
     /// which is the whole point of routing through the hub.
     @discardableResult
-    public func open(_ target: MongoTarget, secret: String? = nil) -> MongoSession {
+    public func open(
+        _ target: MongoTarget,
+        secret: String? = nil,
+        sshSecret: String? = nil
+    ) -> MongoSession {
         if let existing = records[target.id]?.session {
             update(id: target.id) { $0.target = target }
             return existing
         }
 
-        let session = MongoSession(target: target, secret: secret)
+        let session = MongoSession(target: target, secret: secret, sshSecret: sshSecret)
         records[target.id] = Record(session: session, observer: nil)
         connections.append(
             Connection(id: target.id, target: target, state: .disconnected, serverInfo: nil, openedAt: Date())
@@ -96,8 +105,12 @@ public final class SessionHub: ObservableObject {
     /// Throws the classified ``KalkiError`` so the caller can put it on a STATE-3 surface; the
     /// session's own state is `.error(...)` either way, so a late observer still sees the failure.
     @discardableResult
-    public func connect(_ target: MongoTarget, secret: String? = nil) async throws -> MongoSession {
-        let session = open(target, secret: secret)
+    public func connect(
+        _ target: MongoTarget,
+        secret: String? = nil,
+        sshSecret: String? = nil
+    ) async throws -> MongoSession {
+        let session = open(target, secret: secret, sshSecret: sshSecret)
         do {
             try await session.connect()
         } catch {
@@ -169,8 +182,10 @@ public final class SessionHub: ObservableObject {
 
     private func apply(state: SessionState, id: UUID, session: MongoSession) async {
         let info = state.isConnected ? await session.serverInfoIfKnown : nil
+        let notes = await session.notes
         update(id: id) { connection in
             connection.state = state
+            connection.notes = notes
             if let info { connection.serverInfo = info }
         }
     }

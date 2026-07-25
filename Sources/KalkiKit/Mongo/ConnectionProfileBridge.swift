@@ -25,7 +25,28 @@ extension ConnectionProfile: MongoConnectionDescribing {
             applicationName: advanced.appName ?? "Kalki",
             // Matches `SettingsStore.Defaults.maxReconnectAttempts`; call sites that can reach the
             // main actor should prefer `mongoTarget(applying:)` so the user's setting wins.
-            maximumReconnectAttempts: 5
+            maximumReconnectAttempts: 5,
+            ssh: sshTunnelOptions
+        )
+    }
+
+    /// The SSH tab, in the shape the service layer wants (CONN-4).
+    ///
+    /// `nil` unless the toggle is on *and* the two fields that make a tunnel possible are filled
+    /// in. An enabled-but-blank configuration would otherwise become an ssh invocation with no
+    /// destination, which fails with a message about the wrong thing; the edit sheet already
+    /// validates both fields, so this is the belt for a profile edited by hand on disk.
+    var sshTunnelOptions: SSHTunnelOptions? {
+        guard ssh.isEnabled else { return nil }
+        let host = ssh.host.trimmingCharacters(in: .whitespaces)
+        let user = ssh.user.trimmingCharacters(in: .whitespaces)
+        guard !host.isEmpty, !user.isEmpty else { return nil }
+        return SSHTunnelOptions(
+            host: host,
+            port: ssh.port,
+            user: user,
+            authKind: ssh.authKind == .password ? .password : .privateKey,
+            privateKeyPath: ssh.privateKeyPath
         )
     }
 

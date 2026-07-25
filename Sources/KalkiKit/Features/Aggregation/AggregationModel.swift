@@ -900,6 +900,76 @@ final class AggregationModel: ObservableObject, TabActions {
         toasts.success("Copied the error details.")
     }
 
+    // MARK: - Export to language (GAPS §3)
+
+    /// The pipeline **exactly as ``MongoSession/aggregate(db:coll:pipeline:page:maxTimeMS:)``
+    /// sends it**, page window included.
+    ///
+    /// The session appends the AGG-4 `$skip`/`$limit` window on the caller's behalf, so the array
+    /// the user sees results from is one or two stages longer than ``AggregationPipeline/compiled``.
+    /// Exporting the shorter one would hand over a snippet that reads the whole collection and
+    /// returns a different number of rows than the tab is showing — the one thing an export must
+    /// never do.
+    ///
+    /// A write pipeline is the exception, and for the same reason the session makes it one:
+    /// MongoDB rejects any stage after `$out`/`$merge`, so nothing is appended there either.
+    var executablePipeline: [BSONDocument]? {
+        guard let compiled = pipeline.compiled else { return nil }
+        guard !pipeline.writesToServer else { return compiled }
+        var stages = compiled
+        if pageSpec.skip > 0 { stages.append(["$skip": pageSpec.skip]) }
+        stages.append(["$limit": pageSpec.limit])
+        return stages
+    }
+
+    /// `nil` when there is something to export, otherwise the reason — the disabled tooltip.
+    ///
+    /// Deliberately not ``runBlockedReason``: a read-only connection may still export a `$out`
+    /// pipeline, because generating text writes nothing anywhere (CONN-8 is about Kalki's own
+    /// writes). Everything that would produce a snippet the server rejects is still refused.
+    var codeExportBlockedReason: String? {
+        if mode == .raw, rawError != nil {
+            return "The pipeline array does not parse: \(rawError?.displayText ?? "")"
+        }
+        if pipeline.enabledStages.isEmpty {
+            return "Add at least one enabled stage before exporting to a language."
+        }
+        if let invalid = pipeline.firstInvalidEnabled {
+            return "Stage \(invalid.index + 1) (\(invalid.stage.displayOperator)) does not parse: "
+                + invalid.status.message
+        }
+        if let index = pipeline.misplacedWriteStageIndex {
+            return "\(pipeline.stages[index].displayOperator) must be the last enabled stage — "
+                + "MongoDB rejects a pipeline that continues after it."
+        }
+        if executablePipeline == nil {
+            return "Fix the stage that does not parse before exporting."
+        }
+        return nil
+    }
+
+    var canExportCode: Bool { codeExportBlockedReason == nil }
+
+    /// What this tab publishes to the palette and to the context menus.
+    var codeExportOffer: CodeExportOffer {
+        let blocked = codeExportBlockedReason
+        return CodeExportOffer(
+            kind: .pipeline,
+            namespace: "\(database).\(sourceCollection)",
+            profile: profile,
+            source: blocked == nil
+                ? executablePipeline.map {
+                    .aggregate(db: database, coll: sourceCollection, pipeline: $0)
+                }
+                : nil,
+            blockedReason: blocked,
+            toasts: toasts
+        )
+    }
+
+    /// AGG-5 / CTX-3 "Export to Language…".
+    func exportToLanguage() { codeExportOffer.present() }
+
     // MARK: - Create view (AGG-5)
 
     var createViewBlockedReason: String? {
@@ -1067,6 +1137,10 @@ final class AggregationModel: ObservableObject, TabActions {
             sourceCollection = editingView.viewOn
         }
         self.page = page
+        // After a real run these two always agree, because `finish(page:)` stores the page the
+        // current `pageSpec` asked for. Adopting it here keeps an installed state self-consistent
+        // — without it a fixture on page two would export a page-one window.
+        if let page { pageSpec = page.page }
         self.phase = phase
         self.previews = previews
         self.expandedPreviews = expanded

@@ -1,0 +1,897 @@
+<meta charset="utf-8">
+<title>Kalki — Visual Specification v2</title>
+<style>
+  :root{
+    /* ---- Brand (final, unchanged) ---- */
+    --accent:#0E6B4E; --accent-hover:#0A523C;
+    --accent-tint:rgba(14,107,78,.12); --row-tint:rgba(14,107,78,.09); --row-border:rgba(14,107,78,.22);
+
+    --text:#1D1D1F; --text-2:#3A3A3C; --muted:#6E6E73; --muted-2:#8E8E93; --faint:#98989D;
+
+    --bg-content:#FFFFFF; --bg-content-2:#FDFDFC; --bg-sidebar:#EDECEA;
+    --bg-toolbar:#F7F6F5; --bg-tabstrip:#F1F0EE; --bg-thead:#FAFAF8;
+
+    --border-strong:#DEDCD8; --border-strong-2:#E0DED9; --border-mid:#E6E4E1;
+    --border-hair:#F2F1EF; --border-input:#D8D6D2;
+
+    --prod-bg:#9A3412; --prod-fg:#FFFFFF;
+    --stg-bg:#FFF3D6; --stg-fg:#8A6116; --stg-br:#E8D5A0;
+    --dev-bg:#E4E7EC; --dev-fg:#55606E;
+
+    --dot-on:#28C840; --dot-off:#C9C7C3; --dot-busy:#FEBC2E;
+
+    --ok-fg:#17603F; --ok-bg:#E8F2EC; --ok-br:#BCD8C9;
+    --warn-fg:#8A6116; --warn-bg:#FFF3D6; --warn-br:#E8D5A0;
+    --err-fg:#8A3D10; --err-bg:#FAF0E8; --err-br:#ECCDB2;
+    --danger:#C92C1E; --danger-br:#ECC8C3;
+
+    --t-oid:#6D4FC4; --t-str:#9A4D0E; --t-num:#1A5FB4; --t-date:#0D7377; --t-bool:#B0508A; --t-null:#98989D;
+
+    /* ---- THE FIX: one spacing scale, 8pt-derived ---- */
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
+    --s-micro:2px; --s-chip:6px;               /* badge/chip internals ONLY */
+
+    /* ---- THE FIX: semantic tokens. Views use these, never raw steps ---- */
+    --gutter:var(--s4);          /* content ↔ window edge, everywhere, no exceptions */
+    --gutter-tight:var(--s3);    /* the same edge inside dense chrome (toolbar, tab strip) */
+    --pad-sheet:var(--s5);       /* sheet body */
+    --pad-card:var(--s4);
+    --gap-section:var(--s6);     /* between form sections */
+    --gap-row:var(--s3);         /* between form rows */
+    --gap-inline:var(--s2);      /* between adjacent controls */
+    --gap-label:var(--s1);       /* label ↔ its field */
+    --measure-form:520px;        /* max field width. THE fix for the 400px void */
+    --measure-prose:62ch;
+    --label-col:132px;
+
+    --r-btn:6px; --r-field:6px; --r-card:8px; --r-row:8px; --r-sheet:11px; --r-palette:12px; --r-badge:4px;
+
+    --h-toolbar:48px; --h-tabstrip:34px; --h-status:26px;
+    --h-row:28px; --h-thead:26px; --h-side-row:24px; --h-overview-row:32px;
+    --w-sidebar:232px;
+
+    --ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+
+  /* ================= document chrome (not part of the product) ================= */
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--ui);color:var(--text);background:#F4F3F1;
+       font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:var(--s7) var(--s5) var(--s8)}
+  h1{font-size:30px;letter-spacing:-.02em;margin:0 0 var(--s2)}
+  h2{font-size:20px;letter-spacing:-.01em;margin:var(--s8) 0 var(--s2);padding-bottom:var(--s2);
+     border-bottom:2px solid var(--accent)}
+  h3{font-size:15px;margin:var(--s6) 0 var(--s3);letter-spacing:-.005em}
+  p{margin:0 0 var(--s3);max-width:var(--measure-prose)}
+  code{font-family:var(--mono);font-size:12px;background:#EAE8E5;padding:1px 5px;border-radius:4px}
+  .lede{font-size:16px;color:var(--text-2);max-width:var(--measure-prose)}
+  .doc-head{display:flex;gap:var(--s4);align-items:center;margin-bottom:var(--s5)}
+
+  .band{background:#fff;border:1px solid var(--border-strong);border-radius:12px;
+        padding:var(--s5);margin:var(--s4) 0}
+  .verdict{border-left:3px solid var(--accent);background:#fff;padding:var(--s3) var(--s4);
+           margin:var(--s3) 0;border-radius:0 8px 8px 0}
+  .verdict b{color:var(--accent)}
+  .bad{border-left-color:var(--err-fg)} .bad b{color:var(--err-fg)}
+
+  table.spec{border-collapse:collapse;width:100%;font-size:13px;margin:var(--s3) 0}
+  table.spec th{text-align:left;font-size:10px;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--muted);border-bottom:1px solid var(--border-strong);padding:var(--s2) var(--s3)}
+  table.spec td{border-bottom:1px solid var(--border-hair);padding:var(--s2) var(--s3);vertical-align:top}
+  table.spec td:first-child{font-family:var(--mono);font-size:12px;white-space:nowrap}
+
+  .cap{font-size:11px;color:var(--muted);margin:var(--s2) 0 var(--s4);font-style:italic}
+  .swatch{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;
+          margin-right:6px;border:1px solid rgba(0,0,0,.12)}
+
+  /* ================= the mockups ================= */
+  .mock{border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;
+        background:var(--bg-content);box-shadow:0 1px 3px rgba(0,0,0,.06);margin:var(--s3) 0}
+  .mock,.mock *{font-family:var(--ui);font-size:13px;line-height:1.4;color:var(--text)}
+  .m{font-family:var(--mono)!important}
+  .oid{color:var(--t-oid)} .str{color:var(--t-str)} .num{color:var(--t-num)}
+  .date{color:var(--t-date)} .bool{color:var(--t-bool)} .null{color:var(--t-null);font-style:italic}
+
+  .badge{display:inline-flex;align-items:center;height:16px;padding:0 var(--s-chip);
+    border-radius:var(--r-badge);font-size:9.5px;font-weight:700;letter-spacing:.06em;
+    font-family:var(--mono)!important;line-height:1}
+  .b-prod{background:var(--prod-bg);color:var(--prod-fg)}
+  .b-stg{background:var(--stg-bg);color:var(--stg-fg);border:1px solid var(--stg-br)}
+  .b-dev{background:var(--dev-bg);color:var(--dev-fg)}
+  .b-ro{background:#fff;color:var(--muted);border:1px solid var(--border-strong)}
+  .b-view{background:#fff;color:var(--muted-2);border:1px solid var(--border-strong);font-size:9px}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+  .d-on{background:var(--dot-on)} .d-off{background:var(--dot-off)} .d-busy{background:var(--dot-busy)}
+
+  .btn{height:24px;padding:0 var(--s3);border-radius:var(--r-btn);border:1px solid var(--border-input);
+    background:#fff;font-size:12px;display:inline-flex;align-items:center;gap:var(--s-chip);
+    white-space:nowrap;cursor:default}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .btn-danger{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:600}
+  .btn[disabled]{opacity:.4}
+  .kbd{font-family:var(--mono)!important;font-size:10px;color:var(--faint)}
+  .btn-primary .kbd{color:rgba(255,255,255,.72)}
+
+  .field{height:24px;border:1px solid var(--border-input);border-radius:var(--r-field);
+    background:#fff;padding:0 var(--s2);display:flex;align-items:center;font-size:12px}
+
+  /* shell */
+  .shell{display:grid;grid-template-columns:var(--w-sidebar) 1fr;height:520px}
+  .side{background:var(--bg-sidebar);border-right:1px solid var(--border-strong);display:flex;flex-direction:column}
+  .side-head{height:var(--h-toolbar);display:flex;align-items:center;gap:var(--s2);
+    padding:0 var(--gutter-tight);border-bottom:1px solid var(--border-mid);flex:none}
+  .side-scroll{flex:1;overflow:hidden;padding:var(--s2) 0}
+  .side-foot{height:36px;border-top:1px solid var(--border-mid);display:flex;align-items:center;
+    justify-content:space-between;padding:0 var(--gutter-tight);flex:none;color:var(--accent);
+    font-weight:600;font-size:12px}
+  .srow{height:var(--h-side-row);display:flex;align-items:center;gap:var(--s-chip);
+    padding:0 var(--gutter-tight);font-size:12.5px}
+  .srow .cnt{margin-left:auto;font-family:var(--mono)!important;font-size:10.5px;color:var(--faint)}
+  .srow.sel{background:var(--row-tint);box-shadow:inset 2px 0 0 var(--accent)}
+  .srow.sel span:first-of-type{color:var(--accent);font-weight:600}
+  .srow.conn{height:26px;font-weight:700;font-size:12.5px}
+  .indent{padding-left:calc(var(--gutter-tight) + 20px)}
+  .caret{width:12px;color:var(--faint);font-size:9px;flex:none}
+
+  .main{display:flex;flex-direction:column;min-width:0}
+  .tabstrip{height:var(--h-tabstrip);background:var(--bg-tabstrip);
+    border-bottom:1px solid var(--border-strong);display:flex;align-items:flex-end;
+    padding:0 var(--gutter-tight);gap:var(--s-micro);flex:none}
+  .tab{height:26px;padding:0 var(--s3);display:flex;align-items:center;gap:var(--s2);
+    font-size:12px;border-radius:6px 6px 0 0;color:var(--muted)}
+  .tab.on{background:var(--bg-content);color:var(--text);font-weight:600;
+    border:1px solid var(--border-strong);border-bottom-color:var(--bg-content);margin-bottom:-1px}
+  .tab .x{color:var(--faint);font-size:11px}
+  .toolbar{height:var(--h-toolbar);background:var(--bg-toolbar);
+    border-bottom:1px solid var(--border-mid);display:flex;align-items:center;
+    gap:var(--gap-inline);padding:0 var(--gutter);flex:none}
+  .crumb{display:flex;align-items:center;gap:var(--s-chip);font-size:13px}
+  .crumb .sep{color:var(--faint)} .crumb .now{font-weight:700}
+  .spacer{flex:1}
+  .status{height:var(--h-status);background:var(--bg-toolbar);border-top:1px solid var(--border-mid);
+    display:flex;align-items:center;gap:var(--s2);padding:0 var(--gutter);font-size:11px;
+    color:var(--muted);flex:none}
+
+  /* results table */
+  .qbar{height:40px;display:flex;align-items:center;gap:var(--gap-inline);
+    padding:0 var(--gutter);border-bottom:1px solid var(--border-hair);flex:none}
+  .qlabel{font-size:9.5px;letter-spacing:.08em;color:var(--muted-2);font-weight:700;flex:none}
+  .qinput{flex:1;min-width:0;height:26px;border:1px solid var(--border-input);border-radius:var(--r-field);
+    background:#fff;display:flex;align-items:center;padding:0 var(--s2);overflow:hidden;white-space:nowrap}
+  .rhead{height:32px;display:flex;align-items:center;gap:var(--gap-inline);
+    padding:0 var(--gutter);border-bottom:1px solid var(--border-mid);flex:none}
+  .seg{display:flex;background:#EDEBE8;border-radius:var(--r-btn);padding:2px}
+  .seg div{padding:0 var(--s3);height:20px;display:flex;align-items:center;font-size:11.5px;
+    border-radius:4px;color:var(--muted)}
+  .seg div.on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.10)}
+
+  table.grid{border-collapse:collapse;width:100%;table-layout:fixed}
+  table.grid th{height:var(--h-thead);background:var(--bg-thead);text-align:left;font-size:11.5px;
+    font-weight:700;padding:0 var(--s2);border-bottom:1px solid var(--border-strong);
+    white-space:nowrap;overflow:hidden}
+  table.grid th .ty{font-family:var(--mono)!important;font-size:9.5px;color:var(--muted-2);
+    font-weight:400;margin-left:4px}
+  table.grid td{height:var(--h-row);padding:0 var(--s2);border-bottom:1px solid var(--border-hair);
+    font-family:var(--mono)!important;font-size:11.5px;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  .gut{width:34px;text-align:right;color:var(--faint);font-size:10.5px;
+    background:var(--bg-content-2);border-right:1px solid var(--border-hair)}
+  .rt{text-align:right}
+  tr.hov td{background:var(--bg-content-2)}
+  tr.sel td{background:var(--row-tint);box-shadow:inset 0 0 0 1px var(--row-border)}
+  .subdoc{background:#EDEBE8;border-radius:3px;padding:0 4px;font-size:9.5px;color:var(--muted)}
+  .tfoot{height:26px;display:flex;align-items:center;gap:var(--s2);padding:0 var(--gutter);
+    background:var(--bg-thead);border-top:1px solid var(--border-mid);font-size:11px;color:var(--muted)}
+
+  /* sheet */
+  .sheetwrap{background:#DAD8D4;padding:var(--s7) var(--s5);display:flex;justify-content:center}
+  .sheet{width:640px;background:var(--bg-content);border-radius:var(--r-sheet);
+    box-shadow:0 16px 40px rgba(0,0,0,.24);overflow:hidden}
+  .sheet-head{padding:var(--pad-sheet) var(--pad-sheet) var(--s3);display:flex;align-items:center;gap:var(--s2)}
+  .sheet-head h4{margin:0;font-size:16px;letter-spacing:-.01em}
+  .sheet-tabs{display:flex;gap:var(--s5);padding:0 var(--pad-sheet);
+    border-bottom:1px solid var(--border-mid)}
+  .sheet-tabs div{padding-bottom:var(--s2);font-size:12.5px;color:var(--muted);
+    border-bottom:2px solid transparent;margin-bottom:-1px}
+  .sheet-tabs div.on{color:var(--accent);font-weight:700;border-bottom-color:var(--accent)}
+  .sheet-body{padding:var(--pad-sheet)}
+  .sheet-foot{padding:var(--s3) var(--pad-sheet);background:var(--bg-toolbar);
+    border-top:1px solid var(--border-mid);display:flex;align-items:center;gap:var(--gap-inline)}
+
+  .frow{display:grid;grid-template-columns:var(--label-col) minmax(0,1fr);
+        gap:var(--gap-inline);align-items:center;margin-bottom:var(--gap-row);
+        max-width:calc(var(--label-col) + var(--gap-inline) + var(--measure-form))}
+  .frow > label{font-size:12.5px;color:var(--text-2);text-align:left}
+  .fsec{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-2);
+    font-weight:700;margin:var(--gap-section) 0 var(--s3)}
+  .fsec:first-child{margin-top:0}
+  .fhint{grid-column:2;font-size:11px;color:var(--muted);margin-top:calc(-1 * var(--s2))}
+
+  .banner{display:flex;gap:var(--s2);padding:var(--s2) var(--s3);border-radius:var(--r-card);
+    font-size:12px;align-items:flex-start;margin-bottom:var(--s4);max-width:calc(var(--label-col) + var(--gap-inline) + var(--measure-form))}
+  .ban-err{background:var(--err-bg);color:var(--err-fg);border:1px solid var(--err-br)}
+  .ban-warn{background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-br)}
+  .ban-ok{background:var(--ok-bg);color:var(--ok-fg);border:1px solid var(--ok-br)}
+
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:var(--s3);padding:var(--s7) var(--s5);color:var(--muted);text-align:center}
+  .empty h5{margin:0;font-size:14px;color:var(--text)}
+  .empty p{margin:0;font-size:12px;max-width:44ch}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4)}
+  @media(max-width:900px){.two{grid-template-columns:1fr}.shell{grid-template-columns:180px 1fr}}
+  .scrollx{overflow-x:auto}
+
+  .logo{width:52px;height:52px;border-radius:13px;background:var(--accent);flex:none;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(14,107,78,.28)}
+</style>
+
+<div class="wrap">
+
+<div class="doc-head">
+  <div class="logo">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+      <ellipse cx="17" cy="27" rx="10" ry="3.4" fill="#7FBFA3"/>
+      <path d="M17 23.6c-5.5 0-10 1.5-10 3.4v-3.6c0-1.9 4.5-3.4 10-3.4s10 1.5 10 3.4V27c0-1.9-4.5-3.4-10-3.4z" fill="#5AA888"/>
+      <path d="M12.4 20.4V15c0-2.6 2-4.6 4.6-5.1l1-2.4 1.3 1.9 2.4-.9-.7 2.5c1.4.9 2.3 2.4 2.3 4.1v5.3h-2.4V16l-1.6 1.3h-3.2L14.8 16v4.4h-2.4z" fill="#fff"/>
+      <circle cx="20.4" cy="11.4" r=".7" fill="var(--accent)"/>
+    </svg>
+  </div>
+  <div>
+    <h1>Kalki — Visual Specification v2</h1>
+    <div class="lede">How the interface should look. Brand, palette, typography and the approved
+    1a/2a–2f layouts are unchanged — this fixes the craft underneath them.</div>
+  </div>
+</div>
+
+<p>Design authority is still <code>design/Workspace Explorations.dc.html</code> and <code>PRD.md §3.1</code>.
+Nothing here changes a colour, the name, or the mark. Every problem below is spacing, alignment,
+column sizing, or the handling of empty space.</p>
+
+<!-- ============================================================ -->
+<h2>1 · Why it currently looks unprofessional</h2>
+
+<p>This is not a matter of taste. It is one structural defect with visible symptoms, measured from
+the committed screenshots and from <code>Sources/KalkiKit/UI/Theme.swift</code>.</p>
+
+<div class="verdict bad">
+  <b>Root cause — there are no semantic spacing tokens.</b>
+  <code>Theme</code> defines nine raw steps (2, 4, 6, 8, 10, 12, 14, 16, 20) and stops at 20. It defines
+  heights and widths, but not a single padding, inset, or gutter token. Views therefore improvise:
+  <b>808 raw spacing calls</b> across the feature tree. The window gutter alone is spelled four ways —
+  <code>spacing12</code> (×42), <code>spacing10</code> (×32), <code>spacing8</code> (×17),
+  <code>spacing6</code> (×13). There is no single answer to “where does content start”, so every screen
+  answers differently. That inconsistency is what reads as amateur.
+</div>
+
+<table class="spec">
+  <tr><th>Symptom</th><th>Where</th><th>What is actually wrong</th></tr>
+  <tr><td>ragged&nbsp;gutters</td><td>every screen</td>
+      <td>Toolbar, tab strip, table and status bar each start content at a different x. The eye reads a wobbling left edge down the window.</td></tr>
+  <tr><td>the&nbsp;400px&nbsp;void</td><td>2d edit sheet</td>
+      <td>Fields stop at 520px inside a 1250px sheet, and the label column is right-aligned, so the form sits left-of-centre with a large dead area to its right.</td></tr>
+  <tr><td>broken&nbsp;rhythm</td><td>2d edit sheet</td>
+      <td>Consecutive row gaps measure 74, 80, 64, 66, 48, 86, 60, 92px. No scale is being followed, because none exists above 20.</td></tr>
+  <tr><td>truncation&nbsp;bug</td><td>1a table</td>
+      <td><code>"ful…lled"</code> and <code>"can…lled"</code> truncate inside a column with ~200px of slack; dates truncate in a 290px column. Column width is not derived from content.</td></tr>
+  <tr><td>clipped&nbsp;headers</td><td>1a table</td>
+      <td><code>items …</code>, <code>paid b…</code> — the header’s own type chip is cut off.</td></tr>
+  <tr><td>white&nbsp;voids</td><td>1a, 2a, 2f</td>
+      <td>Short result sets leave 400–650px of unstyled white. No end-of-results rule, no summary footer, no surface tone.</td></tr>
+  <tr><td>two&nbsp;footers</td><td>2d edit sheet</td>
+      <td><em>Test Connection</em> sits in its own divided strip above the real Cancel/Save footer.</td></tr>
+  <tr><td>column&nbsp;jump</td><td>2a welcome</td>
+      <td>Selecting a row replaces the “4 h ago” timestamp with the Connect button, so the layout shifts under the cursor.</td></tr>
+  <tr><td>ragged&nbsp;badges</td><td>2a welcome</td>
+      <td>DEV/STG/PROD badges trail variable-length URIs, so they land at x=940/1135/1077 instead of forming a column.</td></tr>
+  <tr><td>inverted&nbsp;order</td><td>1a shell</td>
+      <td>The breadcrumb describes the <em>active tab</em> but is drawn <em>above</em> the tab strip.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2>2 · The foundation that fixes it</h2>
+
+<h3>2.1 One scale, eight steps</h3>
+<p>Nine steps between 2 and 20 give every developer a different plausible choice. Replace them with an
+8pt-derived scale that reaches far enough to build real hierarchy. <code>2</code> and <code>6</code>
+survive only for badge and chip internals.</p>
+
+<table class="spec">
+  <tr><th>Token</th><th>Value</th><th>Use for</th></tr>
+  <tr><td>s1</td><td>4</td><td>icon ↔ label, label ↔ its own field</td></tr>
+  <tr><td>s2</td><td>8</td><td>adjacent controls in a row</td></tr>
+  <tr><td>s3</td><td>12</td><td>form rows; dense chrome gutter</td></tr>
+  <tr><td>s4</td><td>16</td><td><b>the window gutter</b>; card padding</td></tr>
+  <tr><td>s5</td><td>24</td><td>sheet padding; card ↔ card</td></tr>
+  <tr><td>s6</td><td>32</td><td>between form sections</td></tr>
+  <tr><td>s7</td><td>48</td><td>empty-state breathing room</td></tr>
+  <tr><td>s8</td><td>64</td><td>hero / welcome composition</td></tr>
+</table>
+
+<h3>2.2 Semantic tokens — what views are actually allowed to say</h3>
+<p>A view must never reach for a raw step. It asks for the <em>role</em>, and the role resolves to a step
+in one place. This is the single change that makes the padding consistent, and it makes a future
+density setting or dark theme a one-file edit.</p>
+
+<table class="spec">
+  <tr><th>Semantic token</th><th>=</th><th>Meaning — one rule, no exceptions</th></tr>
+  <tr><td>gutter</td><td>16</td><td>Content ↔ window edge. Toolbar, table, status bar, overview all use this and therefore share one left edge.</td></tr>
+  <tr><td>gutterTight</td><td>12</td><td>The same edge inside dense chrome: sidebar rows, tab strip.</td></tr>
+  <tr><td>padSheet</td><td>24</td><td>Sheet body inset, all four sides.</td></tr>
+  <tr><td>padCard</td><td>16</td><td>Inside any bordered card.</td></tr>
+  <tr><td>gapSection</td><td>32</td><td>Between labelled form sections.</td></tr>
+  <tr><td>gapRow</td><td>12</td><td>Between form rows. Fixes the 74/80/64/66 mess.</td></tr>
+  <tr><td>gapInline</td><td>8</td><td>Between neighbouring controls.</td></tr>
+  <tr><td>measureForm</td><td>520</td><td><b>Max field width.</b> Fields never stretch; the label+field pair is what centres. Kills the 400px void.</td></tr>
+  <tr><td>labelColumn</td><td>132</td><td>Fixed, <b>left</b>-aligned label column. Left alignment gives a straight edge; right alignment gives the ragged one visible today.</td></tr>
+</table>
+
+<div class="verdict"><b>Enforcement.</b> Once these exist, add a build check in the same spirit as the
+existing “no colour literal outside Theme” rule: no <code>.padding(Theme.spacingN)</code> in
+<code>Features/</code>. Raw steps become private to <code>Theme</code>. Without the check the scale will
+drift back within a month.</div>
+
+<h3>2.3 Fixed heights (already correct in Theme — enforce them)</h3>
+<p>These tokens exist and are right. The shell screenshot shows a toolbar of roughly 78px against a
+declared 48px, so something is adding padding on top of a fixed height. Audit for that.</p>
+<table class="spec">
+  <tr><th>toolbar</th><td>48</td><th>tab strip</th><td>34</td><th>status bar</th><td>26</td></tr>
+  <tr><th>data row</th><td>28</td><th>header row</th><td>26</td><th>sidebar row</th><td>24</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2>3 · Workspace shell</h2>
+
+<div class="verdict"><b>Changes.</b> One shared 16px gutter down the whole window · tab strip moved
+<em>above</em> the toolbar so the breadcrumb describes the tab it belongs to · sidebar filter moved into
+the header band instead of floating under 70px of dead space · connection rows get their status dot and
+badge in fixed columns · status bar carries live state rather than repeating the title.</div>
+
+<div class="mock">
+  <div class="shell">
+    <div class="side">
+      <div class="side-head">
+        <div class="field" style="flex:1"><span style="color:var(--faint)">⌕</span>
+          <span style="color:var(--muted-2);margin-left:6px">Filter…</span>
+          <span class="kbd" style="margin-left:auto">⌘⇧F</span></div>
+      </div>
+      <div class="side-scroll">
+        <div class="srow conn"><span class="caret">▾</span><span class="dot d-on"></span>
+          <span>acme-staging</span><span class="badge b-stg" style="margin-left:auto">STG</span></div>
+        <div class="srow indent"><span class="caret">▾</span><span>shop</span></div>
+        <div class="srow indent" style="padding-left:44px"><span>carts</span><span class="cnt">12.4k</span></div>
+        <div class="srow indent" style="padding-left:44px"><span>customers</span><span class="cnt">88.2k</span></div>
+        <div class="srow indent sel" style="padding-left:44px"><span>orders</span><span class="cnt">1.2M</span></div>
+        <div class="srow indent" style="padding-left:44px"><span>products</span><span class="cnt">9.3k</span></div>
+        <div class="srow indent" style="padding-left:44px"><span>daily_revenue</span>
+          <span class="badge b-view" style="margin-left:auto">VIEW</span></div>
+        <div class="srow indent"><span class="caret">▸</span><span>analytics</span></div>
+        <div class="srow indent"><span class="caret">▸</span><span>logs</span></div>
+        <div class="srow conn" style="margin-top:8px"><span class="caret">▸</span><span class="dot d-off"></span>
+          <span>acme-prod</span>
+          <span style="margin-left:auto;display:flex;gap:4px"><span class="badge b-ro">RO</span><span class="badge b-prod">PROD</span></span></div>
+        <div class="srow conn"><span class="caret">▸</span><span class="dot d-off"></span><span>local-dev</span>
+          <span class="badge b-dev" style="margin-left:auto">DEV</span></div>
+      </div>
+      <div class="side-foot"><span>+ New Connection</span><span class="kbd">⌘N</span></div>
+    </div>
+
+    <div class="main">
+      <div class="tabstrip">
+        <div class="tab on"><span>orders</span><span class="x">✕</span></div>
+        <div class="tab"><span>customers</span><span class="x">✕</span></div>
+        <div class="tab" style="color:var(--faint)">+</div>
+      </div>
+      <div class="toolbar">
+        <div class="crumb"><span style="color:var(--muted)">shop</span>
+          <span class="sep">›</span><span class="now">orders</span></div>
+        <span class="badge b-stg">STG</span>
+        <div class="spacer"></div>
+        <div class="btn">Insert <span class="kbd">⌘I</span></div>
+        <div class="btn">Export</div>
+        <div class="btn">↻</div>
+      </div>
+
+      <div class="qbar">
+        <span class="qlabel">FILTER</span>
+        <div class="qinput m"><span>{ status: </span><span class="str">"pending"</span><span>, total: { </span><span class="num">$gt</span><span>: </span><span class="num">100</span><span> } }</span></div>
+        <div class="btn">Options ⌄</div>
+        <div class="btn btn-primary">Run <span class="kbd">⌘↵</span></div>
+      </div>
+
+      <div class="rhead">
+        <div class="seg"><div class="on">Table</div><div>JSON</div><div>Tree</div></div>
+        <span class="kbd">⌘1–3</span>
+        <div class="spacer"></div>
+        <span class="m" style="font-size:11px;color:var(--muted)">1–8 of ~1,248,003 · 24 ms</span>
+        <div class="btn" style="width:24px;justify-content:center">‹</div>
+        <div class="btn" style="width:24px;justify-content:center">›</div>
+      </div>
+
+      <div class="scrollx" style="flex:1">
+      <table class="grid">
+        <colgroup><col style="width:34px"><col style="width:190px"><col style="width:104px">
+          <col style="width:84px"><col style="width:56px"><col style="width:150px">
+          <col style="width:176px"><col style="width:60px"><col style="width:110px"></colgroup>
+        <tr><th class="gut"></th>
+          <th>_id <span class="ty">oid</span></th><th>status <span class="ty">str</span></th>
+          <th class="rt">total <span class="ty">dec</span></th><th class="rt">items <span class="ty">arr</span></th>
+          <th>customer <span class="ty">obj</span></th><th>placedAt <span class="ty">date</span> ▾</th>
+          <th>paid <span class="ty">bool</span></th><th>coupon <span class="ty">str</span></th></tr>
+        <tr class="sel"><td class="gut">1</td><td class="oid">68a1f0c2…3b9e4d1a</td><td class="str">"fulfilled"</td>
+          <td class="rt num">249.90</td><td class="rt num">[3]</td>
+          <td><span class="subdoc">{…}</span> A. Sørensen</td><td class="date">2026-07-18 12:11Z</td>
+          <td class="bool">true</td><td class="str">"SUMMER26"</td></tr>
+        <tr class="hov"><td class="gut">2</td><td class="oid">68a1ee07…c2418b90</td><td class="str">"pending"</td>
+          <td class="rt num">1180.00</td><td class="rt num">[12]</td>
+          <td><span class="subdoc">{…}</span> M. Okafor</td><td class="date">2026-07-18 07:53Z</td>
+          <td class="bool">false</td><td class="null">null</td></tr>
+        <tr><td class="gut">3</td><td class="oid">68a1ed11…77f0a2c4</td><td class="str">"shipped"</td>
+          <td class="rt num">64.05</td><td class="rt num">[1]</td>
+          <td><span class="subdoc">{…}</span> J. Tanaka</td><td class="date">2026-07-18 12:30Z</td>
+          <td class="bool">true</td><td class="null">null</td></tr>
+        <tr><td class="gut">4</td><td class="oid">68a1e9b8…105c77de</td><td class="str">"cancelled"</td>
+          <td class="rt num">312.40</td><td class="rt num">[4]</td>
+          <td><span class="subdoc">{…}</span> P. Gutiérrez</td><td class="date">2026-07-18 08:02Z</td>
+          <td class="bool">false</td><td class="str">"VIP-10"</td></tr>
+        <tr><td class="gut">5</td><td class="oid">68a1e77a…8d21c3f9</td><td class="str">"refunded"</td>
+          <td class="rt num">89.99</td><td class="rt num">[2]</td>
+          <td><span class="subdoc">{…}</span> L. Novak</td><td class="date">2026-07-18 11:44Z</td>
+          <td class="bool">true</td><td class="null">null</td></tr>
+      </table>
+      </div>
+
+      <div class="tfoot"><span>5 rows shown</span><span style="color:var(--border-strong)">·</span>
+        <span>sum <span class="m">total</span> 1,896.34</span>
+        <div class="spacer"></div><span>end of page 1</span></div>
+
+      <div class="status">
+        <span class="dot d-on"></span><span>acme-staging</span>
+        <span class="badge b-stg">STG</span>
+        <div class="spacer"></div>
+        <span class="m">orders · 1.2M docs · 6 indexes · 812 MB</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="cap">Every left edge in the content pane — breadcrumb, filter label, view switcher, row
+gutter, footer, status bar — now sits on the same 16px line. The sidebar uses 12px because it is dense
+chrome. That single alignment does most of the work.</div>
+
+<h3>3.1 The table rules that stop the truncation</h3>
+<table class="spec">
+  <tr><th>Rule</th><th>Detail</th></tr>
+  <tr><td>width</td><td>Measure the header plus the first 200 rows. Width = max(header, 95th-percentile cell), clamped to 80–320px. A column only truncates when it hits the clamp — never while it has slack.</td></tr>
+  <tr><td>ObjectId</td><td>Middle-truncate always; it is the one type where the ends carry the meaning.</td></tr>
+  <tr><td>dates</td><td>Render <code>2026-07-18 12:11Z</code>, not the full ISO string. Full value in the tooltip and the inspector.</td></tr>
+  <tr><td>numbers</td><td>Right-aligned, tabular figures, decimal points aligned down the column.</td></tr>
+  <tr><td>headers</td><td>Never clip the type chip. If the name will not fit, truncate the <em>name</em> and keep the chip.</td></tr>
+  <tr><td>sub-documents</td><td><code>{…}</code> chip plus the first meaningful scalar — a name, not an array index.</td></tr>
+  <tr><td>rows</td><td>28px. Hover = <code>#FDFDFC</code>. Selection = accent tint .09 with a .22 inset border.</td></tr>
+  <tr><td>footer</td><td>Always present: row count, aggregate of the focused numeric column, page position. This is what removes the white void.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2>4 · Edit connection sheet — the worst offender</h2>
+
+<div class="verdict"><b>Changes.</b> Sheet narrowed to 640px so fields fill it instead of floating in it ·
+labels left-aligned in a fixed 132px column · one 12px row gap and one 32px section gap throughout ·
+the two footers merged into one, with <em>Test Connection</em> as a secondary action beside the primary ·
+capability warning shown inline where the choice is made.</div>
+
+<div class="mock">
+ <div class="sheetwrap">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h4>Edit Connection</h4><span class="dot d-off"></span><span class="badge b-stg">STG</span>
+      <div class="spacer"></div><span class="kbd">⌘W to cancel</span>
+    </div>
+    <div style="padding:0 var(--pad-sheet) var(--s3)">
+      <div style="font-size:9.5px;letter-spacing:.08em;color:var(--muted-2);font-weight:700;margin-bottom:6px">
+        CONNECTION STRING <span style="font-weight:400;letter-spacing:0;text-transform:none;font-size:11px">— stays in sync with the form</span></div>
+      <div class="field m" style="height:28px;font-size:11.5px">mongodb://127.0.0.1:27018,…:27020/?replicaSet=<span class="str">rs0</span></div>
+    </div>
+    <div class="sheet-tabs">
+      <div class="on">General</div><div>Authentication</div><div>TLS/SSL</div><div>SSH Tunnel</div><div>Advanced</div>
+    </div>
+    <div class="sheet-body">
+      <div class="fsec">Identity</div>
+      <div class="frow"><label>Name</label><div class="field">acme-staging</div></div>
+      <div class="frow"><label>Environment</label><div class="field">Staging <span style="margin-left:auto;color:var(--faint)">⌄</span></div></div>
+      <div class="frow"><label>Colour</label><div style="display:flex;gap:var(--s2)">
+        <span style="width:18px;height:18px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--accent)"></span>
+        <span style="width:18px;height:18px;border-radius:50%;background:#E3B341"></span>
+        <span style="width:18px;height:18px;border-radius:50%;background:#C0562B"></span>
+        <span style="width:18px;height:18px;border-radius:50%;background:#6FA86A"></span>
+        <span style="width:18px;height:18px;border-radius:50%;background:#8C7BD0"></span>
+        <span style="width:18px;height:18px;border-radius:50%;background:#6B96C4"></span></div></div>
+      <div class="frow"><label>Group</label><div class="field" style="color:var(--muted-2)">Ungrouped</div></div>
+
+      <div class="fsec">Safety</div>
+      <div class="frow"><label>Options</label><div style="display:flex;flex-direction:column;gap:var(--s1)">
+        <span style="font-size:12.5px">☐ Favourite</span>
+        <span style="font-size:12.5px">☑ Read-only</span></div></div>
+      <div class="fhint">Every insert, edit, delete and schema change is blocked — in the UI and in the driver.</div>
+
+      <div class="fsec">Hosts</div>
+      <div class="frow"><label>Discovery</label><div style="font-size:12.5px">☐ Use <span class="m">mongodb+srv://</span> (DNS seed list)</div></div>
+      <div class="frow"><label>Seed hosts</label>
+        <div style="display:flex;gap:var(--s2)"><div class="field m" style="flex:1">127.0.0.1</div>
+        <div class="field m" style="width:88px">27018</div></div></div>
+      <div class="frow"><label></label>
+        <div style="display:flex;gap:var(--s2)"><div class="field m" style="flex:1">127.0.0.1</div>
+        <div class="field m" style="width:88px">27019</div></div></div>
+      <div class="frow"><label></label>
+        <div style="display:flex;gap:var(--s2)"><div class="field m" style="flex:1">127.0.0.1</div>
+        <div class="field m" style="width:88px">27020</div></div></div>
+      <div class="frow"><label></label><div style="color:var(--accent);font-weight:600;font-size:12px">+ Add host</div></div>
+      <div class="frow"><label>Default database</label><div class="field" style="color:var(--muted-2)">none</div></div>
+      <div class="fhint">Opened when the workspace starts.</div>
+    </div>
+    <div class="sheet-foot">
+      <div class="btn">Test Connection</div>
+      <span class="badge b-dev" style="background:var(--ok-bg);color:var(--ok-fg);border:1px solid var(--ok-br)">✓ 24 ms · rs0 primary</span>
+      <div class="spacer"></div>
+      <div class="btn">Cancel</div><div class="btn btn-primary">Save <span class="kbd">⌘S</span></div>
+    </div>
+  </div>
+ </div>
+</div>
+<div class="cap">One footer. The test result lands next to the button that produced it, rather than in a
+separate strip. Field column is capped at 520px and the sheet is sized to fit it — so there is no void
+to explain.</div>
+
+<h3>4.1 Authentication tab — honest capability state</h3>
+<p>The bundled driver performs SCRAM only. The tab must say so where the choice is made, not fail later
+with a handshake error.</p>
+
+<div class="mock">
+ <div class="sheetwrap" style="padding:var(--s5)">
+  <div class="sheet">
+    <div class="sheet-tabs"><div>General</div><div class="on">Authentication</div><div>TLS/SSL</div><div>SSH Tunnel</div><div>Advanced</div></div>
+    <div class="sheet-body">
+      <div class="banner ban-err">
+        <span>⚠</span><span>This connection uses <b>X.509</b>, which the bundled driver cannot perform —
+        connecting will fail. Switch to username / password (SCRAM), or keep it saved and wait for X.509 support.</span>
+      </div>
+      <div class="frow"><label>Method</label><div class="field">X.509 <span style="margin-left:auto;color:var(--faint)">⌄</span></div></div>
+      <div class="fhint">SCRAM is available. X.509, LDAP, Kerberos and AWS IAM are listed but disabled, each with the reason on hover.</div>
+      <div class="frow" style="margin-top:var(--s3)"><label>Username</label><div class="field" style="opacity:.45">—</div></div>
+      <div class="frow"><label>Auth database</label><div class="field m">admin</div></div>
+    </div>
+    <div class="sheet-foot"><div class="btn">Test Connection</div><div class="spacer"></div>
+      <div class="btn">Cancel</div><div class="btn btn-primary">Save <span class="kbd">⌘S</span></div></div>
+  </div>
+ </div>
+</div>
+
+<!-- ============================================================ -->
+<h2>5 · Database overview</h2>
+
+<div class="verdict"><b>Changes.</b> The redundant second header strip folds into the toolbar · numeric
+columns get even 96px tracks instead of gaps of 233/217/218/170/225 · a totals row closes the table so
+the page has a bottom edge · rows are obviously clickable.</div>
+
+<div class="mock">
+  <div class="toolbar">
+    <div class="crumb"><span class="now">shop</span></div>
+    <span class="m" style="font-size:11px;color:var(--muted)">6 collections · 1 view · 1.57M docs · 1.16 GB</span>
+    <div class="spacer"></div>
+    <span style="font-size:11px;color:var(--muted-2)">refreshed 4 min ago</span>
+    <div class="btn">↻</div>
+    <div class="btn btn-primary">+ New Collection <span class="kbd">⌘⇧N</span></div>
+  </div>
+  <table class="grid">
+    <colgroup><col><col style="width:104px"><col style="width:96px"><col style="width:96px">
+      <col style="width:96px"><col style="width:80px"><col style="width:104px"></colgroup>
+    <tr><th style="padding-left:var(--gutter)">name ▴</th><th class="rt">documents</th><th class="rt">avg. doc</th>
+      <th class="rt">data</th><th class="rt">storage</th><th class="rt">indexes</th><th class="rt">index size</th></tr>
+    <tr class="hov"><td style="padding-left:var(--gutter);font-family:var(--ui)!important;font-weight:600">carts</td>
+      <td class="rt">12,400</td><td class="rt" style="color:var(--muted)">1.9 KB</td><td class="rt">23 MB</td>
+      <td class="rt" style="color:var(--muted)">8.05 MB</td><td class="rt">3</td><td class="rt" style="color:var(--muted)">3.83 MB</td></tr>
+    <tr><td style="padding-left:var(--gutter);font-family:var(--ui)!important;font-weight:600">customers</td>
+      <td class="rt">88,200</td><td class="rt" style="color:var(--muted)">1.46 KB</td><td class="rt">126 MB</td>
+      <td class="rt" style="color:var(--muted)">44.1 MB</td><td class="rt">4</td><td class="rt" style="color:var(--muted)">21 MB</td></tr>
+    <tr><td style="padding-left:var(--gutter);font-family:var(--ui)!important;font-weight:600">daily_revenue
+      <span class="badge b-view">VIEW</span></td>
+      <td class="rt" colspan="6" style="color:var(--faint);font-family:var(--ui)!important;font-size:11.5px;text-align:left;padding-left:var(--s4)">
+      views have no storage of their own</td></tr>
+    <tr><td style="padding-left:var(--gutter);font-family:var(--ui)!important;font-weight:600">orders</td>
+      <td class="rt">1,248,003</td><td class="rt" style="color:var(--muted)">682 B</td><td class="rt">812 MB</td>
+      <td class="rt" style="color:var(--muted)">284 MB</td><td class="rt">6</td><td class="rt" style="color:var(--muted)">135 MB</td></tr>
+    <tr><td style="padding-left:var(--gutter);font-family:var(--ui)!important;font-weight:600">reviews</td>
+      <td class="rt">210,000</td><td class="rt" style="color:var(--muted)">998 B</td><td class="rt">200 MB</td>
+      <td class="rt" style="color:var(--muted)">70 MB</td><td class="rt">3</td><td class="rt" style="color:var(--muted)">33.3 MB</td></tr>
+  </table>
+  <div class="tfoot"><span style="padding-left:0;font-weight:600">6 collections</span>
+    <div class="spacer"></div>
+    <span class="m">1,558,603 docs · 1.16 GB data · 198 MB indexes</span></div>
+</div>
+<div class="cap">The view row states why it has no numbers instead of showing six em-dashes that read as
+missing data.</div>
+
+<!-- ============================================================ -->
+<h2>6 · Welcome window</h2>
+
+<div class="verdict"><b>Changes.</b> Brand block optically centred in its panel instead of marooned at
+the bottom · badge and timestamp become fixed right-hand columns so nothing shifts on selection · the
+Connect button occupies reserved space that is simply invisible until hover · footer actions given equal
+visual weight.</div>
+
+<div class="mock">
+  <div style="display:grid;grid-template-columns:260px 1fr;height:400px">
+    <div style="background:linear-gradient(160deg,#F0F4F1,#E4EDE8);border-right:1px solid var(--border-mid);
+      display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:var(--s7) var(--s5);gap:var(--s3)">
+      <div class="logo">
+        <svg width="34" height="34" viewBox="0 0 34 34">
+          <ellipse cx="17" cy="27" rx="10" ry="3.4" fill="#7FBFA3"/>
+          <path d="M17 23.6c-5.5 0-10 1.5-10 3.4v-3.6c0-1.9 4.5-3.4 10-3.4s10 1.5 10 3.4V27c0-1.9-4.5-3.4-10-3.4z" fill="#5AA888"/>
+          <path d="M12.4 20.4V15c0-2.6 2-4.6 4.6-5.1l1-2.4 1.3 1.9 2.4-.9-.7 2.5c1.4.9 2.3 2.4 2.3 4.1v5.3h-2.4V16l-1.6 1.3h-3.2L14.8 16v4.4h-2.4z" fill="#fff"/>
+        </svg>
+      </div>
+      <div style="font-size:26px;font-weight:700;letter-spacing:-.02em">Kalki</div>
+      <div style="font-size:13px;color:var(--text-2);line-height:1.45">Fast, native MongoDB<br>for the Mac.</div>
+      <div style="font-size:11px;color:var(--faint);margin-top:auto">Version 0.1.0</div>
+    </div>
+    <div style="display:flex;flex-direction:column;padding:var(--s5) var(--s5) 0">
+      <div style="font-size:9.5px;letter-spacing:.08em;color:var(--muted-2);font-weight:700;margin-bottom:var(--s2)">RECENT</div>
+
+      <div style="display:grid;grid-template-columns:12px 1fr 84px 96px;align-items:center;gap:var(--s2);
+        height:44px;padding:0 var(--s3);border-radius:var(--r-row);background:var(--row-tint);
+        box-shadow:inset 0 0 0 1px var(--row-border)">
+        <span class="dot d-off" style="background:#6B96C4"></span>
+        <div style="min-width:0"><div style="font-weight:600;font-size:13px">local-dev</div>
+          <div class="m" style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">mongodb://127.0.0.1:27017</div></div>
+        <span class="badge b-dev">DEV</span>
+        <div class="btn btn-primary" style="justify-content:center">Connect <span class="kbd">↵</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:12px 1fr 84px 96px;align-items:center;gap:var(--s2);
+        height:44px;padding:0 var(--s3)">
+        <span class="dot d-off" style="background:#E3B341"></span>
+        <div style="min-width:0"><div style="font-weight:600;font-size:13px">rs0-staging</div>
+          <div class="m" style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">mongodb://127.0.0.1…27020/?replicaSet=rs0</div></div>
+        <span class="badge b-stg">STG</span>
+        <span style="font-size:11px;color:var(--muted-2);text-align:right">4 h ago</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:12px 1fr 84px 96px;align-items:center;gap:var(--s2);
+        height:44px;padding:0 var(--s3)">
+        <span class="dot d-off" style="background:#C0562B"></span>
+        <div style="min-width:0"><div style="font-weight:600;font-size:13px">auth-prod</div>
+          <div class="m" style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">mongodb://reader@…?authSource=admin</div></div>
+        <span style="display:flex;gap:3px"><span class="badge b-ro">RO</span><span class="badge b-prod">PROD</span></span>
+        <span style="font-size:11px;color:var(--muted-2);text-align:right">2 d ago</span>
+      </div>
+
+      <div style="margin-top:auto;border-top:1px solid var(--border-mid);padding:var(--s3) 0;
+        display:flex;align-items:center;gap:var(--s5)">
+        <span style="color:var(--accent);font-weight:600;font-size:12.5px">+ New Connection</span>
+        <span class="kbd">⌘N</span>
+        <span style="color:var(--accent);font-weight:600;font-size:12.5px">All connections…</span>
+        <span class="kbd">⌘⇧O</span>
+        <div class="spacer"></div>
+        <span style="font-size:11px;color:var(--muted-2)">Secrets live in the macOS Keychain</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="cap">Badge and time are now columns, so the three rows form clean vertical edges. The
+Connect button’s 96px track is reserved on every row — selection reveals it rather than pushing the
+layout sideways.</div>
+
+<!-- ============================================================ -->
+<h2>7 · New surfaces</h2>
+<p>These four are being implemented right now and have no approved design. Build them to this spec so
+they arrive consistent with the rest of the app rather than needing a second pass.</p>
+
+<h3>7.1 Live tail — the demo that sells the app</h3>
+<div class="mock">
+  <div class="toolbar">
+    <div class="crumb"><span style="color:var(--muted)">shop</span><span class="sep">›</span><span class="now">orders</span></div>
+    <span class="badge b-stg">STG</span>
+    <div class="spacer"></div>
+    <span class="dot d-on" style="animation:none"></span>
+    <span style="font-size:11.5px;color:var(--ok-fg);font-weight:600">Streaming</span>
+    <span class="m" style="font-size:11px;color:var(--muted)">142 ev/s</span>
+    <div class="btn">Pause</div><div class="btn">Stop</div>
+  </div>
+  <div class="qbar">
+    <span class="qlabel">MATCH</span>
+    <div class="qinput m"><span>{ </span><span class="str">"fullDocument.status"</span><span>: </span><span class="str">"pending"</span><span> }</span></div>
+    <div class="seg"><div class="on">insert</div><div class="on">update</div><div>delete</div><div>replace</div></div>
+  </div>
+  <table class="grid">
+    <colgroup><col style="width:34px"><col style="width:78px"><col style="width:84px"><col style="width:190px"><col></colgroup>
+    <tr><th class="gut"></th><th>when</th><th>op</th><th>documentKey</th><th>change</th></tr>
+    <tr><td class="gut">1</td><td style="color:var(--muted)">0.2 s</td>
+      <td><span class="badge" style="background:var(--ok-bg);color:var(--ok-fg);border:1px solid var(--ok-br)">INSERT</span></td>
+      <td class="oid">68a1f0c2…3b9e4d1a</td><td style="color:var(--muted)">new document · 14 fields</td></tr>
+    <tr><td class="gut">2</td><td style="color:var(--muted)">0.4 s</td>
+      <td><span class="badge" style="background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-br)">UPDATE</span></td>
+      <td class="oid">68a1ee07…c2418b90</td>
+      <td><span class="m" style="font-size:11px">status</span> <span class="str">"pending"</span> → <span class="str">"shipped"</span></td></tr>
+    <tr><td class="gut">3</td><td style="color:var(--muted)">0.9 s</td>
+      <td><span class="badge" style="background:#F6E9E7;color:var(--danger);border:1px solid var(--danger-br)">DELETE</span></td>
+      <td class="oid">68a1ed11…77f0a2c4</td><td style="color:var(--muted)">removed</td></tr>
+    <tr><td class="gut">4</td><td style="color:var(--muted)">1.3 s</td>
+      <td><span class="badge" style="background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-br)">UPDATE</span></td>
+      <td class="oid">68a1e9b8…105c77de</td>
+      <td><span class="m" style="font-size:11px">total</span> <span class="num">299.00</span> → <span class="num">312.40</span></td></tr>
+  </table>
+  <div class="banner ban-warn" style="margin:var(--s3) var(--gutter);max-width:none">
+    <span>⚠</span><span>Buffer full at 2,000 events — <b>18,442 older events dropped</b>. Raise the cap in Settings, or narrow the match filter.</span>
+  </div>
+</div>
+<div class="cap">The dropped-event notice is mandatory. Silently discarding events would make the
+feature lie about what happened on the server.</div>
+
+<h3>7.2 Query profiler</h3>
+<div class="mock">
+  <div class="toolbar">
+    <div class="crumb"><span class="now">shop</span><span class="sep">›</span><span>Profiler</span></div>
+    <div class="spacer"></div>
+    <span style="font-size:11.5px;color:var(--muted)">level</span>
+    <div class="btn">slow only (&gt;100 ms) ⌄</div>
+    <div class="btn">↻</div>
+  </div>
+  <div class="banner ban-warn" style="margin:var(--s3) var(--gutter) 0;max-width:none">
+    <span>⚠</span><span>Profiling writes every matching operation to <span class="m">system.profile</span> on the server.
+    Level <b>all operations</b> measurably slows a busy deployment — it is blocked on PROD connections without confirmation.</span>
+  </div>
+  <table class="grid" style="margin-top:var(--s3)">
+    <colgroup><col style="width:34px"><col><col style="width:64px"><col style="width:56px"><col style="width:96px"><col style="width:110px"><col style="width:150px"></colgroup>
+    <tr><th class="gut"></th><th>query shape</th><th class="rt">count</th><th class="rt">p95</th>
+      <th class="rt">examined:returned</th><th>plan</th><th>suggestion</th></tr>
+    <tr class="hov"><td class="gut">1</td>
+      <td class="m" style="font-size:11px">orders.find({ customer.tier })</td>
+      <td class="rt">1,204</td><td class="rt" style="color:var(--err-fg);font-weight:700">3.1 s</td>
+      <td class="rt" style="color:var(--err-fg);font-weight:700">1.2M : 40</td>
+      <td><span class="badge" style="background:var(--err-bg);color:var(--err-fg);border:1px solid var(--err-br)">COLLSCAN</span></td>
+      <td class="m" style="font-size:10.5px;color:var(--accent)">+ { customer.tier: 1 }</td></tr>
+    <tr><td class="gut">2</td><td class="m" style="font-size:11px">orders.find({ status, placedAt })</td>
+      <td class="rt">8,910</td><td class="rt">12 ms</td><td class="rt" style="color:var(--muted)">52 : 50</td>
+      <td><span class="badge" style="background:var(--ok-bg);color:var(--ok-fg);border:1px solid var(--ok-br)">IXSCAN</span></td>
+      <td style="color:var(--faint);font-size:11px">healthy</td></tr>
+    <tr><td class="gut">3</td><td class="m" style="font-size:11px">reviews.aggregate([$group])</td>
+      <td class="rt">44</td><td class="rt" style="color:var(--warn-fg);font-weight:700">840 ms</td>
+      <td class="rt" style="color:var(--muted)">210k : 12</td>
+      <td><span class="badge" style="background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-br)">COLLSCAN</span></td>
+      <td class="m" style="font-size:10.5px;color:var(--accent)">$match before $group</td></tr>
+  </table>
+  <div class="tfoot"><span>grouped by query shape · 10,158 operations</span><div class="spacer"></div>
+    <span>2 shapes need attention</span></div>
+</div>
+<div class="cap">Grouping by shape is what separates a profiler from a log dump — one bad query appears
+once with a count, not 1,204 times.</div>
+
+<h3>7.3 Export to language</h3>
+<div class="mock">
+ <div class="sheetwrap" style="padding:var(--s5)">
+  <div class="sheet" style="width:560px">
+    <div class="sheet-head"><h4>Export to language</h4><div class="spacer"></div><span class="kbd">⌘⇧E</span></div>
+    <div class="sheet-tabs" style="gap:var(--s4)">
+      <div class="on">mongosh</div><div>Node.js</div><div>Python</div><div>Java</div><div>Go</div><div>Swift</div>
+    </div>
+    <div class="sheet-body" style="padding:0">
+      <div class="m" style="font-size:11.5px;padding:var(--s4) var(--pad-sheet);background:var(--bg-content-2);
+        border-bottom:1px solid var(--border-hair);line-height:1.7;white-space:pre">db.orders.aggregate([
+  { <span class="str">$match</span>: { status: <span class="str">"pending"</span>, total: { $gt: <span class="num">100</span> } } },
+  { <span class="str">$group</span>: { _id: <span class="str">"$customer.tier"</span>, n: { $sum: <span class="num">1</span> } } },
+  { <span class="str">$sort</span>: { n: <span class="num">-1</span> } }
+])</div>
+      <div style="padding:var(--s3) var(--pad-sheet);display:flex;align-items:center;gap:var(--s2)">
+        <span style="font-size:12px">☑ include imports and connection</span>
+        <div class="spacer"></div>
+        <span style="font-size:11px;color:var(--muted-2)">password redacted as <span class="m">&lt;password&gt;</span></span>
+      </div>
+    </div>
+    <div class="sheet-foot"><div class="spacer"></div>
+      <div class="btn">Save to file…</div><div class="btn btn-primary">Copy</div></div>
+  </div>
+ </div>
+</div>
+
+<h3>7.4 Safe Mode — write-impact confirmation</h3>
+<div class="mock">
+ <div class="sheetwrap" style="padding:var(--s5)">
+  <div class="sheet" style="width:430px">
+    <div style="padding:var(--pad-sheet)">
+      <div style="display:flex;gap:var(--s3);align-items:flex-start">
+        <div style="width:28px;height:28px;border-radius:50%;background:#F6E9E7;color:var(--danger);
+          display:flex;align-items:center;justify-content:center;font-size:15px;flex:none">⚠</div>
+        <div>
+          <div style="font-size:15px;font-weight:700;margin-bottom:var(--s1)">Delete 48,213 documents?</div>
+          <div style="font-size:12.5px;color:var(--text-2)">This will delete <b>48,213 of 60,000</b> documents in
+            <span class="m">shop.orders</span> on <b>acme-prod</b>. It cannot be undone.</div>
+        </div>
+      </div>
+      <div class="banner ban-err" style="margin:var(--s4) 0 var(--s3);max-width:none">
+        <span class="badge b-prod">PROD</span>
+        <span>This connection is flagged production. Type the collection name to continue.</span>
+      </div>
+      <div class="field m" style="height:28px"><span style="color:var(--muted-2)">orders</span></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:var(--s2)">
+        The filter and the affected count are written to the local audit log. Document contents never are.</div>
+    </div>
+    <div class="sheet-foot"><div class="spacer"></div>
+      <div class="btn">Cancel</div><div class="btn btn-danger" disabled>Delete 48,213</div></div>
+  </div>
+ </div>
+</div>
+<div class="cap">Destructive red appears here and nowhere else. The count comes from a live
+<code>countDocuments</code> with the same filter — never an estimate.</div>
+
+<!-- ============================================================ -->
+<h2>8 · Components</h2>
+
+<div class="band">
+  <h3 style="margin-top:0">Buttons — 24px, 12px gutter, 6px radius</h3>
+  <div style="display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center">
+    <div class="btn btn-primary">Run <span class="kbd">⌘↵</span></div>
+    <div class="btn">Export</div>
+    <div class="btn" disabled>Insert <span class="kbd">⌘I</span></div>
+    <div class="btn btn-danger">Drop collection</div>
+    <div class="btn" style="width:24px;justify-content:center">↻</div>
+    <span style="color:var(--accent);font-weight:600;font-size:12px">+ Add host</span>
+  </div>
+  <p style="font-size:12px;color:var(--muted);margin-top:var(--s3)">Disabled means 40% opacity on the
+  whole control — never a washed-out fill, which reads as half-enabled. Every disabled control carries a
+  tooltip saying why.</p>
+
+  <h3>Badges and status</h3>
+  <div style="display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center">
+    <span class="badge b-prod">PROD</span><span class="badge b-stg">STG</span>
+    <span class="badge b-dev">DEV</span><span class="badge b-ro">RO</span><span class="badge b-view">VIEW</span>
+    <span style="margin-left:var(--s4);display:inline-flex;gap:var(--s2);align-items:center">
+      <span class="dot d-on"></span><span style="font-size:12px">connected</span>
+      <span class="dot d-busy" style="margin-left:var(--s3)"></span><span style="font-size:12px">working</span>
+      <span class="dot d-off" style="margin-left:var(--s3)"></span><span style="font-size:12px">idle</span></span>
+  </div>
+
+  <h3>Banners — tone carries the meaning</h3>
+  <div class="banner ban-ok" style="max-width:none"><span>✓</span><span>Connected to <b>acme-staging</b> in 24 ms · replica set rs0, primary 127.0.0.1:27018.</span></div>
+  <div class="banner ban-warn" style="max-width:none"><span>⚠</span><span>Statistics are 4 minutes old. Collection counts on a sharded cluster are estimates.</span></div>
+  <div class="banner ban-err" style="max-width:none"><span>⚠</span><span>SSH tunnel: authentication failed for <b>deploy@bastion.acme.io</b> (publickey). Check the key path in the SSH Tunnel tab.</span></div>
+  <p style="font-size:12px;color:var(--muted)">Burnt orange <span class="swatch" style="background:#8A3D10"></span>
+  is failure. Red <span class="swatch" style="background:#C92C1E"></span> is destructive intent only —
+  it never appears in an error banner.</p>
+
+  <h3>Empty states — every one names the next action</h3>
+  <div style="border:1px solid var(--border-mid);border-radius:var(--r-card);background:var(--bg-content-2)">
+    <div class="empty">
+      <div style="width:44px;height:44px;border-radius:50%;border:1.5px dashed var(--border-strong);
+        display:flex;align-items:center;justify-content:center;color:var(--faint)">⌕</div>
+      <h5>No documents match this filter</h5>
+      <p><span class="m" style="font-size:11px">{ status: "pending", total: { $gt: 100 } }</span>
+      returned nothing from 1.2M documents.</p>
+      <div style="display:flex;gap:var(--s2)"><div class="btn">Clear filter</div>
+        <div class="btn">Explain query</div></div>
+    </div>
+  </div>
+  <p style="font-size:12px;color:var(--muted);margin-top:var(--s3)">Empty regions take
+  <code>#FDFDFC</code>, not pure white. A large area of <code>#FFFFFF</code> beside a
+  <code>#FDFDFC</code> table reads as a rendering fault.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2>9 · Implementation order</h2>
+
+<table class="spec">
+  <tr><th>#</th><th>Change</th><th>Where</th><th>Size</th></tr>
+  <tr><td>1</td><td>Add the 8-step scale and the semantic tokens; keep the old <code>spacingN</code> as deprecated aliases so nothing breaks at once.</td><td><code>UI/Theme.swift</code></td><td>½ day</td></tr>
+  <tr><td>2</td><td>Migrate the shell — sidebar, toolbar, tab strip, status bar — to <code>gutter</code>/<code>gutterTight</code>. This alone fixes the wobbling left edge.</td><td><code>Features/Workspace/</code></td><td>1 day</td></tr>
+  <tr><td>3</td><td>Content-aware column widths and the date/ObjectId rules; add the table footer.</td><td><code>Features/Documents/Table/</code></td><td>2 days</td></tr>
+  <tr><td>4</td><td>Rebuild the form layout: left-aligned 132px labels, 520px measure, single footer, sections.</td><td><code>Features/Connections/Edit/</code></td><td>1.5 days</td></tr>
+  <tr><td>5</td><td>Overview: fold the staleness strip into the toolbar, even numeric tracks, totals row.</td><td><code>Features/Overview/</code></td><td>½ day</td></tr>
+  <tr><td>6</td><td>Welcome: centre the brand block, fixed badge/time/action columns.</td><td><code>Features/Welcome/</code></td><td>½ day</td></tr>
+  <tr><td>7</td><td>Apply §7 to the four new surfaces as they land.</td><td>LiveTail, Profiler, CodeExport, Safe Mode</td><td>1 day</td></tr>
+  <tr><td>8</td><td>Add the lint rule banning raw <code>spacingN</code> outside <code>Theme</code>, and re-render every snapshot baseline.</td><td><code>Scripts/</code></td><td>½ day</td></tr>
+</table>
+
+<p style="margin-top:var(--s5);color:var(--muted);font-size:12px">
+Roughly a week of focused work. Step 1 and step 2 together account for most of the visible improvement —
+if only two things get done, do those.</p>
+
+</div>

@@ -780,6 +780,50 @@ final class DocumentsModel: ObservableObject, TabActions {
         toasts.success("Copied the mongosh command.")
     }
 
+    // MARK: - Export to language (GAPS §3)
+
+    /// The find exactly as ``run(resetSkip:recordHistory:)`` would send it right now: filter,
+    /// projection, sort, skip, limit, collation and `maxTimeMS`, straight out of the draft.
+    ///
+    /// The draft rather than ``spec`` because paging, header sorting and Clear Filter all write
+    /// back into the draft — reading the last executed spec would export the query the user had
+    /// before their most recent edit, and reading the draft is exactly what "Copy as mongosh"
+    /// already does.
+    var codeExportSpec: QuerySpec? {
+        // Not a swallowed failure: the throw and the `nil` land on the same surface —
+        // `codeExportBlockedReason`, which is already the tooltip on every disabled control.
+        guard codeExportBlockedReason == nil else { return nil }
+        return try? draft.makeSpec(database: database, collection: collection)
+    }
+
+    /// `nil` when there is something to export, otherwise the reason — the disabled tooltip.
+    var codeExportBlockedReason: String? {
+        guard let (field, issue) = draft.firstIssue() else { return nil }
+        return field == .filter
+            ? "The filter does not parse: \(issue.displayText)"
+            : "\(field.label) — \(issue.displayText)"
+    }
+
+    var canExportCode: Bool { codeExportSpec != nil }
+
+    /// What this tab publishes to the palette and to the CTX-7 menu.
+    var codeExportOffer: CodeExportOffer {
+        let spec = codeExportSpec
+        return CodeExportOffer(
+            kind: .find,
+            namespace: namespaceText,
+            profile: profile,
+            source: spec.map { .find($0) },
+            blockedReason: spec == nil
+                ? (codeExportBlockedReason ?? "This query cannot be built right now.")
+                : nil,
+            toasts: toasts
+        )
+    }
+
+    /// CTX-7 "Export to Language…".
+    func exportToLanguage() { codeExportOffer.present() }
+
     /// STATE-3 "Copy error" on the results banner.
     func copyError() {
         guard let error = phase.error else { return }
