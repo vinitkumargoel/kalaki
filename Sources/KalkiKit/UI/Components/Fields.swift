@@ -1,27 +1,97 @@
 import SwiftUI
 
+// MARK: - Focus ring
+
+/// visual.html §5's focus treatment: the accent takes the border and a 3 pt halo of accent at
+/// 12 % sits outside it, arriving over 90 ms.
+///
+/// This is the app's *only* focus indicator, and it replaces AppKit's rather than sitting beside
+/// it. The system ring is 4 pt of system blue drawn around whatever happens to be focusable — on
+/// a text field it fights the accent border for the same edge, and on a scroll view it boxes an
+/// entire pane to say something the selected row inside it already said. Every focusable
+/// container in the app therefore calls `.focusEffectDisabled()`, and everything that genuinely
+/// needs to show focus draws this instead.
+struct KalkiFocusRing: ViewModifier {
+
+    let focused: Bool
+    var cornerRadius: CGFloat = Theme.radiusField
+    /// Border drawn when the ring is off — usually the field's resting border.
+    var restingBorder: Color = Theme.inputBorder
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// §5: `box-shadow: 0 0 0 3px var(--accent-tint)` — the halo sits wholly *outside* the
+    /// control, so a focused field never changes size or nudges its neighbours.
+    private static let halo = Theme.focusHalo
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(focused ? Theme.accent : restingBorder, lineWidth: Theme.hairline)
+                    // A centred stroke straddles the edge, so insetting by half its width puts
+                    // all 3 pt on the outside — what a CSS box-shadow spread does.
+                    RoundedRectangle(cornerRadius: cornerRadius + Self.halo / 2, style: .continuous)
+                        .stroke(Theme.accentTint, lineWidth: Self.halo)
+                        .padding(-Self.halo / 2)
+                        .opacity(focused ? 1 : 0)
+                }
+                // The ring is decoration drawn over the control. Without this, clicking the
+                // field's own border lands on the ring and the field never takes focus.
+                .allowsHitTesting(false)
+            }
+            .kalkiAnimation(.focusRing, reduceMotion: reduceMotion, value: focused)
+    }
+}
+
+extension View {
+    /// Draws §5's accent focus ring when `focused`. See ``KalkiFocusRing``.
+    func kalkiFocusRing(
+        _ focused: Bool,
+        cornerRadius: CGFloat = Theme.radiusField,
+        restingBorder: Color = Theme.inputBorder
+    ) -> some View {
+        modifier(KalkiFocusRing(focused: focused, cornerRadius: cornerRadius, restingBorder: restingBorder))
+    }
+}
+
+// MARK: - Input chrome
+
 /// The bordered white input chrome from the design (2d form fields, 2c search).
 ///
 /// A `ViewModifier` rather than a `TextFieldStyle`: the style protocol's only requirement is
 /// underscored SPI, and this shape also works on secure fields, pickers and mono editors.
+///
+/// The modifier owns its own `@FocusState` so that every one of the app's fields gets §5's focus
+/// ring from the single line that already gives it its border. Binding here rather than at each
+/// call site is what makes that true of all of them and not just the handful that happened to
+/// need a `FocusState` for some other reason; a call site's own binding still works, because a
+/// view may carry several and this one only ever reads.
 struct KalkiFieldModifier: ViewModifier {
     var mono: Bool = false
     var invalid: Bool = false
+
+    @FocusState private var focused: Bool
 
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.plain)
             .font(mono ? Theme.monoData : Theme.body)
             .foregroundColor(Theme.textPrimarySoft)
+            .focused($focused)
+            .focusEffectDisabled()
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(
                 RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
-                    .fill(Theme.contentBackground)
+                    .fill(invalid ? Theme.errorFieldBackground : Theme.contentBackground)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
-                    .strokeBorder(invalid ? Theme.errorBorder : Theme.inputBorder, lineWidth: Theme.hairline)
+            // Invalid outranks focused: a field the user is fixing must keep saying it is wrong
+            // while they are in it, or the error tone disappears exactly when it is being read.
+            .kalkiFocusRing(
+                focused && !invalid,
+                restingBorder: invalid ? Theme.errorBorder : Theme.inputBorder
             )
     }
 }
@@ -92,6 +162,7 @@ struct SearchField: View {
                     .font(Theme.control)
                     .foregroundColor(Theme.textPrimary)
                     .focused($focused)
+                    .focusEffectDisabled()
                     .accessibilityLabel(placeholder)
             }
 
@@ -115,10 +186,10 @@ struct SearchField: View {
             RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
                 .fill(sidebarStyle ? Theme.sidebarFieldBackground : Theme.contentBackground)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
-                .strokeBorder(sidebarStyle ? Color.clear : Theme.inputBorder, lineWidth: Theme.hairline)
-        )
+        // The sidebar variant is borderless at rest (design 1a), so its resting stroke is clear —
+        // but it still takes the accent ring on focus, or it would be the one field in the app
+        // that gives no sign it is listening.
+        .kalkiFocusRing(focused, restingBorder: sidebarStyle ? .clear : Theme.inputBorder)
     }
 }
 

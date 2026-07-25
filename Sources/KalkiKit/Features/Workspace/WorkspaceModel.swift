@@ -326,6 +326,38 @@ final class WorkspaceModel: ObservableObject, WorkspaceCoordinating {
         persistLayout()
     }
 
+    /// Switches the active tab to another module of the *same* collection (visual.html §9's
+    /// module band).
+    ///
+    /// This changes the tab in place rather than opening a second one, which is the whole point
+    /// of the band: §9's tab strip is one tab per collection, and the band chooses what that tab
+    /// is currently showing. `openTab` is the other door — a menu item that says "Open Schema"
+    /// asked for a tab, so it gets one.
+    ///
+    /// If some *other* tab is already showing this module for this collection, focus wins over
+    /// duplication: you get taken to the tab you already have.
+    func switchActiveTab(to kind: TabKind) {
+        guard let index = activeIndex else { return }
+        let tab = tabs[index]
+        guard tab.kind != kind, kind.isOfferable else { return }
+        guard kind.scope == .collection, tab.kind.scope == .collection else { return }
+
+        let target = tab.target.normalised(for: kind)
+        guard target.isComplete(for: kind) else { return }
+
+        if let existing = tabs.first(where: { $0.id != tab.id && $0.matches(kind: kind, target: target) }) {
+            focus(tabID: existing.id)
+            return
+        }
+
+        tabs[index].kind = kind
+        tabs[index].target = target
+        // The tab keeps its identity, so it is already materialised and already focused — but the
+        // chrome seam is keyed on *what the tab does*, and that just changed underneath it.
+        tabActions.synchronize(tab: tab.id)
+        persistLayout()
+    }
+
     func focus(tabID: UUID) {
         guard tabs.contains(where: { $0.id == tabID }) else { return }
         activeTabID = tabID

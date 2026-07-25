@@ -126,7 +126,7 @@ struct GalleryMotionSection: View {
         ("sheet", "180 ms in · 120 ms out", "Slides 12 pt; out is a fade only."),
         ("popover", "90 ms · ease-out · fade + 4 pt", "Palette, completion, history."),
         ("tab underline", "150 ms · ease-out", "The rule slides; labels do not move."),
-        ("focus ring", "90 ms · ease-out", "2 pt border, 3 pt 12 % halo."),
+        ("focus ring", "90 ms · ease-out", "Border turns accent, 3 pt 12 % halo outside it."),
         ("PROD arming", "1.5 s · linear · once", "Survives Reduce Motion — it is a safety delay."),
         ("sparkline draw", "1.2 s · ease-out · first paint", "Later samples slide in."),
         ("live-tail row", "200 ms · ease-out · per row", "Opacity and 7 pt. Height never animates."),

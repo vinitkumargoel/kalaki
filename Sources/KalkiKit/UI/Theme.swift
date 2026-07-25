@@ -341,6 +341,11 @@ enum Theme {
     static let errorBorder = Color(kalkiHex: 0xECCDB2)
     /// Secondary line inside an error panel (2e).
     static let errorTextSoft = Color(kalkiHex: 0xA56A42)
+    /// visual.html §5 `.field.bad`: the ground of an invalid *field*, and deliberately not
+    /// ``errorBackground``. A banner is a block of error and can afford `--err-bg`; a field is
+    /// something the user is still typing into, so it stays near-white and lets the border carry
+    /// the message. Editable text on `--err-bg` reads as disabled.
+    static let errorFieldBackground = Color(kalkiHex: 0xFFFDFB)
 
     // MARK: Destructive (red — destructive intent ONLY)
 
@@ -641,6 +646,22 @@ enum Theme {
 
     /// Hairline thickness.
     static let hairline: CGFloat = 1
+
+    /// visual.html §9 `.modtabs`: the module band under the toolbar.
+    static let moduleBandHeight: CGFloat = 30
+
+    /// The band's active-module rule. Two points, not a hairline — it is the answer to "which of
+    /// these seven am I in", read at a glance from across the window.
+    static let moduleBandRule: CGFloat = 2
+
+    /// visual.html §13: the grid's focused cell wears a 2 pt accent inset. Thicker than a hairline
+    /// because it is the keyboard cursor for the whole grid — at 1 pt it is indistinguishable from
+    /// the column rules it sits between.
+    static let cellFocusBorder: CGFloat = 2
+
+    /// visual.html §5 `.field.focus`: `box-shadow: 0 0 0 3px var(--accent-tint)`. The halo is drawn
+    /// wholly outside the control, so taking focus never changes a field's size.
+    static let focusHalo: CGFloat = 3
 
     // MARK: Deprecated raw steps
 

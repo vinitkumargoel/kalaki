@@ -57,6 +57,9 @@ struct DocumentsTableView: View {
         }
         .background(Theme.contentBackgroundAlt)
         .focusable(!staticRendering)
+        // The focused cell's own accent border is the focus indicator (§13); a system ring around
+        // the entire grid on top of it is a second, louder answer to the same question.
+        .focusEffectDisabled()
         .focused($gridFocused)
         .onAppear {
             table.attach()
@@ -557,10 +560,14 @@ struct TableCell: View {
             render.isNumeric ? TableMetrics.numericTrailingPadding : TableMetrics.cellTrailingPadding
         )
         .frame(width: width, height: Theme.rowHeight, alignment: .leading)
+        // visual.html §13: "2 px accent inset on the cell itself", over a forced white ground.
+        // The spec writes that background with `!important` for a reason — the focused cell has
+        // to read as the focused cell even when its row is selected and tinted underneath it.
+        .background(isFocused ? Theme.contentBackground : Color.clear)
         .overlay {
             if isFocused {
                 RoundedRectangle(cornerRadius: Theme.radiusBadgeSmall)
-                    .strokeBorder(Theme.accent, lineWidth: 1.5)
+                    .strokeBorder(Theme.accent, lineWidth: Theme.cellFocusBorder)
             }
         }
         .help(render.tooltip)

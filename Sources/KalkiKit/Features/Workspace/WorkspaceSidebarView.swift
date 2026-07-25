@@ -119,6 +119,11 @@ struct WorkspaceSidebarView: View {
             // NFR-2: the tree is walkable without a mouse — ↑/↓ move, →/← open and close,
             // ↩ activates the selected row exactly as a click on it would.
             .focusable()
+            // …but the *pane* is not what gains focus, the row is. Without this AppKit draws its
+            // system ring around the whole scroll view, which is both the wrong colour (§2 gives
+            // focus to the accent) and the wrong answer to "where am I" — the selected row
+            // already says that, and a box around 400 pt of sidebar says nothing.
+            .focusEffectDisabled()
             .focused($treeFocused)
             .onMoveCommand { direction in handleMove(direction) }
             .onKeyPress(.return) {

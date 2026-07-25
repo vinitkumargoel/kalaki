@@ -138,7 +138,7 @@ enum AppShellSnapshots {
                     }
                 }
             },
-            SnapshotCase(name: "shell-fields", size: CGSize(width: 560, height: 200)) {
+            SnapshotCase(name: "shell-fields", size: CGSize(width: 560, height: 270)) {
                 page { FieldSpecimens() }
             },
             SnapshotCase(name: "shell-key-hints", size: CGSize(width: 480, height: 900)) {
@@ -473,6 +473,34 @@ private struct FieldSpecimens: View {
                 staticRendering: true
             )
             .frame(width: 280)
+
+            // §5's focus treatment, and the one state a snapshot cannot catch on its own:
+            // `ImageRenderer` gives nothing focus, so every field above rasterises at rest and the
+            // ring would go unreviewed forever. These two drive the indicator from a literal.
+            SectionLabel("FOCUS", trailingNote: "— accent border, 3 pt halo outside · 2 pt inset on a cell")
+            HStack(spacing: Theme.spacing12) {
+                Text("acme-staging")
+                    .font(Theme.body)
+                    .foregroundColor(Theme.textPrimarySoft)
+                    .frame(width: 200, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.radiusField, style: .continuous)
+                            .fill(Theme.contentBackground)
+                    )
+                    .kalkiFocusRing(true)
+                Text("\"shipped\"")
+                    .font(Theme.dataFont())
+                    .foregroundColor(Theme.color(for: .string))
+                    .padding(.horizontal, Theme.spacing6)
+                    .frame(height: Theme.rowHeight)
+                    .background(Theme.contentBackground)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Theme.radiusBadgeSmall)
+                            .strokeBorder(Theme.accent, lineWidth: Theme.cellFocusBorder)
+                    }
+            }
         }
     }
 }

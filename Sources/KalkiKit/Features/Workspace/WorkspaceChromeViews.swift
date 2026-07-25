@@ -97,6 +97,78 @@ struct WorkspaceToolbar: View {
 
 // MARK: - Tab strip (SHELL-2, CTX-4)
 
+/// visual.html §9's module band: the seven things you can do to the collection this tab is on,
+/// with the active one in the accent under an accent rule.
+///
+/// This is the product's primary navigation, and the reason the tab strip above it stays one tab
+/// per *collection*: a tab is "where I am", the band is "what I'm doing there". Clicking a module
+/// therefore changes this tab rather than opening another — see
+/// ``WorkspaceModel/switchActiveTab(to:)``.
+///
+/// The band shows glyph + word, following §6's specimen of it (line 1474) rather than §9's own
+/// simplified shell mock, which omits the glyphs the icon section exists to justify. §6 also
+/// draws a live dot after "Live"; that needs a running-tail signal the shell has no seam for
+/// today, so the band does not claim one.
+struct WorkspaceModuleBand: View {
+
+    @ObservedObject var model: WorkspaceModel
+
+    /// The modules a tab of this scope can hold, or `nil` when the active tab is not on a
+    /// collection at all — a database overview or the server monitor has no module band, because
+    /// there is nothing to switch between.
+    private var modules: [TabKind]? {
+        guard let tab = model.activeTab, tab.kind.scope == .collection else { return nil }
+        let offerable = TabKind.collectionModules.filter { $0.isOfferable || $0 == tab.kind }
+        return offerable.count > 1 ? offerable : nil
+    }
+
+    var body: some View {
+        if let modules, let active = model.activeTab?.kind {
+            HStack(spacing: Theme.step4) {
+                ForEach(modules) { kind in
+                    moduleButton(kind, isActive: kind == active)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.gutter)
+            .frame(height: Theme.moduleBandHeight)
+            .frame(maxWidth: .infinity)
+            .background(Theme.contentBackground)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Theme.borderMid).frame(height: Theme.hairline)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Modules")
+        }
+    }
+
+    private func moduleButton(_ kind: TabKind, isActive: Bool) -> some View {
+        Button {
+            model.switchActiveTab(to: kind)
+        } label: {
+            HStack(spacing: Theme.gapTight) {
+                IconView(kind.icon, size: Theme.iconChrome)
+                Text(kind.bandTitle)
+                    .font(isActive ? Theme.bodyStrong : Theme.body)
+            }
+            .foregroundColor(isActive ? Theme.accent : Theme.textSecondary)
+            .frame(height: Theme.moduleBandHeight, alignment: .center)
+            // The rule sits on the band's own bottom border rather than above it, so the active
+            // module's underline and the band's edge are one line, not two.
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(isActive ? Theme.accent : Color.clear)
+                    .frame(height: Theme.moduleBandRule)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(isActive ? kind.displayName : "Switch this tab to \(kind.displayName)")
+        .accessibilityLabel(kind.displayName)
+        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
 /// 34 pt document-style tab strip (design 1a).
 ///
 /// Drawn *above* the toolbar (visual.html §3). The toolbar's breadcrumb describes the active

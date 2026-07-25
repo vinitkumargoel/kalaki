@@ -54,6 +54,9 @@ struct WorkspaceContentView: View {
         VStack(spacing: 0) {
             WorkspaceTabStrip(model: model, staticRendering: staticRendering)
             WorkspaceToolbar(model: model, tabActions: model.tabActions)
+            // §9 puts the module band under the toolbar, not above it: the breadcrumb says which
+            // collection, the band says which module of it — general to specific, downward.
+            WorkspaceModuleBand(model: model)
             banners
             WorkspaceTabContentHost(model: model, hub: hub)
             WorkspaceStatusBar(model: model)

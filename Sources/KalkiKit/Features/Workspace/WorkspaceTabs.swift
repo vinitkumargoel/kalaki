@@ -134,6 +134,21 @@ enum TabKind: String, Codable, CaseIterable, Identifiable, Sendable {
     /// navigation depends on them.
     static let navigationKinds: Set<TabKind> = [.documents, .overview]
 
+    /// visual.html §9's module band, in its order: the seven things you can do *to one
+    /// collection*. Written out rather than derived from `scope == .collection` because the band
+    /// is an ordered strip a reader compares against the spec left to right, and `allCases` order
+    /// is an implementation detail that would silently reorder it.
+    static let collectionModules: [TabKind] = [
+        .documents, .aggregation, .schema, .indexes, .validation, .explain, .liveTail,
+    ]
+
+    /// The band's label, which is not always ``displayName``: §9 writes the live-tail module as
+    /// "Live", because the band is a row of seven and the one two-word entry is what makes it
+    /// wrap on a narrow window.
+    var bandTitle: String {
+        self == .liveTail ? "Live" : displayName
+    }
+
     /// `true` when a menu may offer this kind right now.
     @MainActor
     var isOfferable: Bool {
