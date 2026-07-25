@@ -11,6 +11,15 @@ struct WorkspaceToolbar: View {
     var body: some View {
         HStack(spacing: Theme.gapInline) {
             breadcrumb
+            // §9 puts the environment badge immediately after the breadcrumb, and §26 is why:
+            // every destructive confirmation asks whether you know which server you are on, and
+            // the honest place to answer that is beside the name of the thing you are about to
+            // act on — not only in the sidebar, which the tab you are working in may have scrolled
+            // far away from.
+            if let profile = model.contextProfile,
+               let badge = EnvBadge(rawEnvironment: profile.environment.rawValue) {
+                badge
+            }
             Spacer(minLength: Theme.gapInline)
             actions
         }
@@ -64,7 +73,17 @@ struct WorkspaceToolbar: View {
             }
             .disabled(!canPerform(.insert))
 
-            SecondaryButton("Export", help: helpText(for: .export, enabled: canPerform(.export))) {
+            // §9's toolbar reads Insert · Import… · Export… — import sat only in the menu bar,
+            // which is the one place a user looking at a half-empty collection will not look.
+            SecondaryButton(
+                "Import…",
+                help: helpText(for: .importData, enabled: canPerform(.importData))
+            ) {
+                tabActions.perform(.importData, tab: model.activeTabID)
+            }
+            .disabled(!canPerform(.importData))
+
+            SecondaryButton("Export…", help: helpText(for: .export, enabled: canPerform(.export))) {
                 tabActions.perform(.export, tab: model.activeTabID)
             }
             .disabled(!canPerform(.export))

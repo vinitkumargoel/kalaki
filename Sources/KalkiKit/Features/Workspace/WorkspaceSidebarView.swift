@@ -421,6 +421,14 @@ struct WorkspaceSidebarView: View {
             )
         } label: {
             HStack(spacing: Theme.gapLabel) {
+                // visual.html §6: "the sidebar is where icons pay for themselves — database,
+                // collection and view are three different things with names that look identical."
+                // The database row above has carried its glyph all along; the rows underneath it,
+                // which are the ones you actually pick between, had none.
+                IconView(info.isView ? .view : .collection, size: Theme.iconChrome)
+                    // §6 again: the selected row's glyph takes the accent, and that is the only
+                    // time a non-state icon is coloured.
+                    .foregroundColor(selected ? Theme.accent : Theme.textSecondarySoft)
                 HighlightedLabel(
                     text: info.name,
                     matches: sidebar.highlight(info.name),
@@ -576,10 +584,15 @@ struct WorkspaceSidebarView: View {
     /// Leading inset for a database row — one level in from its connection.
     private var databaseIndent: CGFloat { Self.rowInset + Self.indentStep }
 
-    /// Two levels in — a collection's label lands 44 pt from the pane edge, matching
-    /// visual.html §3. The indent is padding *inside* the row, so the selection pill spans the
-    /// full width the way every other row's does; indenting the pill itself would give the
-    /// selected row a different right edge from the rows above and below it.
+    /// Two levels in. With the row inset this puts a collection's glyph at 40 pt and its label at
+    /// 57 — the same two x's as the database row above it, whose disclosure chevron occupies the
+    /// step the collection row does not need. That is visual.html §3's alignment: one glyph
+    /// column and one label column down the whole tree, with only the carets sticking out to the
+    /// left of it.
+    ///
+    /// The indent is padding *inside* the row, so the selection pill spans the full width the way
+    /// every other row's does; indenting the pill itself would give the selected row a different
+    /// right edge from the rows above and below it.
     private var collectionIndent: CGFloat { Self.indentStep * 2 }
 
     // MARK: Footer (NAV-3)
