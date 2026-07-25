@@ -24,10 +24,7 @@ struct ConnectionTestSpinner: View {
         .frame(width: 10, height: 10)
         // NFR-2: Reduce Motion turns the perpetual rotation off; the arc still reads as
         // "working" next to the live phase text, so no state is lost.
-        .animation(
-            reduceMotion ? nil : .linear(duration: 0.9).repeatForever(autoreverses: false),
-            value: isSpinning
-        )
+        .kalkiAnimation(.spinner, reduceMotion: reduceMotion, value: isSpinning)
         .onAppear {
             guard !isStatic else { return }
             isSpinning = true

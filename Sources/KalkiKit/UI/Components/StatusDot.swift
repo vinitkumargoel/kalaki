@@ -64,9 +64,7 @@ struct StatusDot: View {
             .frame(width: size, height: size)
             .opacity(shouldPulse && pulsing ? 0.35 : 1)
             .animation(
-                shouldPulse
-                    ? .easeInOut(duration: 0.7).repeatForever(autoreverses: true)
-                    : nil,
+                shouldPulse ? Motion.animation(.pulse, reduceMotion: reduceMotion) : nil,
                 value: pulsing
             )
             .onAppear { if shouldPulse { pulsing = true } }

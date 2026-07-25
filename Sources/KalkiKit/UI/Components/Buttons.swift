@@ -256,16 +256,29 @@ struct SecondaryButton: View {
 }
 
 /// Icon-only control. `help` is mandatory — it is both the tooltip and the VoiceOver label
-/// (ORCHESTRATION §6, NFR-2).
+/// (ORCHESTRATION §6, NFR-2), and visual.html §6 requires that every icon-only control has one
+/// *and* that the same command exists in a menu with its full label.
+///
+/// The glyph is drawn at ``Theme/iconToolbar``; §6's "a 12 px icon still gets a 24 × 24 hit area"
+/// comes from ``IconButtonStyle``'s own `minWidth: 24` and padding, which is why this view does
+/// not add a box of its own — two nested hit targets would make the control half as tall again.
 struct IconButton: View {
-    let systemName: String
+    let icon: Icon
     let help: String
+    var size: CGFloat = Theme.iconToolbar
     var action: () -> Void
+
+    init(_ icon: Icon, help: String, size: CGFloat = Theme.iconToolbar,
+         action: @escaping () -> Void) {
+        self.icon = icon
+        self.help = help
+        self.size = size
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemName)
-                .font(Theme.control)
+            IconView(icon, size: size)
         }
         .buttonStyle(IconButtonStyle())
         .help(help)
@@ -280,7 +293,7 @@ struct IconButton: View {
             AccentButton("Add Connection", command: .newConnection, prominent: true) {}
             SecondaryButton("Insert", command: .insertDocument) {}
             SecondaryButton("Export") {}
-            IconButton(systemName: "arrow.clockwise", help: "Refresh") {}
+            IconButton(.refresh, help: "Refresh") {}
         }
         HStack(spacing: 10) {
             AccentButton("Run", command: .runQuery) {}.disabled(true)

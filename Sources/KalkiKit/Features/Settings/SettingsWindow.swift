@@ -37,19 +37,21 @@ enum SettingsPaneID: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// SF Symbol shown in the rail.
-    var symbol: String {
+    /// Glyph shown in the rail. §6 draws four of these ("Settings rail"); the other six are
+    /// borrowed from the groups that already name the same thing elsewhere in the app, so the
+    /// rail teaches the vocabulary rather than inventing a second one.
+    var icon: Icon {
         switch self {
-        case .general: return "gearshape"
-        case .appearance: return "paintpalette"
-        case .query: return "line.3.horizontal.decrease.circle"
-        case .dataDisplay: return "tablecells"
-        case .connections: return "bolt.horizontal.circle"
-        case .safety: return "shield.lefthalf.filled"
-        case .privacy: return "hand.raised"
-        case .shortcuts: return "keyboard"
-        case .advanced: return "wrench.and.screwdriver"
-        case .about: return "info.circle"
+        case .general: return .sliders
+        case .appearance: return .contrast
+        case .query: return .filter
+        case .dataDisplay: return .columns
+        case .connections: return .connection
+        case .safety: return .shield
+        case .privacy: return .lock
+        case .shortcuts: return .keyboard
+        case .advanced: return .wrench
+        case .about: return .info
         }
     }
 
@@ -72,6 +74,12 @@ enum SettingsPaneID: String, CaseIterable, Identifiable, Sendable {
 }
 
 // MARK: - Root
+
+/// The rail's one dimension, named so the snapshots can derive a pane width from it instead of
+/// restating a number that only the view knows.
+enum SettingsRail {
+    static let width: CGFloat = 186
+}
 
 /// The Settings window's content: icon rail on the left, the selected pane on the right.
 ///
@@ -128,7 +136,7 @@ struct KalkiSettingsView: View {
         }
         .padding(.horizontal, Theme.step2)
         .padding(.vertical, Theme.gutterTight)
-        .frame(width: 186)
+        .frame(width: SettingsRail.width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.sidebarBackground)
         .accessibilityElement(children: .contain)
@@ -141,8 +149,7 @@ struct KalkiSettingsView: View {
             selection = pane
         } label: {
             HStack(spacing: Theme.gapInline) {
-                Image(systemName: pane.symbol)
-                    .font(Theme.control)
+                IconView(pane.icon, size: Theme.iconChrome)
                     .foregroundColor(selected ? Theme.accentDark : Theme.textSecondary)
                     .frame(width: 16)
                 Text(pane.title)
@@ -196,7 +203,8 @@ final class KalkiSettingsWindow: NSObject, NSWindowDelegate {
     static let shared = KalkiSettingsWindow()
 
     static let windowIdentifier = "kalki.settings"
-    static let contentSize = CGSize(width: 780, height: 580)
+    /// visual.html §25: "a separate 720 × 520 window with a rail, the way a Mac app does it".
+    static let contentSize = CGSize(width: Theme.settingsWidth, height: Theme.settingsHeight)
 
     private var window: NSWindow?
 
@@ -294,5 +302,5 @@ final class KalkiSettingsWindow: NSObject, NSWindowDelegate {
             isEnabled: { true }
         )
     )
-    .frame(width: 780, height: 580)
+    .frame(width: Theme.settingsWidth, height: Theme.settingsHeight)
 }

@@ -221,10 +221,10 @@ struct ExportSheet: View {
 
             Spacer(minLength: Theme.gapInline)
 
-            IconButton(systemName: "chevron.up", help: "Move \(field.path) up") {
+            IconButton(.chevronUp, help: "Move \(field.path) up", size: Theme.iconRow) {
                 model.moveField(field.path, by: -1)
             }
-            IconButton(systemName: "chevron.down", help: "Move \(field.path) down") {
+            IconButton(.chevronDown, help: "Move \(field.path) down", size: Theme.iconRow) {
                 model.moveField(field.path, by: 1)
             }
         }

@@ -216,8 +216,8 @@ struct TreeDepthPreview: View {
             ForEach(Array(Self.nodes.enumerated()), id: \.offset) { _, node in
                 let visible = node.indent <= depth
                 HStack(spacing: Theme.gapLabel) {
-                    Image(systemName: node.indent < depth ? "chevron.down" : "chevron.right")
-                        .font(Theme.monoTiny)
+                    IconView(node.indent < depth ? .chevronDown : .chevronRight,
+                             size: Theme.iconRow)
                         .foregroundColor(Theme.textQuaternary)
                         .opacity(node.value.hasPrefix("{") ? 1 : 0)
                     Text(node.label)

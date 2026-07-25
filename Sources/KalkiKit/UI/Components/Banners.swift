@@ -26,10 +26,8 @@ struct MessageBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing6) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
-                Image(systemName: tone.symbol)
-                    .font(Theme.control)
+                IconView(tone.icon, size: Theme.iconChrome)
                     .foregroundColor(tone.foreground)
-                    .accessibilityHidden(true)
 
                 Text(text)
                     .font(Theme.control)
@@ -45,8 +43,8 @@ struct MessageBanner: View {
                     } label: {
                         HStack(spacing: 3) {
                             Text("Details")
-                            Image(systemName: showDetail ? "chevron.up" : "chevron.down")
-                                .font(Theme.monoTiny)
+                            IconView(showDetail ? .chevronUp : .chevronDown,
+                                     size: Theme.iconRow)
                         }
                     }
                     .buttonStyle(.kalkiQuiet(tone: tone.foreground))
@@ -63,8 +61,7 @@ struct MessageBanner: View {
                     Button {
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark")
-                            .font(Theme.monoTiny)
+                        IconView(.close, size: Theme.iconRow)
                     }
                     .buttonStyle(.kalkiQuiet(tone: tone.foreground))
                     .help("Dismiss")
@@ -176,9 +173,7 @@ struct SuccessPill: View {
 
     var body: some View {
         HStack(spacing: Theme.spacing6) {
-            Image(systemName: "checkmark")
-                .font(Theme.controlStrong)
-                .accessibilityHidden(true)
+            IconView(.check, size: Theme.iconChrome)
             Text(text)
                 .font(Theme.control)
                 .textSelection(.enabled)

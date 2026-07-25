@@ -248,9 +248,8 @@ struct DocumentConflictDialog: View {
 
             VStack(alignment: .leading, spacing: Theme.gapRow) {
                 HStack(spacing: Theme.gapInline) {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                    IconView(.warning, size: Theme.iconChrome)
                         .foregroundColor(Theme.warningDot)
-                        .accessibilityHidden(true)
                     Text("Document changed on the server")
                         .font(Theme.title)
                         .foregroundColor(Theme.textPrimary)

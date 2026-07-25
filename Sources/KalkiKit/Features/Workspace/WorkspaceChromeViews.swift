@@ -69,7 +69,7 @@ struct WorkspaceToolbar: View {
             }
             .disabled(!canPerform(.export))
 
-            IconButton(systemName: "arrow.clockwise", help: refreshHelp) {
+            IconButton(.refresh, help: refreshHelp) {
                 model.refreshCurrent()
             }
         }
@@ -109,8 +109,6 @@ struct WorkspaceTabStrip: View {
     /// same tabs out in a plain row.
     var staticRendering = false
 
-    /// NFR-2: the strip snaps to the active tab instead of gliding under Reduce Motion.
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 26 pt — the strip's 34 less one `gapInline`, so the tab sits on the strip's bottom edge
     /// with a consistent shoulder above it rather than an arbitrary 5 pt inset.
@@ -127,9 +125,10 @@ struct WorkspaceTabStrip: View {
                     }
                     .onChange(of: model.activeTabID) {
                         guard let id = model.activeTabID else { return }
-                        withAnimation(Theme.motion(.easeOut(duration: 0.15), reduced: reduceMotion)) {
-                            proxy.scrollTo(id, anchor: .center)
-                        }
+                        // §5: scroll position never animates, and ⌃⇥ through a long tab strip is
+                        // why — the strip would still be gliding to the last tab while the user
+                        // is two tabs further on.
+                        proxy.scrollTo(id, anchor: .center)
                     }
                 }
             }
@@ -188,8 +187,7 @@ struct WorkspaceTabStrip: View {
             Button {
                 model.closeTab(id: tab.id)
             } label: {
-                Image(systemName: "xmark")
-                    .font(Theme.monoTiny)
+                IconView(.close, size: Theme.iconChrome)
                     .foregroundColor(active ? Theme.shortcutHint : Theme.textQuaternary)
             }
             .buttonStyle(.plain)
@@ -237,8 +235,7 @@ struct WorkspaceTabStrip: View {
         Button {
             model.newTab()
         } label: {
-            Image(systemName: "plus")
-                .font(Theme.control)
+            IconView(.plus, size: Theme.iconChrome)
                 .foregroundColor(Theme.textTertiary)
                 .padding(.horizontal, Theme.gutterTight)
                 .frame(height: Self.tabHeight)
@@ -374,7 +371,10 @@ struct WorkspaceTabContentHost: View {
     /// STATE-1: the window has no tabs open.
     private var noTabsState: some View {
         EmptyStateView(
-            icon: "square.on.square",
+            // The old `square.on.square` was a stack-of-windows metaphor. §6's nearest mapping
+            // for it is `.copy`, which would put a duplicate-document glyph above "No tab open";
+            // what is missing here is a document, so the medallion says so.
+            icon: .doc,
             title: "No tab open",
             message: "Pick a collection in the sidebar to open it, or expand a connection to browse its databases.",
             cta: model.canOpenNewTab
@@ -396,7 +396,7 @@ struct TabModuleUnavailableView: View {
 
     var body: some View {
         EmptyStateView(
-            icon: kind.symbol,
+            icon: kind.icon,
             title: "\(kind.owningModule) is not installed",
             message: "This build of Kalki does not include the \(kind.owningModule.lowercased()) module. "
                 + "The workspace shell, sidebar and tab routing are.",
@@ -416,7 +416,7 @@ struct TabDisconnectedView: View {
 
     var body: some View {
         EmptyStateView(
-            icon: "bolt.horizontal.circle",
+            icon: .connection,
             title: "Not connected",
             message: "This tab's connection is closed. Reconnect to load \(tab.target.namespace) again.",
             cta: model.profile(tab.target.connectionID).map { profile in

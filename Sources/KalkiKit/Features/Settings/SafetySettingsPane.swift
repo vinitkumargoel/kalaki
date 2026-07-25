@@ -51,10 +51,8 @@ struct SafetySettingsPane: View {
                 VStack(alignment: .leading, spacing: Theme.gapRow) {
                     ForEach(Self.alwaysOn, id: \.self) { line in
                         HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(Theme.control)
+                            IconView(.checkCircle, size: Theme.iconChrome)
                                 .foregroundColor(Theme.successText)
-                                .accessibilityHidden(true)
                             Text(line)
                                 .font(Theme.footnote)
                                 .foregroundColor(Theme.textSecondary)
@@ -182,7 +180,7 @@ struct SafetySettingsPane: View {
                         .foregroundColor(Theme.textPrimarySoft)
 
                     ForEach(Self.recorded, id: \.self) { line in
-                        statement(line, symbol: "checkmark.circle.fill", color: Theme.successText)
+                        statement(line, icon: .checkCircle, color: Theme.successText)
                     }
 
                     Text("What a line never contains")
@@ -191,7 +189,7 @@ struct SafetySettingsPane: View {
                         .padding(.top, Theme.step1)
 
                     ForEach(Self.notRecorded, id: \.self) { line in
-                        statement(line, symbol: "xmark.circle.fill", color: Theme.errorText)
+                        statement(line, icon: .close, color: Theme.errorText)
                     }
 
                     SettingsExample(
@@ -203,12 +201,10 @@ struct SafetySettingsPane: View {
         }
     }
 
-    private func statement(_ text: String, symbol: String, color: Color) -> some View {
+    private func statement(_ text: String, icon: Icon, color: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
-            Image(systemName: symbol)
-                .font(Theme.control)
+            IconView(icon, size: Theme.iconChrome)
                 .foregroundColor(color)
-                .accessibilityHidden(true)
             Text(text)
                 .font(Theme.footnote)
                 .foregroundColor(Theme.textSecondary)

@@ -51,10 +51,8 @@ struct MonitoringInfoCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.gapInline) {
             HStack(spacing: Theme.gapInline) {
-                Image(systemName: "server.rack")
-                    .font(Theme.caption)
+                IconView(.server, size: Theme.iconToolbar)
                     .foregroundColor(Theme.textTertiary)
-                    .accessibilityHidden(true)
                 SectionLabel("SERVER")
                 Spacer(minLength: 0)
             }

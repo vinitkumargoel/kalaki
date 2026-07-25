@@ -16,7 +16,7 @@ final class DocumentFlashCenter: ObservableObject {
     /// Keys currently flashing, with the moment the flash started.
     @Published private(set) var flashes: [DocumentKey: Date] = [:]
 
-    /// Fade length; overridable so a test need not wait 1.5 real seconds.
+    /// How long a row stays tinted; overridable so a test need not wait it out in real time.
     var duration: TimeInterval = DocumentEditMetrics.flashSeconds
 
     /// NFR-2 / SET-8: with Reduce Motion on, the tint appears and disappears without a fade.
@@ -84,12 +84,13 @@ struct DocumentFlashHighlight: ViewModifier {
             .onAppear { visible = center.isFlashing(key) }
             .onChange(of: center.flashes[key]) { _, started in
                 let isFlashing = started != nil
-                if center.reduceMotion() {
+                // §5 draws this as "accent tint → transparent": the tint lands the instant the
+                // write does — it is reporting something that already happened, so easing it in
+                // would only delay the report — and the 600 ms belongs to the fade back out.
+                if isFlashing || center.reduceMotion() {
                     visible = isFlashing
                 } else {
-                    withAnimation(.easeOut(duration: isFlashing ? 0.1 : DocumentEditMetrics.flashSeconds)) {
-                        visible = isFlashing
-                    }
+                    withKalkiAnimation(.rowFlash, reduceMotion: false) { visible = false }
                 }
             }
             .allowsHitTesting(true)

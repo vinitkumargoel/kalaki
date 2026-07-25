@@ -653,8 +653,10 @@ public enum StyleAuditSelfTests {
 enum StyleAuditCLI {
 
     static func main() async {
-        var subpath = StyleAudit.enforcedSubpath
+        var spacingSubpath = StyleAudit.enforcedSubpath
+        var designSubpath = DesignAudit.enforcedSubpath
         var summaryOnly = false
+        var only: String?
         var arguments = Array(CommandLine.arguments.dropFirst())
 
         while let argument = arguments.first {
@@ -663,14 +665,20 @@ enum StyleAuditCLI {
             case "--root":
                 guard let value = arguments.first else { fail("--root needs a repository-relative path") }
                 arguments.removeFirst()
-                subpath = value
+                spacingSubpath = value
+                designSubpath = value
             case "--summary":
                 summaryOnly = true
+            case "--spacing", "--design":
+                only = String(argument.dropFirst(2))
             case "--selftest":
                 // The same cases `--selftest style` will run once they are in Registry. Offered
                 // here too so the audit's own correctness is checkable before that wiring lands,
                 // and without a full app build.
-                let report = await SelfTestRunner.run(StyleAuditSelfTests.cases, area: StyleAuditSelfTests.area)
+                let report = await SelfTestRunner.run(
+                    StyleAuditSelfTests.cases + DesignAuditSelfTests.cases,
+                    area: StyleAuditSelfTests.area
+                )
                 exit(report.allPassed ? 0 : 1)
             case "--help", "-h":
                 print(usage)
@@ -680,11 +688,24 @@ enum StyleAuditCLI {
             }
         }
 
+        let listLimit = summaryOnly ? 0 : 10_000
         do {
             let root = try StyleAudit.repositoryRoot(from: FileManager.default.currentDirectoryPath)
-            let report = try StyleAudit.scan(root: root, subpath: subpath)
-            print(StyleAudit.summary(report, subpath: subpath, listLimit: summaryOnly ? 0 : 10_000))
-            exit(report.passed ? 0 : 1)
+            var passed = true
+
+            if only != "design" {
+                let report = try StyleAudit.scan(root: root, subpath: spacingSubpath)
+                print(StyleAudit.summary(report, subpath: spacingSubpath, listLimit: listLimit))
+                passed = passed && report.passed
+            }
+            if only != "spacing" {
+                if only == nil { print("") }
+                let report = try DesignAudit.scan(root: root, subpath: designSubpath)
+                print(DesignAudit.summary(report, subpath: designSubpath, listLimit: listLimit))
+                passed = passed && report.passed
+            }
+
+            exit(passed ? 0 : 1)
         } catch {
             FileHandle.standardError.write(Data("style-audit: \(error)\n".utf8))
             exit(2)
@@ -692,18 +713,25 @@ enum StyleAuditCLI {
     }
 
     static let usage = """
-        Kalki style audit — no deprecated raw spacing step may be named outside Theme.swift.
+        Kalki style audit — the design system's three mechanical rules.
 
-          Scripts/style-audit.sh                  Scan \(StyleAudit.enforcedSubpath); exit 1 on any violation.
+          spacing   No deprecated raw spacing step may be named outside Theme.swift.
+                    Enforced over \(StyleAudit.enforcedSubpath).
+          design    No SF Symbol, and no hand-rolled animation, anywhere in the library.
+                    Enforced over \(DesignAudit.enforcedSubpath).
+
+          Scripts/style-audit.sh                  Run both; exit 1 on any violation.
+          Scripts/style-audit.sh --spacing        The spacing rule only.
+          Scripts/style-audit.sh --design         The iconography and motion rules only.
           Scripts/style-audit.sh --summary        Counts only, no per-call-site lines.
           Scripts/style-audit.sh --root <path>    Scan another subtree, repository-relative.
-          Scripts/style-audit.sh --selftest       Check the audit itself (the same cases as
+          Scripts/style-audit.sh --selftest       Check the audits themselves (the same cases as
                                                   `swift run Kalki --selftest style`).
           Scripts/style-audit.sh --help           This text.
 
-        The dead steps and their replacements are read from \(StyleAudit.themeSubpath); this
-        audit never restates them. Exemptions go in StyleAudit.allowances, one file and one
-        symbol at a time, with a reason.
+        The dead spacing steps and their replacements are read from \(StyleAudit.themeSubpath);
+        that audit never restates them. Exemptions go in StyleAudit.allowances or
+        DesignAudit.allowances, one file and one rule at a time, with a reason.
         """
 
     static func fail(_ message: String) -> Never {

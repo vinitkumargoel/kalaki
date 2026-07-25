@@ -213,8 +213,7 @@ struct CreateIndexSheet: View {
                         Button(suggestion) { binding.wrappedValue.name = suggestion }
                     }
                 } label: {
-                    Image(systemName: "text.magnifyingglass")
-                        .font(Theme.control)
+                    IconView(.search, size: Theme.iconChrome)
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -239,7 +238,7 @@ struct CreateIndexSheet: View {
             Button {
                 model.move(row, by: -1)
             } label: {
-                Image(systemName: "arrow.up")
+                IconView(.chevronUp, size: Theme.iconChrome)
             }
             .buttonStyle(IconButtonStyle())
             .disabled(!model.canMove(row, by: -1))
@@ -249,7 +248,7 @@ struct CreateIndexSheet: View {
             Button {
                 model.move(row, by: 1)
             } label: {
-                Image(systemName: "arrow.down")
+                IconView(.chevronDown, size: Theme.iconChrome)
             }
             .buttonStyle(IconButtonStyle())
             .disabled(!model.canMove(row, by: 1))
@@ -259,7 +258,7 @@ struct CreateIndexSheet: View {
             Button {
                 model.removeRow(row)
             } label: {
-                Image(systemName: "minus")
+                IconView(.minus, size: Theme.iconChrome)
             }
             .buttonStyle(IconButtonStyle())
             .disabled(model.rows.count <= 1)

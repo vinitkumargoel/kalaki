@@ -177,7 +177,7 @@ struct ConnectionManagerView: View {
 
     private var noProfilesState: some View {
         EmptyStateView(
-            icon: "point.3.connected.trianglepath.dotted",
+            icon: .connection,
             title: "No connections yet",
             message: "Add a MongoDB connection to start exploring. Kalki keeps passwords in the "
                 + "macOS Keychain, never in its own files.",
@@ -191,7 +191,7 @@ struct ConnectionManagerView: View {
 
     private var noMatchesState: some View {
         EmptyStateView(
-            icon: "magnifyingglass",
+            icon: .search,
             title: "No connections match “\(model.trimmedSearch)”",
             message: "Search looks at the name, the connection string, the group and the "
                 + "environment badge.",
@@ -201,7 +201,7 @@ struct ConnectionManagerView: View {
 
     private var emptyScopeState: some View {
         EmptyStateView(
-            icon: model.rail == .favorites ? "star" : "folder",
+            icon: model.rail == .favorites ? .star : .inbox,
             title: model.rail.title,
             message: model.scopeEmptyMessage,
             cta: .init("Show All Connections") {
@@ -263,10 +263,8 @@ struct ConnectionSearchField: View {
 
     var body: some View {
         HStack(spacing: Theme.gapTight) {
-            Image(systemName: "magnifyingglass")
-                .font(Theme.control)
+            IconView(.search, size: Theme.iconChrome)
                 .foregroundColor(Theme.textSecondarySoft)
-                .accessibilityHidden(true)
 
             if staticRendering {
                 Text(text.isEmpty ? "Search" : text)
@@ -285,8 +283,7 @@ struct ConnectionSearchField: View {
 
             if !text.isEmpty {
                 Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(Theme.control)
+                    IconView(.close, size: Theme.iconRow)
                         .foregroundColor(Theme.textTertiary)
                 }
                 .buttonStyle(.plain)

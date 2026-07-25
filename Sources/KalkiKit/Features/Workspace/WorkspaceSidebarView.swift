@@ -264,10 +264,8 @@ struct WorkspaceSidebarView: View {
                 Spacer(minLength: Theme.gapInline)
                 HStack(spacing: Theme.gapLabel) {
                     if profile.isFavorite {
-                        Image(systemName: "star.fill")
-                            .font(Theme.badgeSmall)
+                        IconView(.star, size: Theme.iconChrome, label: "Favorite")
                             .foregroundColor(Theme.warningDot)
-                            .accessibilityLabel("Favorite")
                     }
                     if profile.isReadOnly { ReadOnlyBadge() }
                     if let badge = EnvBadge(rawEnvironment: profile.environment.rawValue) { badge }
@@ -367,10 +365,8 @@ struct WorkspaceSidebarView: View {
         } label: {
             HStack(spacing: Theme.gapLabel) {
                 Disclosure(expanded: expanded, tinted: selected)
-                Image(systemName: "cylinder.split.1x2")
-                    .font(Theme.caption)
+                IconView(.db, size: Theme.iconChrome)
                     .foregroundColor(selected ? Theme.accent : Theme.textSecondarySoft)
-                    .accessibilityHidden(true)
                 HighlightedLabel(
                     text: database.name,
                     matches: sidebar.highlight(database.name),
@@ -459,10 +455,8 @@ struct WorkspaceSidebarView: View {
                 .foregroundColor(selected ? Theme.accent : Theme.textTertiary)
                 .accessibilityLabel("\(ShortCount.exact(stats.documentCount)) documents")
         } else if info.statsError != nil {
-            Image(systemName: "exclamationmark.triangle")
-                .font(Theme.monoTiny)
+            IconView(.warning, size: Theme.iconChrome, label: "Statistics unavailable")
                 .foregroundColor(Theme.warningText)
-                .accessibilityLabel("Statistics unavailable")
         } else {
             RoundedRectangle(cornerRadius: Theme.radiusBadgeSmall, style: .continuous)
                 .fill(Theme.borderMid)
@@ -492,10 +486,8 @@ struct WorkspaceSidebarView: View {
     /// STATE-3 inline error row with a Retry affordance.
     private func errorRow(message: String, retryable: Bool, retry: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: Theme.gapLabel) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(Theme.badge)
+            IconView(.warning, size: Theme.iconChrome)
                 .foregroundColor(Theme.errorText)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.stepMicro) {
                 Text(message)
                     .font(Theme.caption)
@@ -594,9 +586,7 @@ struct WorkspaceSidebarView: View {
             // `Spacer` between the label and the hint, so ⌘N sits on the sidebar's trailing
             // edge under the tree's counts rather than trailing the words "New Connection".
             HStack(spacing: Theme.gapLabel) {
-                Image(systemName: "plus")
-                    .font(Theme.caption)
-                    .accessibilityHidden(true)
+                IconView(.plus, size: Theme.iconChrome)
                 Text("New Connection")
                     .font(Theme.control)
                 Spacer(minLength: Theme.gapInline)
@@ -627,10 +617,10 @@ private struct Disclosure: View {
     var tinted: Bool = false
 
     var body: some View {
-        Image(systemName: expanded ? "chevron.down" : "chevron.right")
-            .font(Theme.uiFixed(8, .semibold))
+        // No outer `.frame`: the old 8 pt SF Symbol needed a 9 pt slot to sit in, but `IconView`
+        // already frames itself to `size`, and a second narrower frame would centre a 12 pt glyph
+        // in a 9 pt box — overflowing 1.5 pt each side into the row inset beside it.
+        IconView(expanded ? .chevronDown : .chevronRight, size: Theme.iconRow)
             .foregroundColor(tinted ? Theme.accent : Theme.textTertiary)
-            .frame(width: 9)
-            .accessibilityHidden(true)
     }
 }

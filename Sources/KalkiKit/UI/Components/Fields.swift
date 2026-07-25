@@ -77,10 +77,8 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: Theme.spacing6) {
-            Image(systemName: "magnifyingglass")
-                .font(Theme.control)
+            IconView(.search, size: Theme.iconChrome)
                 .foregroundColor(Theme.textSecondarySoft)
-                .accessibilityHidden(true)
 
             if staticRendering {
                 Text(text.isEmpty ? placeholder : text)
@@ -101,8 +99,7 @@ struct SearchField: View {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(Theme.control)
+                    IconView(.close, size: Theme.iconRow)
                         .foregroundColor(Theme.textTertiary)
                 }
                 .buttonStyle(.plain)

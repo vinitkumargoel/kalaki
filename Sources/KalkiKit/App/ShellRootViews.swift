@@ -73,7 +73,7 @@ struct ModuleUnavailableView: View {
 
     var body: some View {
         EmptyStateView(
-            icon: "square.dashed",
+            icon: .inbox,
             title: windowTitle,
             message: detail,
             cta: .init("Open Component Gallery", command: .componentGallery) {

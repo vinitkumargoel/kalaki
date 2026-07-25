@@ -98,11 +98,10 @@ struct AggregationStageCard: View {
 
     private var header: some View {
         HStack(spacing: Theme.gapInline) {
-            Image(systemName: "line.3.horizontal")
-                .font(Theme.monoTiny)
+            IconView(.drag, size: Theme.iconRow,
+                     label: "Reorder handle for stage \(position)")
                 .foregroundColor(Theme.textQuaternary)
                 .help("Drag to reorder this stage")
-                .accessibilityLabel("Reorder handle for stage \(position)")
 
             Toggle("", isOn: Binding(
                 get: { stage.isEnabled },
@@ -141,7 +140,7 @@ struct AggregationStageCard: View {
             Button {
                 model.removeStage(id: stage.id)
             } label: {
-                Image(systemName: "trash").font(Theme.control)
+                IconView(.trash, size: Theme.iconRow)
             }
             .buttonStyle(.kalkiIcon)
             .help("Delete stage \(position)")
@@ -158,8 +157,7 @@ struct AggregationStageCard: View {
             HStack(spacing: Theme.gapLabel) {
                 Text("Preview")
                     .font(Theme.caption)
-                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
+                IconView(isExpanded ? .chevronUp : .chevronDown, size: Theme.iconRow)
             }
             .foregroundColor(previewToneColor)
             .contentShape(Rectangle())
@@ -209,8 +207,7 @@ struct AggregationStageCard: View {
             model.caretRequests[stage.id] = status.position
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 9))
+                IconView(.warning, size: Theme.iconChrome)
                 Text(errorText)
                     .font(Theme.monoSmall)
                     .multilineTextAlignment(.leading)

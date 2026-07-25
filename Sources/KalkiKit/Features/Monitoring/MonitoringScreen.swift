@@ -51,10 +51,7 @@ struct MonitoringScreen: View {
 
     private var headerBar: some View {
         HStack(spacing: Theme.gapInline) {
-            Image(systemName: "waveform.path.ecg")
-                .font(Theme.control)
-                .foregroundColor(Theme.accent)
-                .accessibilityHidden(true)
+            IconView(.monitor, size: Theme.iconToolbar)
 
             Text(state.connectionName)
                 .font(Theme.title)

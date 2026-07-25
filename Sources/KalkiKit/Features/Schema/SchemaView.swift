@@ -94,12 +94,12 @@ struct SchemaView: View {
             Spacer(minLength: Theme.gapInline)
 
             if model.result != nil {
-                IconButton(systemName: "chevron.down.square", help: "Expand every field") {
+                IconButton(.chevronDown, help: "Expand every field") {
                     model.expandAll()
                 }
                 .disabled(!model.canExpandAll)
 
-                IconButton(systemName: "chevron.right.square", help: "Collapse every field") {
+                IconButton(.chevronRight, help: "Collapse every field") {
                     model.collapseAll()
                 }
                 .disabled(!model.canCollapseAll)
@@ -184,7 +184,7 @@ struct SchemaView: View {
         switch model.phase {
         case .idle:
             EmptyStateView(
-                icon: "chart.bar.doc.horizontal",
+                icon: .schema,
                 title: "Schema not analyzed yet",
                 // The typed text only reads well once it parses — "samples lots documents" does
                 // not. An unusable field falls back to the number Analyze would actually use.
@@ -195,7 +195,7 @@ struct SchemaView: View {
 
         case .empty:
             EmptyStateView(
-                icon: "tray",
+                icon: .inbox,
                 title: "Nothing to sample",
                 message: "\(model.namespace) holds no documents, so there is no schema to infer yet.",
                 cta: model.canAnalyze ? .init("Analyze again", command: .refresh) { model.analyze() } : nil
@@ -203,7 +203,7 @@ struct SchemaView: View {
 
         case .failed:
             EmptyStateView(
-                icon: "exclamationmark.triangle",
+                icon: .warning,
                 title: "Analysis failed",
                 message: model.errorText ?? "The server refused the sample.",
                 cta: model.canAnalyze ? .init("Try again", command: .refresh) { model.analyze() } : nil
@@ -303,12 +303,11 @@ struct SchemaView: View {
 
                 if result.mixedTypeFieldCount > 0 {
                     HStack(spacing: 3) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 8.5))
+                        // Decorative: the count beside it already says the same thing, so
+                        // VoiceOver must not read a second, wordless element (NFR-2) — which is
+                        // what `IconView` does by default, having been given no `label:`.
+                        IconView(.warning, size: Theme.iconChrome)
                             .foregroundColor(Theme.warningDot)
-                            // Decorative: the count beside it already says the same thing, so
-                            // VoiceOver must not read a second, wordless element (NFR-2).
-                            .accessibilityHidden(true)
                         Text("\(result.mixedTypeFieldCount) mixed-type field\(result.mixedTypeFieldCount == 1 ? "" : "s")")
                             .font(Theme.caption)
                             .foregroundColor(Theme.warningText)

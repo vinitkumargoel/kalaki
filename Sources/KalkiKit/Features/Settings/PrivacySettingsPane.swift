@@ -31,10 +31,8 @@ struct PrivacySettingsPane: View {
                 VStack(alignment: .leading, spacing: Theme.gapRow) {
                     ForEach(Self.statements, id: \.self) { line in
                         HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(Theme.control)
+                            IconView(.checkCircle, size: Theme.iconChrome)
                                 .foregroundColor(Theme.successText)
-                                .accessibilityHidden(true)
                             Text(line)
                                 .font(Theme.footnote)
                                 .foregroundColor(Theme.textSecondary)

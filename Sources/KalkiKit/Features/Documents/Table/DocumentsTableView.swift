@@ -220,7 +220,7 @@ struct DocumentsTableView: View {
     private var noColumns: some View {
         if table.orderedColumns.isEmpty {
             EmptyStateView(
-                icon: "tablecells",
+                icon: .collection,
                 title: "Nothing to lay out",
                 message: "This page carries no documents, so the grid has no columns to draw."
             )
@@ -233,7 +233,7 @@ struct DocumentsTableView: View {
 
     private var allColumnsHidden: some View {
         EmptyStateView(
-            icon: "rectangle.split.3x1",
+            icon: .columns,
             title: "Every column is hidden",
             message: "This collection's table layout hides all \(table.orderedColumns.count) column(s). "
                 + "Reset the columns to bring them back.",

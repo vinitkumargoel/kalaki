@@ -10,13 +10,18 @@ import SwiftUI
 /// Register with `+ SettingsSnapshots.cases` in `Support/Registry.swift`.
 enum SettingsSnapshots {
 
-    /// The real window content size (`KalkiSettingsWindow.contentSize`).
-    static let windowSize = CGSize(width: 780, height: 580)
+    /// The real window content size — the same two tokens `KalkiSettingsWindow.contentSize`
+    /// builds itself from (that property is main-actor isolated and cannot be read here).
+    static let windowSize = CGSize(width: Theme.settingsWidth, height: Theme.settingsHeight)
 
-    /// Pane-only size: window width minus the 186 pt rail and its hairline, tall enough that the
-    /// pane's `ScrollView` shows the whole column rather than a clipped top.
-    static let paneSize = CGSize(width: 593, height: 760)
-    static let tallPaneSize = CGSize(width: 593, height: 980)
+    /// Pane-only width: the window minus the rail and its hairline. Derived rather than written
+    /// down, so §25's window size stays the one number that decides how wide a pane renders.
+    static let paneWidth = windowSize.width - SettingsRail.width - Theme.hairline
+
+    /// Pane-only size, tall enough that the pane's `ScrollView` shows the whole column rather
+    /// than a clipped top.
+    static let paneSize = CGSize(width: paneWidth, height: 760)
+    static let tallPaneSize = CGSize(width: paneWidth, height: 980)
     static let dialogSize = CGSize(width: 420, height: 260)
 
     // MARK: - Fixtures
@@ -232,14 +237,14 @@ enum SettingsSnapshots {
             },
 
             // SET-10
-            SnapshotCase(name: "settings-safety", size: CGSize(width: 593, height: 1_200)) {
+            SnapshotCase(name: "settings-safety", size: CGSize(width: paneWidth, height:1_200)) {
                 SafetySettingsPane(
                     settings: store("safety"),
                     audit: audit("safety"),
                     previewStatus: auditStatus(entries: 1_284, bytes: 412_880)
                 )
             },
-            SnapshotCase(name: "settings-safety-strict", size: CGSize(width: 593, height: 1_200)) {
+            SnapshotCase(name: "settings-safety-strict", size: CGSize(width: paneWidth, height:1_200)) {
                 SafetySettingsPane(
                     settings: store("safety-strict") { settings in
                         settings.writeImpactThreshold = .always
@@ -248,7 +253,7 @@ enum SettingsSnapshots {
                     previewStatus: auditStatus(entries: 42, bytes: 13_204)
                 )
             },
-            SnapshotCase(name: "settings-safety-relaxed", size: CGSize(width: 593, height: 1_200)) {
+            SnapshotCase(name: "settings-safety-relaxed", size: CGSize(width: paneWidth, height:1_200)) {
                 SafetySettingsPane(
                     settings: store("safety-relaxed") { settings in
                         settings.writeImpactThreshold = .hundredThousand
@@ -271,7 +276,7 @@ enum SettingsSnapshots {
             },
 
             // SET-7
-            SnapshotCase(name: "settings-shortcuts", size: CGSize(width: 593, height: 1_400)) {
+            SnapshotCase(name: "settings-shortcuts", size: CGSize(width: paneWidth, height:1_400)) {
                 ShortcutsSettingsPane()
             },
 
@@ -289,7 +294,7 @@ enum SettingsSnapshots {
             },
 
             // SET-9
-            SnapshotCase(name: "settings-about", size: CGSize(width: 593, height: 1_560)) {
+            SnapshotCase(name: "settings-about", size: CGSize(width: paneWidth, height:1_560)) {
                 AboutSettingsPane()
             },
         ]

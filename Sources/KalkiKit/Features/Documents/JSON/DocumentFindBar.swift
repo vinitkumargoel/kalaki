@@ -36,7 +36,7 @@ struct DocumentFindBar: View {
             Button {
                 json.previousMatch()
             } label: {
-                Image(systemName: "chevron.up").font(Theme.control)
+                IconView(.chevronUp, size: Theme.iconChrome)
             }
             .buttonStyle(IconButtonStyle())
             .keyboardShortcut(.return, modifiers: .shift)
@@ -47,7 +47,7 @@ struct DocumentFindBar: View {
             Button {
                 json.nextMatch()
             } label: {
-                Image(systemName: "chevron.down").font(Theme.control)
+                IconView(.chevronDown, size: Theme.iconChrome)
             }
             .buttonStyle(IconButtonStyle())
             .disabled(!json.find.hasMatches)
@@ -73,10 +73,8 @@ struct DocumentFindBar: View {
 
     private var field: some View {
         HStack(spacing: Theme.gapLabel) {
-            Image(systemName: "magnifyingglass")
-                .font(Theme.control)
+            IconView(.search, size: Theme.iconChrome)
                 .foregroundColor(Theme.textSecondarySoft)
-                .accessibilityHidden(true)
 
             if staticRendering {
                 Text(json.find.query.isEmpty ? "Find in results" : json.find.query)
@@ -97,8 +95,7 @@ struct DocumentFindBar: View {
                 Button {
                     json.setFindQuery("")
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(Theme.control)
+                    IconView(.close, size: Theme.iconRow)
                         .foregroundColor(Theme.textTertiary)
                 }
                 .buttonStyle(.plain)

@@ -118,8 +118,8 @@ struct PaletteEntry: Identifiable {
     /// Trailing mono detail, e.g. `1.2M docs`.
     let detail: String?
     let badges: [PaletteBadge]
-    /// SF Symbol drawn at the leading edge.
-    let symbol: String
+    /// Glyph drawn at the leading edge.
+    let icon: Icon
     /// Inline shortcut hint, e.g. `⌘T`. Must name a shortcut that is really registered.
     let shortcutHint: String?
     /// Spoken description for VoiceOver (NFR-2).
@@ -137,7 +137,7 @@ struct PaletteEntry: Identifiable {
         title: String,
         detail: String? = nil,
         badges: [PaletteBadge] = [],
-        symbol: String,
+        icon: Icon,
         shortcutHint: String? = nil,
         accessibilityLabel: String? = nil,
         bias: Int = 0,
@@ -148,7 +148,7 @@ struct PaletteEntry: Identifiable {
         self.title = title
         self.detail = detail
         self.badges = badges
-        self.symbol = symbol
+        self.icon = icon
         self.shortcutHint = shortcutHint
         self.accessibilityLabel = accessibilityLabel ?? title
         self.bias = bias

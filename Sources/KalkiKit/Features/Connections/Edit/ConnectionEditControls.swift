@@ -259,8 +259,7 @@ struct EditCheckbox: View {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .strokeBorder(isOn ? Theme.accent : Theme.inputBorder, lineWidth: Theme.hairline)
                 if isOn {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 8, weight: .bold))
+                    IconView(.check, size: Theme.iconRow)
                         .foregroundColor(.white)
                 }
             }
@@ -350,7 +349,7 @@ struct EditFilePickerRow: View {
                 Button {
                     path = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill").font(Theme.control)
+                    IconView(.close, size: Theme.iconRow)
                 }
                 .buttonStyle(.plain)
                 .foregroundColor(Theme.textTertiary)

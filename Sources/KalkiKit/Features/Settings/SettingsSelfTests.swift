@@ -81,7 +81,7 @@ enum SettingsSelfTests {
                 )
                 for pane in SettingsPaneID.allCases {
                     try expect(!pane.title.isEmpty, "\(pane.rawValue) has no title")
-                    try expect(!pane.symbol.isEmpty, "\(pane.rawValue) has no rail symbol")
+                    try expect(!pane.icon.rawValue.isEmpty, "\(pane.rawValue) has no rail glyph")
                 }
             },
 

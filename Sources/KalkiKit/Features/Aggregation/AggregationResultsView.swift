@@ -110,7 +110,7 @@ struct AggregationResultsHeader: View {
     private var pagingControls: some View {
         HStack(spacing: Theme.gapInline) {
             Button(action: model.previousPage) {
-                Image(systemName: "chevron.left").font(Theme.control)
+                IconView(.chevronLeft, size: Theme.iconChrome)
             }
             .buttonStyle(.plain)
             .foregroundColor(model.canGoPreviousPage ? Theme.textPrimarySoft : Theme.statusIdle)
@@ -119,7 +119,7 @@ struct AggregationResultsHeader: View {
             .accessibilityLabel("Previous page")
 
             Button(action: model.nextPage) {
-                Image(systemName: "chevron.right").font(Theme.control)
+                IconView(.chevronRight, size: Theme.iconChrome)
             }
             .buttonStyle(.plain)
             .foregroundColor(model.canGoNextPage ? Theme.textPrimarySoft : Theme.statusIdle)
@@ -175,7 +175,7 @@ struct AggregationResultsArea: View {
 
     private var idleState: some View {
         EmptyStateView(
-            icon: "arrow.triangle.branch",
+            icon: .aggregate,
             title: "Nothing has run yet",
             message: "Build the pipeline on the left, then press Run to execute it against "
                 + "\(model.database).\(model.sourceCollection).",
@@ -185,7 +185,7 @@ struct AggregationResultsArea: View {
 
     private var emptyState: some View {
         EmptyStateView(
-            icon: "line.3.horizontal.decrease.circle",
+            icon: .filter,
             title: model.isShowingExplain ? "The plan came back empty" : "The pipeline returned no documents",
             message: "Nothing survived the \(model.pipeline.enabledStages.count) enabled stage(s). "
                 + "Disable the narrowing stages one at a time, or open a stage preview to see "
@@ -219,7 +219,7 @@ struct AggregationResultsArea: View {
 
     private var notInstalledState: some View {
         EmptyStateView(
-            icon: "square.dashed",
+            icon: .inbox,
             title: "\(model.results.viewMode.owningModule) is not installed",
             message: "This build of Kalki does not include the "
                 + "\(model.results.viewMode.title.lowercased()) renderer. The pipeline builder, "

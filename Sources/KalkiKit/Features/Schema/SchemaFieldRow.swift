@@ -140,8 +140,7 @@ struct SchemaFieldRow: View {
     private var disclosure: some View {
         if node.hasChildren {
             Button(action: toggle) {
-                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                    .font(.system(size: 8, weight: .semibold))
+                IconView(isExpanded ? .chevronDown : .chevronRight, size: Theme.iconRow)
                     .foregroundColor(Theme.textTertiary)
                     .frame(width: 10, height: 10)
             }
@@ -162,11 +161,9 @@ struct SchemaFieldRow: View {
     }
 
     private var mixedTypeFlag: some View {
-        Image(systemName: "exclamationmark.triangle.fill")
-            .font(.system(size: 8.5))
+        IconView(.warning, size: Theme.iconRow, label: node.mixedTypeWarning ?? "Mixed types")
             .foregroundColor(Theme.warningDot)
             .help(node.mixedTypeWarning ?? "Mixed types")
-            .accessibilityLabel(node.mixedTypeWarning ?? "Mixed types")
     }
 
     private var typeSummary: some View {

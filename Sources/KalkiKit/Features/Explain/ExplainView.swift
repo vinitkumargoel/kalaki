@@ -81,7 +81,7 @@ struct ExplainView: View {
                 ExplainResultView(model: model, plan: plan, staticRendering: staticRendering)
             } else {
                 EmptyStateView(
-                    icon: "scope",
+                    icon: .explain,
                     title: "No plan yet",
                     message: "Run explain to see how MongoDB would answer this query.",
                     cta: .init("Run Explain") { model.rerun() }
@@ -133,7 +133,7 @@ private struct ExplainHeaderView: View {
                     model.rerun()
                 } label: {
                     HStack(spacing: Theme.gapLabel) {
-                        Image(systemName: "arrow.clockwise")
+                        IconView(.refresh, size: Theme.iconChrome)
                         Text("Re-run explain")
                     }
                 }
@@ -225,10 +225,8 @@ private struct CollectionScanBanner: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.gapInline) {
-            Image(systemName: "exclamationmark.octagon.fill")
-                .font(Theme.heading)
+            IconView(.error, size: Theme.iconChrome)
                 .foregroundColor(Theme.errorText)
-                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: Theme.gapLabel) {
                 Text(model.collectionScanMessage)
@@ -583,9 +581,8 @@ private struct ExplainRawJSONView: View {
                     model.toggleRaw()
                 } label: {
                     HStack(spacing: Theme.gapLabel) {
-                        Image(systemName: model.rawExpanded ? "chevron.down" : "chevron.right")
-                            .font(Theme.monoTiny)
-                            .accessibilityHidden(true)
+                        IconView(model.rawExpanded ? .chevronDown : .chevronRight,
+                                 size: Theme.iconRow)
                         Text("Raw explain output")
                     }
                 }

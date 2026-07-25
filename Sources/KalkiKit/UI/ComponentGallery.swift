@@ -243,7 +243,7 @@ struct GalleryControlsSection: View {
                     SecondaryButton("Export") {}
                     SecondaryButton("Export", help: "Disabled on read-only connections") {}
                         .disabled(true)
-                    IconButton(systemName: "arrow.clockwise", help: "Refresh") {}
+                    IconButton(.refresh, help: "Refresh") {}
                 }
             }
             GalleryRow(label: "Destructive") {
@@ -308,7 +308,7 @@ struct GalleryStatesSection: View {
                 VStack(alignment: .leading, spacing: Theme.spacing6) {
                     Text("Empty").font(Theme.bodyStrong).foregroundColor(Theme.textPrimary)
                     EmptyStateView(
-                        icon: "tray",
+                        icon: .inbox,
                         title: "No documents",
                         message: "This collection is empty. Insert a document or import a file to get started.",
                         cta: .init("Insert Document", command: .insertDocument) {},
@@ -522,6 +522,8 @@ struct ComponentGalleryView: View {
             header
             GalleryTokensSection()
             GalleryTypographySection()
+            GalleryIconsSection()
+            GalleryMotionSection()
             GalleryIndicatorsSection()
             GalleryControlsSection(staticRendering: rendersStatically)
             GalleryStatesSection()

@@ -81,7 +81,7 @@ enum ImportExportPaletteCommands {
             PaletteCommand(
                 id: "importexport.export",
                 title: { context in "Export \(context.collection ?? "collection")…" },
-                symbol: "square.and.arrow.up",
+                icon: .export,
                 shortcutHint: Shortcuts.display(for: .exportData),
                 priority: 10,
                 isAvailable: { context in
@@ -98,7 +98,7 @@ enum ImportExportPaletteCommands {
             PaletteCommand(
                 id: "importexport.import",
                 title: { context in "Import into \(context.collection ?? "collection")…" },
-                symbol: "square.and.arrow.down",
+                icon: .importDocs,
                 shortcutHint: Shortcuts.display(for: .importData),
                 isAvailable: { context in
                     context.collection != nil && context.isConnected

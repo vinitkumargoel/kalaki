@@ -377,15 +377,20 @@ enum AccessibilitySelfTests {
                 )
             },
 
+            // visual.html §5: "Reduce Motion collapses every duration to zero." Every named
+            // motion, not a sample of them — the rule is only worth stating if it holds for the
+            // whole table, and a new `Motion.Kind` that forgot it would otherwise ship unnoticed.
             SelfTestCase.mainActor(area: area, name: "reduce-motion-collapses-animations") {
-                try expect(
-                    Theme.motion(.easeOut(duration: 0.15), reduced: true) == nil,
-                    "Theme.motion still animates under Reduce Motion"
-                )
-                try expect(
-                    Theme.motion(.easeOut(duration: 0.15), reduced: false) != nil,
-                    "Theme.motion dropped the animation with Reduce Motion off"
-                )
+                for kind in Motion.Kind.allCases {
+                    try expect(
+                        Motion.animation(kind, reduceMotion: true) == nil,
+                        "Motion.\(kind.rawValue) still animates under Reduce Motion"
+                    )
+                    try expect(
+                        Motion.animation(kind, reduceMotion: false) != nil,
+                        "Motion.\(kind.rawValue) has no animation with Reduce Motion off"
+                    )
+                }
             },
         ]
     }

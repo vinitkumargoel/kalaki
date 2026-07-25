@@ -20,8 +20,8 @@ struct ConnectionRailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            railRow(.all, symbol: nil)
-            railRow(.favorites, symbol: "star.fill")
+            railRow(.all, icon: nil)
+            railRow(.favorites, icon: .star)
 
             SectionLabel("GROUPS")
                 .padding(.horizontal, Theme.gutterTight)
@@ -36,7 +36,7 @@ struct ConnectionRailView: View {
                     .padding(.vertical, Theme.gapLabel)
             } else {
                 ForEach(model.store.allGroups, id: \.self) { group in
-                    railRow(.group(group), symbol: "chevron.right")
+                    railRow(.group(group), icon: .chevronRight)
                 }
             }
 
@@ -60,7 +60,7 @@ struct ConnectionRailView: View {
 
     // MARK: Rows
 
-    private func railRow(_ item: ConnectionRailItem, symbol: String?) -> some View {
+    private func railRow(_ item: ConnectionRailItem, icon: Icon?) -> some View {
         let isSelected = model.rail == item
         let count = model.count(for: item)
 
@@ -69,11 +69,9 @@ struct ConnectionRailView: View {
             model.reconcileSelection()
         } label: {
             HStack(spacing: Theme.gapTight) {
-                if let symbol {
-                    Image(systemName: symbol)
-                        .font(Theme.badge)
+                if let icon {
+                    IconView(icon, size: Theme.iconChrome)
                         .foregroundColor(isSelected ? Theme.accentDark : Theme.textTertiary)
-                        .accessibilityHidden(true)
                 }
                 Text(item.title)
                     .font(isSelected ? Theme.bodyStrong : Theme.body)
@@ -139,9 +137,10 @@ struct ConnectionRailView: View {
 
     private var importExportLabel: some View {
         HStack(spacing: Theme.gapTight) {
-            Image(systemName: "arrow.up.arrow.down")
-                .font(Theme.badge)
-                .accessibilityHidden(true)
+            // The old `arrow.up.arrow.down` was a two-way arrow standing in for "in and out",
+            // not a sort control — §6's `.chevronUpDown` is the sort affordance and would read
+            // as one here. This menu's first item is Import, so it takes Import's glyph.
+            IconView(.importDocs, size: Theme.iconChrome)
             Text("Import / Export…")
                 .font(Theme.footnote)
         }

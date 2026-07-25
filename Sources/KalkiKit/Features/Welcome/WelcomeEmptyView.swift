@@ -34,8 +34,7 @@ struct WelcomeEmptyView: View {
                 Circle()
                     .strokeBorder(Theme.statusIdle, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     .frame(width: 56, height: 56)
-                Image(systemName: "plus")
-                    .font(Theme.uiFixed(22))
+                IconView(.plus, size: Theme.iconFeature)
                     .foregroundColor(Theme.statusIdle)
             }
             .accessibilityHidden(true)
@@ -76,13 +75,11 @@ struct WelcomeEmptyView: View {
             .disabled(!canAddConnection)
             .padding(.top, Theme.gapInline)
             .modifier(ShakeEffect(animatableData: CGFloat(model.shakeToken)))
-            .animation(reduceMotion ? nil : .linear(duration: 0.28), value: model.shakeToken)
+            .kalkiAnimation(.inputRejected, reduceMotion: reduceMotion, value: model.shakeToken)
 
             if let pasteError = model.pasteError {
                 HStack(spacing: Theme.gapInline) {
-                    Image(systemName: MessageTone.error.symbol)
-                        .font(Theme.monoTiny)
-                        .accessibilityHidden(true)
+                    IconView(MessageTone.error.icon, size: Theme.iconChrome)
                     Text(pasteError)
                         .font(Theme.footnote)
                         .multilineTextAlignment(.center)

@@ -23,10 +23,7 @@ struct InlineSpinner: View {
             .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
             .frame(width: size, height: size)
             .rotationEffect(.degrees(isSpinning ? 360 : 0))
-            .animation(
-                reduceMotion ? nil : .linear(duration: 0.9).repeatForever(autoreverses: false),
-                value: isSpinning
-            )
+            .kalkiAnimation(.spinner, reduceMotion: reduceMotion, value: isSpinning)
             .onAppear { isSpinning = true }
             .accessibilityHidden(true)
     }
@@ -59,7 +56,7 @@ struct ConnectionErrorChip: View {
             } label: {
                 HStack(spacing: 2) {
                     Text("Details")
-                    Image(systemName: "chevron.down").font(Theme.monoTiny)
+                    IconView(.chevronDown, size: Theme.iconRow)
                 }
                 .font(Theme.badge)
                 .lineLimit(1)

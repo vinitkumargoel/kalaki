@@ -91,15 +91,15 @@ struct QueryBarView: View {
 
     private var optionsDisclosure: some View {
         Button {
-            withAnimation(Theme.motion(.easeOut(duration: 0.12), reduced: reduceMotion)) {
+            withKalkiAnimation(.disclosure, reduceMotion: reduceMotion) {
                 model.optionsExpanded.toggle()
             }
         } label: {
             HStack(spacing: Theme.gapLabel) {
                 Text("Options")
                     .font(Theme.control)
-                Image(systemName: model.optionsExpanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
+                IconView(model.optionsExpanded ? .chevronUp : .chevronDown,
+                         size: Theme.iconRow)
             }
             .foregroundColor(model.hasOptionIssues ? Theme.errorText : Theme.textSecondary)
             .padding(.horizontal, Theme.gutterTight)
@@ -122,7 +122,7 @@ struct QueryBarView: View {
     private var exportCodeButton: some View {
         let offer = model.codeExportOffer
         return IconButton(
-            systemName: "chevron.left.forwardslash.chevron.right",
+            .code,
             help: offer.isReady
                 ? "\(offer.helpText) (\(Shortcuts.display(for: .exportCode) ?? ""))"
                 : offer.helpText
@@ -178,8 +178,7 @@ struct QueryBarView: View {
             model.caretRequest = issue.position
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: Theme.gapLabel) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 9))
+                IconView(.warning, size: Theme.iconChrome)
                 Text(issue.displayText)
                     .font(Theme.monoSmall)
                     .multilineTextAlignment(.leading)
@@ -203,8 +202,7 @@ struct QueryBarView: View {
     /// isRunnable``: this is advice about cost, and the answer to it is sometimes "yes, I know".
     private func scanWarningRow(_ warning: QueryPlanHint.ScanWarning) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.gapLabel) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 9))
+            IconView(.warning, size: Theme.iconChrome)
             Text(warning.message)
                 .font(Theme.monoSmall)
                 .multilineTextAlignment(.leading)

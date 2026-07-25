@@ -73,7 +73,7 @@ struct ValidationView: View {
 
         case .noValidator:
             EmptyStateView(
-                icon: "checkmark.shield",
+                icon: .validation,
                 title: "No validation rules",
                 message: "\(model.namespace) accepts any document. Add a $jsonSchema to require "
                     + "fields and constrain their types.",
@@ -420,14 +420,11 @@ private struct ValidationSampleCheckView: View {
 
             if let check = model.sampleCheck {
                 HStack(spacing: Theme.gapInline) {
-                    Image(systemName: check.kind == .failing && check.count > 0
-                        ? "exclamationmark.triangle.fill"
-                        : "info.circle.fill")
-                        .font(Theme.caption)
+                    IconView(check.kind == .failing && check.count > 0 ? .warning : .info,
+                             size: Theme.iconChrome)
                         .foregroundColor(check.kind == .failing && check.count > 0
                             ? Theme.warningText
                             : Theme.textSecondary)
-                        .accessibilityHidden(true)
                     Text(check.summary)
                         .font(Theme.footnote)
                         .foregroundColor(check.kind == .failing && check.count > 0

@@ -32,7 +32,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.openInNewTab",
                 title: { context in "Open \(context.collection ?? context.database ?? "") in new tab" },
-                symbol: "plus.rectangle.on.rectangle",
+                icon: .plus,
                 shortcutHint: Shortcuts.display(for: .newTab),
                 supportsNewTab: true,
                 // Design 1c puts "Open <coll> in new tab" at the head of COMMANDS: it is the
@@ -50,7 +50,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.openOverview",
                 title: { context in "Open overview for \(context.database ?? "database")" },
-                symbol: TabKind.overview.symbol,
+                icon: TabKind.overview.icon,
                 isAvailable: { context in
                     context.workspace != nil && context.database != nil && TabKind.overview.isOfferable
                 },
@@ -81,7 +81,7 @@ enum PaletteDefaultCommands {
                         : (context.namespace ?? "current namespace")
                     return "\(kind.menuTitle.replacingOccurrences(of: "New Tab: ", with: "Open ")) for \(suffix)"
                 },
-                symbol: kind.symbol,
+                icon: kind.icon,
                 supportsNewTab: true,
                 isAvailable: { context in
                     guard context.workspace != nil, kind.isOfferable else { return false }
@@ -104,7 +104,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.connect",
                 title: { context in "Connect to \(context.profile?.name ?? "connection")" },
-                symbol: "bolt.horizontal.circle",
+                icon: .connection,
                 isAvailable: { context in
                     context.workspace != nil && context.profile != nil && !context.isConnected
                 },
@@ -117,7 +117,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.disconnect",
                 title: { context in "Disconnect from \(context.profile?.name ?? "connection")" },
-                symbol: "bolt.horizontal.circle.fill",
+                icon: .connection,
                 isAvailable: { context in
                     context.workspace != nil && context.profile != nil && context.isConnected
                 },
@@ -130,7 +130,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.copyURI",
                 title: { context in "Copy connection string for \(context.profile?.name ?? "connection")" },
-                symbol: "doc.on.doc",
+                icon: .copy,
                 isAvailable: { context in context.workspace != nil && context.profile != nil },
                 run: { context in
                     guard let workspace = context.workspace, let profile = context.profile else { return }
@@ -141,7 +141,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.editConnection",
                 title: { context in "Edit \(context.profile?.name ?? "connection")…" },
-                symbol: "slider.horizontal.3",
+                icon: .sliders,
                 isAvailable: { context in context.profile != nil },
                 run: { context in
                     guard let profile = context.profile else { return }
@@ -158,36 +158,36 @@ enum PaletteDefaultCommands {
     @MainActor
     private static var appCommands: [PaletteCommand] {
         [
-            PaletteCommand(command: .newConnection, symbol: "plus.circle"),
-            PaletteCommand(command: .connectionManager, symbol: "list.bullet.rectangle"),
-            PaletteCommand(command: .newWindow, symbol: "macwindow.badge.plus"),
-            PaletteCommand(command: .newTab, symbol: "plus.square.on.square"),
-            PaletteCommand(command: .refresh, symbol: "arrow.clockwise"),
-            PaletteCommand(command: .viewTable, symbol: "tablecells", title: "Switch view: Table"),
-            PaletteCommand(command: .viewJSON, symbol: "curlybraces", title: "Switch view: JSON"),
-            PaletteCommand(command: .viewTree, symbol: "list.bullet.indent", title: "Switch view: Tree"),
+            PaletteCommand(command: .newConnection, icon: .plus),
+            PaletteCommand(command: .connectionManager, icon: .columns),
+            PaletteCommand(command: .newWindow, icon: .plus),
+            PaletteCommand(command: .newTab, icon: .plus),
+            PaletteCommand(command: .refresh, icon: .refresh),
+            PaletteCommand(command: .viewTable, icon: .collection, title: "Switch view: Table"),
+            PaletteCommand(command: .viewJSON, icon: .code, title: "Switch view: JSON"),
+            PaletteCommand(command: .viewTree, icon: .columns, title: "Switch view: Tree"),
             PaletteCommand(
                 command: .insertDocument,
-                symbol: "square.and.pencil",
+                icon: .edit,
                 isAvailable: { !$0.isReadOnly }
             ),
-            PaletteCommand(command: .exportData, symbol: "square.and.arrow.up"),
+            PaletteCommand(command: .exportData, icon: .export),
             PaletteCommand(
                 command: .importData,
-                symbol: "square.and.arrow.down",
+                icon: .importDocs,
                 isAvailable: { !$0.isReadOnly }
             ),
             PaletteCommand(
                 command: .newCollection,
-                symbol: "plus.rectangle.on.folder",
+                icon: .plus,
                 isAvailable: { !$0.isReadOnly }
             ),
-            PaletteCommand(command: .findInResults, symbol: "magnifyingglass"),
-            PaletteCommand(command: .filterSidebar, symbol: "line.3.horizontal.decrease"),
-            PaletteCommand(command: .toggleSidebar, symbol: "sidebar.left"),
-            PaletteCommand(command: .queryHistory, symbol: "clock.arrow.circlepath"),
-            PaletteCommand(command: .settings, symbol: "gearshape"),
-            PaletteCommand(command: .shortcutReference, symbol: "keyboard"),
+            PaletteCommand(command: .findInResults, icon: .search),
+            PaletteCommand(command: .filterSidebar, icon: .filter),
+            PaletteCommand(command: .toggleSidebar, icon: .sidebar),
+            PaletteCommand(command: .queryHistory, icon: .history),
+            PaletteCommand(command: .settings, icon: .sliders),
+            PaletteCommand(command: .shortcutReference, icon: .keyboard),
         ]
     }
 
@@ -201,7 +201,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.deleteAllDocuments",
                 title: { context in "Delete all documents in \(context.namespace ?? "collection")…" },
-                symbol: "trash",
+                icon: .trash,
                 isDestructive: true,
                 isAvailable: { context in
                     context.workspace != nil
@@ -220,7 +220,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.dropCollection",
                 title: { context in "Drop \(context.namespace ?? "collection")…" },
-                symbol: "trash.slash",
+                icon: .trash,
                 isDestructive: true,
                 isAvailable: { context in
                     context.workspace != nil && context.collection != nil && context.isConnected
@@ -240,7 +240,7 @@ enum PaletteDefaultCommands {
             PaletteCommand(
                 id: "palette.dropDatabase",
                 title: { context in "Drop database \(context.database ?? "")…" },
-                symbol: "trash.slash.fill",
+                icon: .trash,
                 isDestructive: true,
                 isAvailable: { context in
                     context.workspace != nil && context.database != nil && context.isConnected

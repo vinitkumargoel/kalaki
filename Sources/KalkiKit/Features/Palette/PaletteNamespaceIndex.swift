@@ -255,7 +255,7 @@ final class PaletteNamespaceIndex: ObservableObject {
             title: namespace,
             detail: detail,
             badges: badges,
-            symbol: info.isView ? "eye" : "tablecells",
+            icon: info.isView ? .eye : .collection,
             accessibilityLabel: "\(info.isView ? "View" : "Collection") \(namespace) on \(connectionName)"
                 + (detail.map { ", \($0)" } ?? ""),
             payload: .collection(
@@ -279,7 +279,7 @@ final class PaletteNamespaceIndex: ObservableObject {
             section: .databases,
             title: database,
             detail: detail,
-            symbol: "cylinder",
+            icon: .db,
             accessibilityLabel: "Database \(database) on \(connectionName), \(detail)",
             payload: .database(TabTarget(connectionID: connectionID, database: database))
         )
@@ -300,7 +300,7 @@ final class PaletteNamespaceIndex: ObservableObject {
             title: profile.name,
             detail: detail,
             badges: badges,
-            symbol: state.isConnected ? "bolt.horizontal.circle.fill" : "bolt.horizontal.circle",
+            icon: state.isConnected ? .connection : .connectionOff,
             accessibilityLabel: "Connection \(profile.name), \(state.isConnected ? "connected" : "not connected")",
             payload: .connection(profile.id)
         )

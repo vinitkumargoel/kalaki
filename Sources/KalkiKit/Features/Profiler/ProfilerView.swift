@@ -160,7 +160,7 @@ private struct ProfilerHeaderView: View {
                     model.toggleAutoRefresh()
                 } label: {
                     HStack(spacing: Theme.gapLabel) {
-                        Image(systemName: model.isAutoRefreshing ? "pause.fill" : "play.fill")
+                        IconView(model.isAutoRefreshing ? .pause : .play, size: Theme.iconChrome)
                         Text(model.isAutoRefreshing ? "Auto \(Int(model.refreshIntervalSeconds)) s" : "Auto refresh")
                     }
                 }
@@ -175,7 +175,7 @@ private struct ProfilerHeaderView: View {
                     model.refresh()
                 } label: {
                     HStack(spacing: Theme.gapLabel) {
-                        Image(systemName: "arrow.clockwise")
+                        IconView(.refresh, size: Theme.iconChrome)
                         Text("Refresh")
                     }
                 }
@@ -421,7 +421,11 @@ private struct ProfilerEmptyState: View {
 
     var body: some View {
         EmptyStateView(
-            icon: model.isProfilingOff ? "gauge.with.dots.needle.0percent" : "clock.arrow.circlepath",
+            // The two empty states mean different things and §6 has a glyph for each: profiling
+            // switched off is the disabled circle, profiling on with nothing recorded yet is the
+            // history clock. Using the gauge for both would make the medallion say "profiler"
+            // twice and leave the title to carry the whole distinction.
+            icon: model.isProfilingOff ? .slash : .history,
             title: model.emptyStateTitle,
             message: model.emptyStateMessage,
             cta: model.isProfilingOff && model.canChangeLevel

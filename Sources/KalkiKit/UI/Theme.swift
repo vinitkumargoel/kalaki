@@ -507,6 +507,29 @@ enum Theme {
     /// Gap between the caret and the top of the panel.
     static let completionCaretGap: CGFloat = 4
 
+    // MARK: - Icon sizes (visual.html §6)
+
+    // §6 maps a glyph size to the place it is used, not to a role in the abstract. These are those
+    // places. A view picks the token for *where it is*, and the stroke weight follows from
+    // `Icon.strokeWidth(atSize:)`, so one weight survives across the whole library.
+
+    /// 12 pt — inside a 24 pt table row: the gutter, type chips, the kill button.
+    static let iconRow: CGFloat = 12
+    /// 13 pt — sidebar rows, module tabs, menus, the palette, the settings rail.
+    static let iconChrome: CGFloat = 13
+    /// 16 pt — toolbar buttons, banners, section headers inside a card.
+    static let iconToolbar: CGFloat = 16
+    /// 20 pt — the welcome window, and the connection kind on a card.
+    static let iconFeature: CGFloat = 20
+    /// 24 pt — the empty-state glyph, at quaternary tone, and only there.
+    static let iconEmpty: CGFloat = 24
+    /// Dashed medallion the empty-state glyph sits inside.
+    static let emptyStateMedallion: CGFloat = 52
+
+    /// §6: "A 12 px icon still gets a 24 × 24 hit area." Icon-only controls size their tappable
+    /// box to this regardless of the glyph inside it.
+    static let iconHitTarget: CGFloat = 24
+
     // Radii (PRD §3.1).
     static let radiusButton: CGFloat = 6
     static let radiusField: CGFloat = 6
@@ -693,15 +716,27 @@ enum Theme {
     static let brandMarkSize: CGFloat = 52
 
     // Window geometry.
-    static let welcomeWidth: CGFloat = 680
-    static let welcomeHeight: CGFloat = 470
+    /// visual.html §10. Fixed: the welcome window does exactly two things and there is nothing
+    /// in it that a larger frame would show more of.
+    static let welcomeWidth: CGFloat = 760
+    static let welcomeHeight: CGFloat = 460
     static let connectionsWidth: CGFloat = 880
     static let connectionsHeight: CGFloat = 580
     static let workspaceWidth: CGFloat = 1240
     static let workspaceHeight: CGFloat = 760
-    /// Smallest window the components are laid out for (task wire-up checklist).
-    static let minWindowWidth: CGFloat = 680
-    static let minWindowHeight: CGFloat = 470
+    /// visual.html §25.
+    static let settingsWidth: CGFloat = 720
+    static let settingsHeight: CGFloat = 520
+    /// visual.html §9: "the whole product in one frame" — six bands, one gutter. Below this the
+    /// sidebar has to become an overlay and the module tabs have to scroll, which the workspace
+    /// already does; narrower than this and the results table has nothing left to give.
+    static let minWindowWidth: CGFloat = 960
+    static let minWindowHeight: CGFloat = 600
+    /// Floor for the windows that are *not* the product frame — the connections manager and the
+    /// gallery. §9's minimum describes the workspace, and applying it here would stop the
+    /// connections manager (880 × 580) from opening at the size §11 draws it.
+    static let minUtilityWidth: CGFloat = 680
+    static let minUtilityHeight: CGFloat = 470
 
     // MARK: - Shadows
 
@@ -711,13 +746,11 @@ enum Theme {
     static let floatingShadow = (color: Color.black.opacity(0.16), radius: CGFloat(12), y: CGFloat(4))
 
     // MARK: - Motion (NFR-2)
-
-    /// Wraps a decorative animation so Reduce Motion collapses it to an instant change.
-    /// Read `@Environment(\.accessibilityReduceMotion)` at the call site and pass it in — every
-    /// `withAnimation` / `.animation` in the app must go through here or guard the flag itself.
-    static func motion(_ animation: Animation, reduced: Bool) -> Animation? {
-        reduced ? nil : animation
-    }
+    //
+    // Deliberately absent. `Theme.motion(_:reduced:)` used to wrap whatever animation a call site
+    // had already invented, which applied the Reduce Motion rule but left every duration and curve
+    // a local decision — eleven animations at six durations nobody chose together. `Motion` names
+    // the whole set instead (visual.html §5, §7) and `DesignAudit` keeps it that way.
 }
 
 // MARK: - Tone
@@ -756,13 +789,15 @@ enum MessageTone: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// SF Symbol shown at the leading edge of banners and toasts.
-    var symbol: String {
+    /// Glyph shown at the leading edge of banners and toasts. These are four of the five state
+    /// icons — the only ones visual.html §6 allows to carry colour, which is exactly what a tone
+    /// is for.
+    var icon: Icon {
         switch self {
-        case .success: return "checkmark.circle.fill"
-        case .warning: return "exclamationmark.triangle.fill"
-        case .error: return "exclamationmark.octagon.fill"
-        case .neutral: return "info.circle.fill"
+        case .success: return .checkCircle
+        case .warning: return .warning
+        case .error: return .error
+        case .neutral: return .info
         }
     }
 

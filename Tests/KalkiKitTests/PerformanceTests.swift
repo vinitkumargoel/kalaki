@@ -971,7 +971,7 @@ enum PerfFixtures {
                 section: .collections,
                 title: title,
                 detail: "\(index * 37) docs",
-                symbol: "tablecells",
+                icon: .collection,
                 accessibilityLabel: "Open \(title)",
                 payload: .collection(
                     TabTarget(connectionID: connectionID, database: database, collection: collection),

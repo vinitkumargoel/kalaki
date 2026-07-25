@@ -42,9 +42,6 @@ struct PaletteCardView: View {
 
     @FocusState private var queryFocused: Bool
 
-    /// NFR-2: ↑/↓ jump the result list to the selected row instead of gliding to it.
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         VStack(spacing: 0) {
             searchRow
@@ -81,10 +78,8 @@ struct PaletteCardView: View {
 
     private var searchRow: some View {
         HStack(spacing: Theme.gapInline) {
-            Image(systemName: "magnifyingglass")
-                .font(Theme.uiFixed(PaletteTheme.searchFontSize - 1))
+            IconView(.search, size: Theme.iconChrome)
                 .foregroundColor(Theme.textTertiary)
-                .accessibilityHidden(true)
 
             if staticRendering {
                 HStack(spacing: 1) {
@@ -132,9 +127,11 @@ struct PaletteCardView: View {
                 .frame(maxHeight: PaletteTheme.resultsMaxHeight)
                 .onChange(of: model.selectedID) {
                     guard let id = model.selectedID else { return }
-                    withAnimation(Theme.motion(.easeOut(duration: 0.12), reduced: reduceMotion)) {
-                        proxy.scrollTo(id, anchor: .center)
-                    }
+                    // §5 lists scroll position among the things that never animate. Holding ↓ in
+                    // the palette is the case that settles it: an easing scroll cannot keep up
+                    // with key repeat, so the highlight and the list end up describing different
+                    // rows for as long as the key is down.
+                    proxy.scrollTo(id, anchor: .center)
                 }
             }
         }
@@ -199,8 +196,7 @@ struct PaletteCardView: View {
 
     private func inlineError(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
-            Image(systemName: MessageTone.error.symbol)
-                .font(Theme.uiFixed(10))
+            IconView(MessageTone.error.icon, size: Theme.iconChrome)
                 .foregroundColor(Theme.errorText)
             Text(text)
                 .font(Theme.footnote)
@@ -264,11 +260,9 @@ struct PaletteRowView: View {
     var body: some View {
         Button(action: onActivate) {
             HStack(spacing: Theme.gapInline) {
-                Image(systemName: entry.symbol)
-                    .font(Theme.uiFixed(PaletteTheme.rowFontSize - 1))
+                IconView(entry.icon, size: Theme.iconChrome)
                     .foregroundColor(isSelected ? Theme.accent : Theme.textTertiary)
                     .frame(width: 14, alignment: .center)
-                    .accessibilityHidden(true)
 
                 PaletteHighlightedText(
                     text: entry.title,
@@ -293,11 +287,9 @@ struct PaletteRowView: View {
                 if isBusy {
                     HStack(spacing: Theme.gapInline) {
                         if staticRendering {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(Theme.uiFixed(10))
+                            IconView(.refresh, size: Theme.iconChrome)
                                 .foregroundColor(Theme.accent)
                                 .frame(width: 12, height: 12)
-                                .accessibilityHidden(true)
                         } else {
                             ProgressView()
                                 .controlSize(.small)

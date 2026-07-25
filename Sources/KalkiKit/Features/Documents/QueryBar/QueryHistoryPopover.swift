@@ -157,8 +157,7 @@ struct QueryHistoryPopover: View {
                     pinName = QueryHistoryFormat.filterText(entry)
                     pinTarget = entry
                 } label: {
-                    Image(systemName: "pin")
-                        .font(Theme.control)
+                    IconView(.star, size: Theme.iconRow)
                 }
                 .buttonStyle(.kalkiIcon)
                 .help("Save this query under a name")
@@ -191,8 +190,7 @@ struct QueryHistoryPopover: View {
                 Button {
                     model.removeSavedQuery(id: saved.id)
                 } label: {
-                    Image(systemName: "xmark")
-                        .font(Theme.control)
+                    IconView(.close, size: Theme.iconRow)
                 }
                 .buttonStyle(.kalkiIcon)
                 .help("Remove this saved query")

@@ -10,8 +10,6 @@ struct DocumentJSONView: View {
     @ObservedObject var model: DocumentsModel
     @StateObject private var json: DocumentJSONModel
     @Environment(\.documentsStaticRendering) private var staticRendering
-    /// NFR-2: ⌘G jumps straight to the next find match instead of gliding to it.
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: DocumentsModel) {
         self.model = model
@@ -144,9 +142,11 @@ struct DocumentJSONView: View {
 
     private func scrollToCurrentMatch(_ proxy: ScrollViewProxy) {
         guard let match = json.find.currentMatch else { return }
-        withAnimation(Theme.motion(.easeOut(duration: 0.12), reduced: reduceMotion)) {
-            proxy.scrollTo(DocumentJSONScrollID(key: match.key, lineID: match.lineID), anchor: .center)
-        }
+        // §5 lists scroll position among the things that never animate, and `scrollToSelection`
+        // below has always jumped. Sliding to the next find match makes ⌘G feel slower than it
+        // is and leaves the previous match on screen for two frames, which reads as the wrong
+        // hit being highlighted.
+        proxy.scrollTo(DocumentJSONScrollID(key: match.key, lineID: match.lineID), anchor: .center)
     }
 
     private func scrollToSelection(_ proxy: ScrollViewProxy) {

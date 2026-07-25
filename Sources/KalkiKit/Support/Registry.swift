@@ -49,6 +49,7 @@ enum Registry {
             + StateAuditSelfTests.cases
             + ResilienceSelfTests.cases
             + StyleAuditSelfTests.cases
+            + DesignAuditSelfTests.cases
     }
 
     /// Everything `swift run Kalki --snapshot <dir>` renders.

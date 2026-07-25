@@ -141,7 +141,7 @@ struct ImportWizardSheet: View {
                 }
             } else {
                 EmptyStateView(
-                    icon: "square.and.arrow.down",
+                    icon: .importDocs,
                     title: "Choose a file",
                     message: "JSON arrays, newline-delimited JSON and CSV are supported. "
                         + "Nothing is read into memory — the file is streamed."
@@ -411,7 +411,7 @@ struct ImportWizardSheet: View {
             .padding(.top, Theme.step2)
         } else {
             EmptyStateView(
-                icon: "doc.text.magnifyingglass",
+                icon: .search,
                 title: "No summary",
                 message: "The import produced no result. Run it again from step one."
             )

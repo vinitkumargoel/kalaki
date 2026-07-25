@@ -190,7 +190,7 @@ struct LiveTailView: View {
         switch model.phase {
         case .stopped where model.events.isEmpty:
             EmptyStateView(
-                icon: "dot.radiowaves.left.and.right",
+                icon: .live,
                 title: model.wasCleared ? "Buffer cleared" : "Live Tail is stopped",
                 message: model.wasCleared
                     ? "Nothing is buffered and no cursor is open. Start the tail to watch "
@@ -215,7 +215,7 @@ struct LiveTailView: View {
 
         case .streaming where model.events.isEmpty, .paused where model.events.isEmpty:
             EmptyStateView(
-                icon: "waveform",
+                icon: .monitor,
                 title: "Waiting for the first change",
                 message: "The change stream is open on \(model.namespace). Nothing has been "
                     + "written since it started — a change stream only reports what happens from "
@@ -228,7 +228,7 @@ struct LiveTailView: View {
             // The fault banner above already carries the message and the retry; a second copy
             // here would be noise, so the space says what state the buffer is in instead.
             EmptyStateView(
-                icon: "exclamationmark.triangle",
+                icon: .warning,
                 title: "No changes were captured",
                 message: "The tail stopped before it delivered any events."
             )
@@ -720,7 +720,7 @@ private struct LiveTailInspector: View {
                 Button {
                     model.selectedEventID = nil
                 } label: {
-                    Image(systemName: "xmark").font(Theme.monoTiny)
+                    IconView(.close, size: Theme.iconRow)
                 }
                 .buttonStyle(.kalkiQuiet)
                 .help("Close the event inspector")

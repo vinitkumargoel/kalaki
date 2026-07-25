@@ -84,8 +84,7 @@ struct DocumentTreeRowView: View {
                 onSelect()
                 tree.toggle(node)
             } label: {
-                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                    .font(Theme.uiFixed(9, .semibold))
+                IconView(isExpanded ? .chevronDown : .chevronRight, size: Theme.iconRow)
                     .foregroundColor(Theme.textTertiary)
                     .frame(width: DocumentTreeRowView.chevronWidth, alignment: .leading)
             }

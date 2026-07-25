@@ -184,12 +184,12 @@ enum MonitoringMetric: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var symbol: String {
+    var icon: Icon {
         switch self {
-        case .operations: return "bolt"
-        case .connections: return "point.3.connected.trianglepath.dotted"
-        case .memory: return "memorychip"
-        case .network: return "arrow.up.arrow.down"
+        case .operations: return .bolt
+        case .connections: return .connection
+        case .memory: return .server
+        case .network: return .network
         }
     }
 

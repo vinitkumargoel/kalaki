@@ -135,8 +135,7 @@ struct DocumentTreeView: View {
                 tree.revealMore(parent)
             } label: {
                 HStack(spacing: Theme.gapLabel) {
-                    Image(systemName: "ellipsis.circle")
-                        .font(Theme.uiFixed(9))
+                    IconView(.more, size: Theme.iconRow)
                     Text("Show \(remaining) more")
                         .font(Theme.caption)
                 }

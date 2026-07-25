@@ -103,8 +103,7 @@ struct DatabaseOverviewView: View {
             // glyph the button carries, dimmed, rather than a hazard bar.
             Group {
                 if staticRendering {
-                    Image(systemName: "arrow.clockwise")
-                        .font(Theme.control)
+                    IconView(.refresh, size: Theme.iconToolbar)
                         .foregroundColor(Theme.textTertiary)
                 } else {
                     ProgressView().controlSize(.small)
@@ -114,7 +113,7 @@ struct DatabaseOverviewView: View {
             .help("Refreshing statistics…")
             .accessibilityLabel("Refreshing statistics")
         } else {
-            IconButton(systemName: "arrow.clockwise", help: "Refresh statistics") { model.refresh() }
+            IconButton(.refresh, help: "Refresh statistics") { model.refresh() }
         }
     }
 
@@ -150,7 +149,7 @@ struct DatabaseOverviewView: View {
             ErrorBanner(text: message, retry: { model.refresh() })
                 .padding(OverviewLayout.rowPadding)
             EmptyStateView(
-                icon: "exclamationmark.triangle",
+                icon: .warning,
                 title: "Statistics unavailable",
                 message: "Kalki could not read the collection list for \(model.database) from "
                     + "\(model.profile.name).",
@@ -164,7 +163,7 @@ struct DatabaseOverviewView: View {
     /// DBOV-6 / STATE-1.
     private var emptyState: some View {
         EmptyStateView(
-            icon: "tray",
+            icon: .inbox,
             title: "No collections in \(model.database)",
             message: model.isReadOnly
                 ? "This database exists but holds no collections yet."

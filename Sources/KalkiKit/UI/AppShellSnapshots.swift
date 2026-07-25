@@ -119,7 +119,7 @@ enum AppShellSnapshots {
                             AccentButton("Run", command: .runQuery) {}
                             AccentButton("Add Connection", command: .newConnection, prominent: true) {}
                             SecondaryButton("Insert", command: .insertDocument) {}
-                            IconButton(systemName: "arrow.clockwise", help: "Refresh") {}
+                            IconButton(.refresh, help: "Refresh") {}
                         }
                         HStack(spacing: 10) {
                             Button("Drop Collection") {}.buttonStyle(.kalkiDestructive)
@@ -134,7 +134,7 @@ enum AppShellSnapshots {
                         AccentButton("Run", command: .runQuery) {}.disabled(true)
                         SecondaryButton("Export") {}.disabled(true)
                         Button("Drop Collection") {}.buttonStyle(.kalkiDestructive).disabled(true)
-                        IconButton(systemName: "arrow.clockwise", help: "Refresh") {}.disabled(true)
+                        IconButton(.refresh, help: "Refresh") {}.disabled(true)
                     }
                 }
             },
@@ -153,7 +153,7 @@ enum AppShellSnapshots {
         [
             SnapshotCase(name: "shell-empty-no-connections", size: CGSize(width: 444, height: 400)) {
                 EmptyStateView(
-                    icon: "plus",
+                    icon: .plus,
                     title: "No connections yet",
                     message: "Add a server by URI or form. Passwords and keys never leave the macOS Keychain.",
                     cta: .init("Add Connection", command: .newConnection) {},
@@ -164,7 +164,7 @@ enum AppShellSnapshots {
             },
             SnapshotCase(name: "shell-empty-no-results", size: CGSize(width: 560, height: 340)) {
                 EmptyStateView(
-                    icon: "line.3.horizontal.decrease.circle",
+                    icon: .filter,
                     title: "No documents match",
                     message: "Nothing in this collection matches the current filter.",
                     cta: .init("Clear filter") {},
@@ -408,8 +408,21 @@ enum AppShellSnapshots {
                     detail: "The workspace module is not installed in this build. The app shell, menu bar and design system are."
                 )
             },
-            SnapshotCase(name: "shell-component-gallery", size: CGSize(width: 980, height: 3200)) {
+            SnapshotCase(name: "shell-component-gallery", size: CGSize(width: 980, height: 4100)) {
                 ComponentGalleryView(scrolls: false)
+            },
+            // The icon library and the motion table get their own frames as well as their place
+            // in the gallery: at gallery scale a mis-drawn 20 pt glyph is a few wrong pixels in a
+            // 4000 pt image, and a diff that cannot see it is not a check.
+            SnapshotCase(name: "shell-icon-library", size: CGSize(width: 980, height: 760)) {
+                GalleryIconsSection()
+                    .padding(Theme.padCard)
+                    .background(Theme.sheetFooterBackground)
+            },
+            SnapshotCase(name: "shell-motion-table", size: CGSize(width: 980, height: 560)) {
+                GalleryMotionSection()
+                    .padding(Theme.padCard)
+                    .background(Theme.sheetFooterBackground)
             },
         ]
     }

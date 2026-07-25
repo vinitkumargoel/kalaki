@@ -263,8 +263,7 @@ struct AggregationToolbar: View {
             Text(text)
                 .font(Theme.control)
                 .foregroundColor(Theme.textPrimarySoft)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 8, weight: .semibold))
+            IconView(.chevronDown, size: Theme.iconRow)
                 .foregroundColor(Theme.textSecondary)
         }
     }
@@ -272,10 +271,8 @@ struct AggregationToolbar: View {
     @ViewBuilder
     private var actionsMenu: some View {
         if staticRendering {
-            Image(systemName: "ellipsis.circle")
-                .font(Theme.control)
+            IconView(.more, size: Theme.iconToolbar, label: "Pipeline actions")
                 .foregroundColor(Theme.textPrimarySoft)
-                .accessibilityLabel("Pipeline actions")
         } else {
             liveActionsMenu
         }
@@ -305,7 +302,7 @@ struct AggregationToolbar: View {
                 .help(model.createViewBlockedReason
                       ?? "Store this pipeline on the server as a view over \(model.sourceCollection)")
         } label: {
-            Image(systemName: "ellipsis.circle")
+            IconView(.more, size: Theme.iconToolbar)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -479,8 +476,7 @@ struct AggregationBuilderPane: View {
             model.picker = AggregationPickerRequest(afterStageID: model.pipeline.stages.last?.id)
         } label: {
             HStack(spacing: Theme.gapInline) {
-                Image(systemName: "plus")
-                    .font(.system(size: 10, weight: .semibold))
+                IconView(.plus, size: Theme.iconChrome)
                 Text("Add Stage")
                     .font(Theme.control)
             }
@@ -524,8 +520,7 @@ struct AggregationBuilderPane: View {
 
             if let issue = model.rawError {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.gapInline) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 9))
+                    IconView(.warning, size: Theme.iconChrome)
                     Text(issue.displayText)
                         .font(Theme.monoSmall)
                         .fixedSize(horizontal: false, vertical: true)
@@ -535,8 +530,7 @@ struct AggregationBuilderPane: View {
                 .accessibilityLabel("Pipeline error: \(issue.displayText)")
             } else {
                 HStack(spacing: Theme.gapInline) {
-                    Image(systemName: "checkmark.circle")
-                        .font(Theme.caption)
+                    IconView(.checkCircle, size: Theme.iconChrome)
                     Text("\(model.pipeline.stages.count) stage(s) parsed")
                         .font(Theme.caption)
                     Spacer(minLength: 0)

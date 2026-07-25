@@ -488,7 +488,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(TabAction.insert.unavailableHelp.isEmpty)
         for kind in TabKind.allCases {
             XCTAssertFalse(kind.menuTitle.isEmpty)
-            XCTAssertFalse(kind.symbol.isEmpty)
+            XCTAssertFalse(kind.icon.elements.isEmpty, "\(kind) has a glyph that draws nothing")
             XCTAssertFalse(kind.owningModule.isEmpty)
         }
     }

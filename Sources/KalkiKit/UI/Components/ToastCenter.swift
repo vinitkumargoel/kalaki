@@ -123,10 +123,8 @@ struct ToastView: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
-            Image(systemName: toast.tone.symbol)
-                .font(Theme.control)
+            IconView(toast.tone.icon, size: Theme.iconChrome)
                 .foregroundColor(toast.tone.foreground)
-                .accessibilityHidden(true)
 
             Text(toast.message)
                 .font(Theme.control)
@@ -146,8 +144,7 @@ struct ToastView: View {
 
             if toast.isSticky {
                 Button(action: dismiss) {
-                    Image(systemName: "xmark")
-                        .font(Theme.monoTiny)
+                    IconView(.close, size: Theme.iconRow)
                 }
                 .buttonStyle(.kalkiQuiet(tone: toast.tone.foreground))
                 .help("Dismiss this message")
@@ -186,12 +183,17 @@ struct ToastStackView: View {
         VStack(alignment: .trailing, spacing: Theme.spacing8) {
             ForEach(center.visible) { toast in
                 ToastView(toast: toast) { center.dismiss(toast.id) }
+                    // §5 gives arrival and departure different lengths — 140 ms in, 200 ms out —
+                    // so each half of the transition carries its own animation rather than both
+                    // inheriting one duration from the enclosing `.animation`.
                     .transition(
                         reduceMotion
                             ? .opacity
                             : .asymmetric(
-                                insertion: .move(edge: .top).combined(with: .opacity),
+                                insertion: .move(edge: .top).combined(with: .opacity)
+                                    .animation(Motion.animation(.toastIn, reduceMotion: false)),
                                 removal: .opacity
+                                    .animation(Motion.animation(.toastOut, reduceMotion: false))
                             )
                     )
             }
@@ -208,7 +210,7 @@ struct ToastStackView: View {
             }
         }
         .padding(Theme.spacing12)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: center.toasts)
+        .kalkiAnimation(.toastIn, reduceMotion: reduceMotion, value: center.toasts)
     }
 }
 

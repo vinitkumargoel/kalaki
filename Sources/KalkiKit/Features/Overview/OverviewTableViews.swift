@@ -157,11 +157,12 @@ struct OverviewRow: View {
                 )
             }
             if info.statsError != nil {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(Theme.ui(9))
+                // The label goes *into* `IconView`, not onto it: an icon with no `label:` is
+                // hidden from VoiceOver, and a modifier chained outside would land on an element
+                // that is already hidden and never be read.
+                IconView(.warning, size: Theme.iconRow, label: "Statistics unavailable")
                     .foregroundColor(Theme.warningDot)
                     .help(info.statsError ?? "Statistics unavailable")
-                    .accessibilityLabel("Statistics unavailable")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -93,7 +93,7 @@ struct IndexesView: View {
             .disabled(!model.canMutate || model.isBusy)
 
             IconButton(
-                systemName: "arrow.clockwise",
+                .refresh,
                 help: "Reload the index list and $indexStats usage"
                     + (Shortcuts.display(for: .refresh).map { " (\($0))" } ?? "")
             ) {
@@ -165,7 +165,7 @@ struct IndexesView: View {
                     IndexRowView(model: model, index: index, staticRendering: staticRendering)
                 }
                 EmptyStateView(
-                    icon: "list.number",
+                    icon: .index,
                     title: "Only the default index",
                     message: "\(model.namespace) has just the _id index MongoDB creates with every "
                         + "collection. Add one that matches how this collection is queried.",
@@ -410,8 +410,7 @@ struct IndexRowView: View {
     @ViewBuilder
     private var menu: some View {
         if staticRendering {
-            Image(systemName: "ellipsis")
-                .font(Theme.control)
+            IconView(.more, size: Theme.iconRow)
                 .foregroundColor(Theme.textSecondary)
                 .frame(width: IndexColumns.actions)
                 .accessibilityLabel("Actions for index \(index.name)")
@@ -419,8 +418,7 @@ struct IndexRowView: View {
             Menu {
                 IndexRowMenu(model: model, index: index)
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(Theme.control)
+                IconView(.more, size: Theme.iconRow)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)

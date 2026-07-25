@@ -161,7 +161,7 @@ final class PaletteModel: ObservableObject {
                 id: "cmd:" + command.id,
                 section: .commands,
                 title: title,
-                symbol: command.symbol,
+                icon: command.icon,
                 shortcutHint: command.shortcutHint,
                 accessibilityLabel: "Command, \(title)",
                 bias: command.priority,

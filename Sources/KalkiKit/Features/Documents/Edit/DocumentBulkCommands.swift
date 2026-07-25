@@ -57,7 +57,7 @@ enum DocumentCRUDPaletteCommands {
                 guard let collection = writableTab(context)?.model.collection else { return "Insert document…" }
                 return "Insert document into \(collection)…"
             },
-            symbol: "plus.rectangle",
+            icon: .plus,
             shortcutHint: Shortcuts.display(for: .insertDocument),
             priority: 20,
             isAvailable: { writableTab($0) != nil },
@@ -75,7 +75,7 @@ enum DocumentCRUDPaletteCommands {
                 guard let collection = writableTab(context)?.model.collection else { return "Update many…" }
                 return "Update many in \(collection)…"
             },
-            symbol: "square.and.pencil",
+            icon: .edit,
             isAvailable: { writableTab($0) != nil },
             run: { context in
                 guard let model = writableTab(context)?.model else { return }
@@ -91,7 +91,7 @@ enum DocumentCRUDPaletteCommands {
                 guard let collection = writableTab(context)?.model.collection else { return "Delete many…" }
                 return "Delete many in \(collection)…"
             },
-            symbol: "trash",
+            icon: .trash,
             isDestructive: true,
             isAvailable: { writableTab($0) != nil },
             run: { context in

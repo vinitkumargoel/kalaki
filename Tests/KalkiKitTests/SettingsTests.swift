@@ -38,7 +38,7 @@ final class SettingsTests: XCTestCase {
             "Safety (SET-10) sits after Connections in the rail; the rest follow SET-1 … SET-9"
         )
         XCTAssertEqual(
-            Set(SettingsPaneID.allCases.map(\.symbol)).count,
+            Set(SettingsPaneID.allCases.map(\.icon)).count,
             10,
             "two panes share a rail icon"
         )

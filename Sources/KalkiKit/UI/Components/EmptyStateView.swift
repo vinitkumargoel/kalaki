@@ -37,7 +37,7 @@ struct EmptyStateView: View {
         }
     }
 
-    let icon: String
+    let icon: Icon
     let title: String
     let message: String
     var cta: CTA?
@@ -46,7 +46,7 @@ struct EmptyStateView: View {
     var footnote: String?
 
     init(
-        icon: String,
+        icon: Icon,
         title: String,
         message: String,
         cta: CTA? = nil,
@@ -66,13 +66,15 @@ struct EmptyStateView: View {
             ZStack {
                 Circle()
                     .strokeBorder(
-                        Theme.statusIdle,
-                        style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+                        Theme.borderStrong,
+                        style: StrokeStyle(lineWidth: Theme.hairline, dash: [4, 3])
                     )
-                    .frame(width: 56, height: 56)
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundColor(Theme.statusIdle)
+                    .frame(width: Theme.emptyStateMedallion, height: Theme.emptyStateMedallion)
+                // §6: the empty state is the one place a glyph is drawn this large, and the one
+                // tone quieter than the text it sits above — the medallion is the emphasis, the
+                // glyph inside it only has to name the thing that is missing.
+                IconView(icon, size: Theme.iconEmpty)
+                    .foregroundColor(Theme.textQuaternary)
             }
             .accessibilityHidden(true)
 
@@ -122,7 +124,7 @@ struct EmptyStateView: View {
 
 #Preview("Empty state") {
     EmptyStateView(
-        icon: "plus",
+        icon: .plus,
         title: "No connections yet",
         message: "Add a server by URI or form. Passwords and keys never leave the macOS Keychain.",
         cta: .init("Add Connection", command: .newConnection) {},

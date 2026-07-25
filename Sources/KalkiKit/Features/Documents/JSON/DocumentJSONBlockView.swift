@@ -56,8 +56,7 @@ struct DocumentJSONBlockView: View {
                     all: NSEvent.modifierFlags.contains(.command)
                 )
             } label: {
-                Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
-                    .font(Theme.uiFixed(9, .semibold))
+                IconView(isCollapsed ? .chevronRight : .chevronDown, size: Theme.iconRow)
                     .foregroundColor(Theme.textTertiary)
                     .frame(width: 12, alignment: .center)
             }
@@ -205,8 +204,7 @@ struct JSONLineView: View {
     private var foldColumn: some View {
         if foldsTo != nil {
             Button(action: toggleFold) {
-                Image(systemName: isFolded ? "chevron.right" : "chevron.down")
-                    .font(Theme.uiFixed(8, .semibold))
+                IconView(isFolded ? .chevronRight : .chevronDown, size: Theme.iconRow)
                     .foregroundColor(Theme.textTertiary)
                     .frame(width: Theme.jsonFoldColumnWidth, height: Self.lineHeight)
             }

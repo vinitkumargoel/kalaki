@@ -120,8 +120,7 @@ struct MonitoringOpRowView: View {
                 .accessibilityLabel("Kill in progress")
         } else {
             Button(action: kill) {
-                Image(systemName: "xmark.octagon")
-                    .font(Theme.control)
+                IconView(.slash, size: Theme.iconRow)
                     .foregroundColor(killBlockedReason == nil ? Theme.destructive : Theme.textQuaternary)
             }
             .buttonStyle(.plain)
@@ -309,7 +308,7 @@ struct MonitoringOpsTable: View {
     private func emptyState(_ loaded: MonitoringOpsState) -> some View {
         if loaded.totalCount > 0 {
             EmptyStateView(
-                icon: "line.3.horizontal.decrease.circle",
+                icon: .filter,
                 title: "No operations match",
                 message: "\(loaded.totalCount) operation\(loaded.totalCount == 1 ? " is" : "s are") "
                     + "running, but none match the current filter.",
@@ -318,7 +317,7 @@ struct MonitoringOpsTable: View {
             )
         } else {
             EmptyStateView(
-                icon: "moon.zzz",
+                icon: .clock,
                 title: "No running operations",
                 message: "The server is idle. Long-running queries, index builds and cursors "
                     + "appear here within \(Int(MonitoringPolling.minimumInterval)) seconds of starting.",

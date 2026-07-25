@@ -103,7 +103,7 @@ struct PaletteContext {
 ///     PaletteCommand(
 ///         id: "importexport.export",
 ///         title: { context in "Export \(context.collection ?? "collection")…" },
-///         symbol: "square.and.arrow.up",
+///         icon: .export,
 ///         isAvailable: { $0.collection != nil },
 ///         run: { context in ExportSheet.present(for: context.target) }
 ///     )
@@ -120,8 +120,8 @@ struct PaletteCommand: Identifiable {
     /// Title for the current context, e.g. `Open orders in new tab`.
     let title: @MainActor (PaletteContext) -> String
 
-    /// SF Symbol drawn at the leading edge. Design 1c uses a plain `›` chevron for commands.
-    let symbol: String
+    /// Glyph drawn at the leading edge. Design 1c uses a plain chevron for commands.
+    let icon: Icon
 
     /// Inline hint. Prefer ``PaletteCommand/init(command:…)``, which reads the real binding out
     /// of `Shortcuts` so a hint can never claim a key nothing binds.
@@ -148,7 +148,7 @@ struct PaletteCommand: Identifiable {
     init(
         id: String,
         title: @escaping @MainActor (PaletteContext) -> String,
-        symbol: String = "chevron.right",
+        icon: Icon = .chevronRight,
         shortcutHint: String? = nil,
         supportsNewTab: Bool = false,
         isDestructive: Bool = false,
@@ -158,7 +158,7 @@ struct PaletteCommand: Identifiable {
     ) {
         self.id = id
         self.title = title
-        self.symbol = symbol
+        self.icon = icon
         self.shortcutHint = shortcutHint
         self.supportsNewTab = supportsNewTab
         self.isDestructive = isDestructive
@@ -171,7 +171,7 @@ struct PaletteCommand: Identifiable {
     init(
         id: String,
         title: String,
-        symbol: String = "chevron.right",
+        icon: Icon = .chevronRight,
         shortcutHint: String? = nil,
         supportsNewTab: Bool = false,
         isDestructive: Bool = false,
@@ -182,7 +182,7 @@ struct PaletteCommand: Identifiable {
         self.init(
             id: id,
             title: { _ in title },
-            symbol: symbol,
+            icon: icon,
             shortcutHint: shortcutHint,
             supportsNewTab: supportsNewTab,
             isDestructive: isDestructive,
@@ -196,14 +196,14 @@ struct PaletteCommand: Identifiable {
     /// enablement, so the palette entry and the menu item can never disagree.
     init(
         command: AppCommand,
-        symbol: String,
+        icon: Icon,
         title: String? = nil,
         isAvailable: (@MainActor (PaletteContext) -> Bool)? = nil
     ) {
         self.init(
             id: "app." + command.rawValue,
             title: title ?? command.title,
-            symbol: symbol,
+            icon: icon,
             shortcutHint: Shortcuts.display(for: command),
             isAvailable: { context in
                 guard context.actions.canPerform(command) else { return false }

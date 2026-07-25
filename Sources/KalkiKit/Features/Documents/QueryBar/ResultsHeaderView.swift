@@ -115,7 +115,7 @@ struct ResultsHeaderView: View {
     private var pagingControls: some View {
         HStack(spacing: Theme.gapInline) {
             Button(action: model.previousPage) {
-                Image(systemName: "chevron.left").font(Theme.control)
+                IconView(.chevronLeft, size: Theme.iconChrome)
             }
             .buttonStyle(.plain)
             .foregroundColor(model.canGoPreviousPage ? Theme.textPrimarySoft : Theme.statusIdle)
@@ -124,7 +124,7 @@ struct ResultsHeaderView: View {
             .accessibilityLabel("Previous page")
 
             Button(action: model.nextPage) {
-                Image(systemName: "chevron.right").font(Theme.control)
+                IconView(.chevronRight, size: Theme.iconChrome)
             }
             .buttonStyle(.plain)
             .foregroundColor(model.canGoNextPage ? Theme.textPrimarySoft : Theme.statusIdle)

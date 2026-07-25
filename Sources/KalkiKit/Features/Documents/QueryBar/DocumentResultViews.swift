@@ -138,7 +138,7 @@ struct DocumentResultsArea: View {
     /// The collection really is empty — offering "Clear filter" here would be a dead control.
     private var emptyCollectionState: some View {
         EmptyStateView(
-            icon: "tray",
+            icon: .inbox,
             title: "This collection is empty",
             message: "\(model.namespaceText) holds no documents yet. Insert one, or import a JSON "
                 + "or CSV file to fill it.",
@@ -162,7 +162,7 @@ struct DocumentResultsArea: View {
     /// `skip` walked past the last page — the filter is fine, the cursor is not.
     private var pastLastPageState: some View {
         EmptyStateView(
-            icon: "arrow.uturn.left.circle",
+            icon: .refresh,
             title: "No documents on this page",
             message: "This page starts at document \(GroupedCount.text(model.pageSkip)), which is past the "
                 + "end of \(model.namespaceText). Go back to the first page.",
@@ -173,7 +173,7 @@ struct DocumentResultsArea: View {
 
     private var noMatchesState: some View {
         EmptyStateView(
-            icon: "line.3.horizontal.decrease.circle",
+            icon: .filter,
             title: "No documents match",
             message: "Nothing in \(model.namespaceText) matches this filter. Clear it to see the whole collection.",
             cta: .init("Clear filter") { model.clearFilter() },
@@ -192,7 +192,7 @@ struct DocumentResultsArea: View {
 
     private var notInstalledState: some View {
         EmptyStateView(
-            icon: "square.dashed",
+            icon: .inbox,
             title: "\(model.viewMode.owningModule) is not installed",
             message: "This build of Kalki does not include the \(model.viewMode.title.lowercased()) "
                 + "renderer. The query bar, execution, paging and history are.",

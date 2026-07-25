@@ -111,19 +111,22 @@ enum TabKind: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// SF Symbol shown in the tab and in the unavailable state.
-    var symbol: String {
+    /// Glyph shown in the tab and in the unavailable state. These are visual.html §6's
+    /// "Modules" group, which exists precisely for this strip: a module tab pairs a glyph with
+    /// its word, because the glyph is what you find at a glance on the fifth visit and the word
+    /// is what you need on the first.
+    var icon: Icon {
         switch self {
-        case .documents: return "tablecells"
-        case .overview: return "square.grid.2x2"
-        case .aggregation: return "arrow.triangle.branch"
-        case .schema: return "chart.bar.doc.horizontal"
-        case .indexes: return "list.number"
-        case .validation: return "checkmark.shield"
-        case .explain: return "scope"
-        case .monitoring: return "waveform.path.ecg"
-        case .liveTail: return "dot.radiowaves.left.and.right"
-        case .profiler: return "gauge.with.dots.needle.33percent"
+        case .documents: return .doc
+        case .overview: return .db
+        case .aggregation: return .aggregate
+        case .schema: return .schema
+        case .indexes: return .index
+        case .validation: return .validation
+        case .explain: return .explain
+        case .monitoring: return .monitor
+        case .liveTail: return .live
+        case .profiler: return .profiler
         }
     }
 

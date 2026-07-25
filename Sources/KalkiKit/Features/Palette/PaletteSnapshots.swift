@@ -103,7 +103,7 @@ enum PaletteSnapshots {
     private static func commandRow(
         id: String,
         title: String,
-        symbol: String,
+        icon: Icon,
         hint: String? = nil,
         priority: Int = 0
     ) -> PaletteEntry {
@@ -111,12 +111,12 @@ enum PaletteSnapshots {
             id: "cmd:" + id,
             section: .commands,
             title: title,
-            symbol: symbol,
+            icon: icon,
             shortcutHint: hint,
             accessibilityLabel: "Command, " + title,
             bias: priority,
             payload: .command(
-                PaletteCommand(id: id, title: title, symbol: symbol, priority: priority, run: { _ in })
+                PaletteCommand(id: id, title: title, icon: icon, priority: priority, run: { _ in })
             )
         )
     }
@@ -127,21 +127,21 @@ enum PaletteSnapshots {
             commandRow(
                 id: "palette.openInNewTab",
                 title: "Open orders in new tab",
-                symbol: "plus.rectangle.on.rectangle",
+                icon: .plus,
                 hint: Shortcuts.display(for: .newTab),
                 priority: 30
             ),
-            commandRow(id: "palette.export", title: "Export orders…", symbol: "square.and.arrow.up"),
+            commandRow(id: "palette.export", title: "Export orders…", icon: .export),
             commandRow(
                 id: "app.newConnection",
                 title: AppCommand.newConnection.title,
-                symbol: "plus.circle",
+                icon: .plus,
                 hint: Shortcuts.display(for: .newConnection)
             ),
             commandRow(
                 id: "app.settings",
                 title: AppCommand.settings.title,
-                symbol: "gearshape",
+                icon: .sliders,
                 hint: Shortcuts.display(for: .settings)
             ),
         ]

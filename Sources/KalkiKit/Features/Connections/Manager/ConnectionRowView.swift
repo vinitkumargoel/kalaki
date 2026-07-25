@@ -112,8 +112,7 @@ struct ConnectionRowView: View {
         Button {
             model.toggleFavorite(profile)
         } label: {
-            Image(systemName: profile.isFavorite ? "star.fill" : "star")
-                .font(Theme.control)
+            IconView(.star, size: Theme.iconChrome)
                 .foregroundColor(profile.isFavorite ? ConnectionRowTokens.favoriteOn : ConnectionRowTokens.favoriteOff)
         }
         .buttonStyle(.plain)
@@ -238,8 +237,7 @@ struct ConnectionRowView: View {
             Button {
                 model.dismissFailure(id: profile.id)
             } label: {
-                Image(systemName: "xmark")
-                    .font(Theme.monoTiny)
+                IconView(.close, size: Theme.iconRow)
                     .foregroundColor(Theme.errorTextSoft)
             }
             .buttonStyle(.plain)

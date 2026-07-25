@@ -53,7 +53,7 @@ final class PaletteTests: XCTestCase {
             id: "cmd:" + id,
             section: .commands,
             title: title,
-            symbol: "chevron.right",
+            icon: .chevronRight,
             bias: priority,
             payload: .command(
                 PaletteCommand(id: id, title: title, priority: priority, run: { _ in })
@@ -348,7 +348,7 @@ final class PaletteTests: XCTestCase {
             id: "cmd:test.run",
             section: .commands,
             title: "Run the thing",
-            symbol: "chevron.right",
+            icon: .chevronRight,
             payload: .command(command)
         )
         palette.installIndexForTesting([entry])
@@ -429,7 +429,7 @@ final class PaletteTests: XCTestCase {
         var context = PaletteContext()
         context.actions = actions
 
-        let command = PaletteCommand(command: .refresh, symbol: "arrow.clockwise")
+        let command = PaletteCommand(command: .refresh, icon: .refresh)
         XCTAssertFalse(command.isAvailable(context), "an unregistered command is not offered")
         XCTAssertEqual(command.shortcutHint, Shortcuts.display(for: .refresh))
         XCTAssertEqual(command.title(context), AppCommand.refresh.title)

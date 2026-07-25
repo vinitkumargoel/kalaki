@@ -170,7 +170,7 @@ private struct WorkspaceCommands: ViewModifier {
             .appAction(.previousTab, enabled: model.tabs.count > 1) { model.previousTab() }
             .appAction(.refresh) { model.refreshCurrent() }
             .appAction(.toggleSidebar) {
-                withAnimation(Theme.motion(.easeOut(duration: 0.15), reduced: reduceMotion)) {
+                withKalkiAnimation(.sidebarCollapse, reduceMotion: reduceMotion) {
                     model.sidebarHidden.toggle()
                 }
                 model.persistLayout()

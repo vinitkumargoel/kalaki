@@ -128,7 +128,7 @@ struct SkeletonRows: View {
 
     private func startShimmer() {
         guard !reduceMotion else { return }
-        withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) {
+        withKalkiAnimation(.skeleton, reduceMotion: reduceMotion) {
             phase = 1
         }
     }

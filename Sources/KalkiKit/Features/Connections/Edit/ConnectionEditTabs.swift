@@ -157,7 +157,7 @@ private struct HostRowView: View {
                 Button {
                     model.removeHost(id: row.id)
                 } label: {
-                    Image(systemName: "minus.circle").font(Theme.control)
+                    IconView(.minus, size: Theme.iconChrome)
                 }
                 .buttonStyle(.plain)
                 .foregroundColor(Theme.textTertiary)

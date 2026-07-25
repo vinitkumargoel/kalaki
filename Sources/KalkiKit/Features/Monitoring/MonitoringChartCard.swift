@@ -118,10 +118,8 @@ struct MonitoringChartCard: View {
 
     private var header: some View {
         HStack(spacing: Theme.gapInline) {
-            Image(systemName: metric.symbol)
-                .font(Theme.caption)
+            IconView(metric.icon, size: Theme.iconToolbar)
                 .foregroundColor(Theme.textTertiary)
-                .accessibilityHidden(true)
             Text(metric.title)
                 .font(Theme.sectionLabel)
                 .kerning(0.5)

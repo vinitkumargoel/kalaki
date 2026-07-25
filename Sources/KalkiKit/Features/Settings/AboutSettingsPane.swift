@@ -106,8 +106,7 @@ struct AboutSettingsPane: View {
                         Button {
                             if let url = URL(string: package.url) { SettingsActions.open(url) }
                         } label: {
-                            Image(systemName: "arrow.up.right.square")
-                                .font(Theme.control)
+                            IconView(.external, size: Theme.iconChrome)
                                 .foregroundColor(Theme.accent)
                         }
                         .buttonStyle(.plain)

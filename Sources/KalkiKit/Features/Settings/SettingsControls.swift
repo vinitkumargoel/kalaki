@@ -399,8 +399,7 @@ struct KalkiPopup<Option: Hashable>: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: Theme.gapInline)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(Theme.monoTiny)
+                IconView(.chevronUpDown, size: Theme.iconChrome)
                     .foregroundColor(Theme.textTertiary)
             }
             .padding(.horizontal, Theme.gutterTight)
@@ -432,8 +431,7 @@ struct KalkiPopup<Option: Hashable>: View {
                         isPresented = false
                     } label: {
                         HStack(spacing: Theme.gapInline) {
-                            Image(systemName: "checkmark")
-                                .font(Theme.monoTiny)
+                            IconView(.check, size: Theme.iconChrome)
                                 .foregroundColor(selected ? Theme.accent : Color.clear)
                             Text(title(option))
                                 .font(Theme.control)
@@ -474,7 +472,7 @@ struct KalkiStepper: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            button(symbol: "minus", enabled: value > range.lowerBound, help: "Decrease \(accessibilityName)") {
+            button(icon: .minus, enabled: value > range.lowerBound, help: "Decrease \(accessibilityName)") {
                 value = max(range.lowerBound, value - step)
             }
 
@@ -485,7 +483,7 @@ struct KalkiStepper: View {
                 .padding(.vertical, 4)
                 .accessibilityHidden(true)
 
-            button(symbol: "plus", enabled: value < range.upperBound, help: "Increase \(accessibilityName)") {
+            button(icon: .plus, enabled: value < range.upperBound, help: "Increase \(accessibilityName)") {
                 value = min(range.upperBound, value + step)
             }
         }
@@ -504,14 +502,13 @@ struct KalkiStepper: View {
     }
 
     private func button(
-        symbol: String,
+        icon: Icon,
         enabled: Bool,
         help: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(Theme.monoSmall)
+            IconView(icon, size: Theme.iconChrome)
                 .foregroundColor(enabled ? Theme.textPrimarySoft : Theme.textQuaternary)
                 .frame(width: 26, height: 22)
                 .contentShape(Rectangle())
@@ -542,8 +539,7 @@ struct AccentSwatch: View {
                     Circle()
                         .strokeBorder(option.dark, lineWidth: 2)
                         .frame(width: 22, height: 22)
-                    Image(systemName: "checkmark")
-                        .font(Theme.uiFixed(9, .bold))
+                    IconView(.check, size: Theme.iconRow)
                         .foregroundColor(.white)
                 }
             }

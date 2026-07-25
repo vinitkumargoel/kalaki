@@ -143,7 +143,7 @@ enum CodeExportPaletteCommands {
                     ?? "this collection"
                 return "Export the \(namespace) pipeline to a language…"
             },
-            symbol: "chevron.left.forwardslash.chevron.right",
+            icon: .code,
             shortcutHint: Shortcuts.display(for: .exportCode),
             // The primary thing a user comes to an aggregation builder's palette for, after
             // running it — same nudge "Open <coll> in new tab" gets in design 1c.
@@ -162,7 +162,7 @@ enum CodeExportPaletteCommands {
                     ?? "this collection"
                 return "Export the \(namespace) query to a language…"
             },
-            symbol: "chevron.left.forwardslash.chevron.right",
+            icon: .code,
             shortcutHint: Shortcuts.display(for: .exportCode),
             priority: 10,
             isAvailable: { offer($0, kind: .find) != nil },

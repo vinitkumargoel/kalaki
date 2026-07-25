@@ -20,8 +20,9 @@ enum DocumentEditMetrics {
 
     static let gutter: CGFloat = 18
 
-    /// STATE-10 accent-tint fade for a newly inserted or updated row.
-    static let flashSeconds: TimeInterval = 1.5
+    /// How long the STATE-10 accent tint holds before it starts fading. §5 gives the whole
+    /// gesture one length, so the hold and the fade are the same beat.
+    static let flashSeconds: TimeInterval = Motion.rowFlash
 
     /// Debounce before the bulk sheets ask the server how many documents match.
     static let matchCountDebounceSeconds: TimeInterval = 0.35
@@ -250,10 +251,8 @@ struct BSONParseStatusLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.gapLabel) {
-            Image(systemName: status.isValid ? "checkmark.circle" : "exclamationmark.triangle")
-                .font(Theme.caption)
+            IconView(status.isValid ? .checkCircle : .warning, size: Theme.iconChrome)
                 .foregroundColor(status.isValid ? Theme.successText : Theme.errorText)
-                .accessibilityHidden(true)
 
             Text(status.message)
                 .font(Theme.caption)
@@ -288,10 +287,8 @@ struct LockedIdentifierLine: View {
 
     var body: some View {
         HStack(spacing: Theme.gapInline) {
-            Image(systemName: "lock.fill")
-                .font(Theme.monoTiny)
+            IconView(.lock, size: Theme.iconRow)
                 .foregroundColor(Theme.textTertiary)
-                .accessibilityHidden(true)
 
             Text("_id")
                 .font(Theme.monoField)

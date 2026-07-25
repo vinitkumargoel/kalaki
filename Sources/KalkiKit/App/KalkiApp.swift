@@ -35,13 +35,15 @@ struct KalkiApp: App {
                 .kalkiWindowChrome(minWidth: Theme.welcomeWidth, minHeight: Theme.welcomeHeight)
         }
         .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentMinSize)
+        // §10: "760 × 460, non-resizable". `.contentSize` pins the window to the frame
+        // `WelcomeView` already declares, so the two cannot drift apart.
+        .windowResizability(.contentSize)
         .defaultSize(width: Theme.welcomeWidth, height: Theme.welcomeHeight)
         .commands { MenuCommands() }
 
         Window(KalkiWindow.connections.title, id: KalkiWindow.connections.rawValue) {
             ConnectionsSceneRoot()
-                .kalkiWindowChrome(minWidth: Theme.minWindowWidth, minHeight: Theme.minWindowHeight)
+                .kalkiWindowChrome(minWidth: Theme.minUtilityWidth, minHeight: Theme.minUtilityHeight)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
